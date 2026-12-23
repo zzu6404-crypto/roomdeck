@@ -1,0 +1,65 @@
+name: Bootstrap v1.0.1 (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download source archive and APK
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload dist
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o /tmp/payload/roomdeck-v101.zip "https://tmpfiles.org/dl/1798063723.cf55504bafc55e0c/wuAjmHllGYrX/roomdeck-v101.zip"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o dist/RoomDeck-1.0.1.apk "https://tmpfiles.org/dl/1798063723.2a1a6d5e5612d6a7/wWAXm7lZG4BW/roomdeck-1.0.1.apk"
+          echo "5cadcb6bcbb3ae2b2753c5c20a7d8455f6442153fec0176c9d71cbf780781209  /tmp/payload/roomdeck-v101.zip" | sha256sum -c -
+          echo "e0b06a76f36c3a6c71154b6254c89ef04760144833c81836b025dfd6c89e6c5e  dist/RoomDeck-1.0.1.apk" | sha256sum -c -
+          unzip -q -o /tmp/payload/roomdeck-v101.zip -d .
+          chmod +x scripts/build-apk.sh
+
+      - name: Commit source files
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Bot"
+          git config user.email "roomdeck-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "RoomDeck 1.0.1" || echo "nothing to commit"
+          git push origin HEAD:main
+
+      - name: Publish release v1.0.1 with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+          RoomDeck 1.0.1 – Fehlerbehebung und mehr Zuverlässigkeit.
+
+          **Neu in 1.0.1**
+          - Android 13+: Zurück-Geste und Zurück-Taste nutzen die aktuelle Android-Schnittstelle.
+          - Nach dem Erlauben von „Unbekannte Apps installieren“ öffnet sich der Installer jetzt von selbst.
+          - Helfer-Download räumt unvollständige Dateien auf und erklärt Netzwerkfehler verständlich (z. B. keine Internetverbindung, Zeitüberschreitung).
+          - Die WebView lädt keine fremden Inhalte mehr und folgt nur HTTPS-Weiterleitungen.
+          - Tastaturfokus bleibt in Dialogen und im Vollbild; der Vollbild-Hinweis passt sich beim Drehen an.
+
+          **Unverändert**
+          - Design-Vorschau „Gamers Room“, 10 Schritte für Samsung, Apps2Samsung-Helfer (3.3.1, SHA-256 geprüft), Design-Export.
+          - Gleicher Signaturschlüssel wie 1.0.0: Die neue APK lässt sich über die alte Version installieren.
+
+          **Grenzen**
+          - Nicht auf einem echten Handy oder Samsung-TV getestet.
+          - Kein Autostart bei jedem TV-Einschalten; die Fernbedienung ist eine Vorschau.
+
+          SHA-256 der APK: `e0b06a76f36c3a6c71154b6254c89ef04760144833c81836b025dfd6c89e6c5e`
+          EOF
+          gh release create v1.0.1 dist/RoomDeck-1.0.1.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target main \
+            --title "RoomDeck 1.0.1" \
+            --latest \
+            --notes-file /tmp/notes.md
