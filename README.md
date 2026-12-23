@@ -57,11 +57,11 @@ Diese drei Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chr
 
 ## Download
 
-Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.0.apk`** (etwa 478 KB).
+Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.1.apk`** (etwa 478 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
-1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.0.apk` herunter.
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.1.apk` herunter.
 2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
 3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
 4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
@@ -78,6 +78,20 @@ Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.0
 
 ---
 
+### Änderungen
+
+**1.0.1**
+- Android 13+: Zurück-Geste und Zurück-Taste nutzen die aktuelle Android-Schnittstelle.
+- Nach dem Erlauben von „Unbekannte Apps installieren“ öffnet sich der Installer von selbst.
+- Helfer-Download räumt unvollständige Dateien auf und erklärt Netzwerkfehler verständlich.
+- Die WebView lädt keine fremden Inhalte mehr (vollständig offline) und folgt nur HTTPS-Weiterleitungen.
+- Der Tastaturfokus bleibt in Dialogen und im Vollbild; der Vollbild-Hinweis passt sich beim Drehen an.
+
+**1.0.0**
+- Erste Version: Design-Vorschau „Gamers Room“, 10 Schritte für Samsung, Apps2Samsung-Helfer, Design-Export.
+
+---
+
 ## Technik
 
 RoomDeck ist eine einzelne Android-Activity ohne Gradle und ohne Fremdbibliotheken. Die Oberfläche ist eine Vanilla-JS-SPA, die die Android-WebView über einen lokalen Asset-Server unter `https://appassets.androidplatform.net/assets/…` lädt. Die gesamte App ist etwa 478 KB groß.
@@ -91,14 +105,14 @@ RoomDeck ist eine einzelne Android-Activity ohne Gradle und ohne Fremdbibliothek
 | `openUrl(url)` | Öffnet http/https-Links im Browser des Handys. |
 | `isHelperInstalled()` / `openHelper()` | Prüft bzw. öffnet `nl.madebypatrick.apps2samsung`. |
 | `openApps2SamsungSource()` | Öffnet `apps2samsung://source?url=<couch-tv-samsung.wgt>`. |
-| `downloadHelper()` | Lädt die Apps2Samsung-APK v3.3.1, prüft SHA-256, speichert sie app-privat und öffnet den Installer. Meldet Fortschritt über `window.onNativeEvent`. |
+| `downloadHelper()` | Lädt die Apps2Samsung-APK v3.3.1, prüft SHA-256, speichert sie app-privat und öffnet den Installer. Fehlt die Berechtigung „Unbekannte Apps installieren“, öffnet sich nach dem Erlauben automatisch der Installer. Meldet Fortschritt über `window.onNativeEvent`. |
 | `saveDesign(json, name)` | Speichert die Design-Datei unter `Downloads/RoomDeck/` (Android 10+) bzw. im App-Download-Ordner. |
 | `shareDesign(json, name, title)` | Teilt die Datei über den Android-Teilen-Dialog (read-only `content://`-Freigabe). |
 | `vibrate(ms)` / `getAppInfo()` | Kurzes haptisches Feedback und App-Infos. |
 
 **Berechtigungen:** `INTERNET`, `ACCESS_NETWORK_STATE`, `VIBRATE`, `REQUEST_INSTALL_PACKAGES` (nur für den Apps2Samsung-Installer). Kein Speicherzugriff, kein Standort, keine Konten, keine Analyse.
 
-**Exportformat:** Das Design wird als bare Couch-TV-Design-JSON v1 erzeugt und besteht die Formatprüfung des öffentlichen Couch-TV-Konverters (`POST /api/publish`, `op:"convert"`): HTTP 200, „It passes every couch-tv check.“, `unmapped: []`, `dropped: []` – geprüft mit der Standard-Akzentfarbe und mit Cyan.
+**Exportformat:** Das Design wird als bare Couch-TV-Design-JSON v1 erzeugt und besteht die Formatprüfung des öffentlichen Couch-TV-Konverters (`POST /api/publish`, `op:"convert"`): HTTP 200, „It passes every couch-tv check.“, `unmapped: []`, `dropped: []` – geprüft mit allen vier Akzentfarben (Limette, Cyan, Amber, Pink).
 
 <details>
 <summary><b>Selbst bauen (ohne Gradle)</b></summary>
@@ -109,7 +123,7 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.0.0.apk (signiert, geprüft)
+# ergibt dist/RoomDeck-1.0.1.apk (signiert, geprüft)
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).

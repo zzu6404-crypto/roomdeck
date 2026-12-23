@@ -30,6 +30,8 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -54,8 +56,10 @@ import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.URLConnection;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Collections;
@@ -85,11 +89,18 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private volatile boolean helperDownloadRunning = false;
+    private volatile File pendingInstallApk = null;
+    private String appVersion = "1.0.1";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try {
+            appVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            Log.w(TAG, "Version lookup failed", e);
+        }
 
         webView = new WebView(this);
         webView.setLayoutParams(new ViewGroup.LayoutParams(
@@ -137,7 +148,8 @@ public class MainActivity extends Activity {
                 @Override
                 public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                     Insets bars = insets.getInsets(
-                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                                    | WindowInsets.Type.ime());
                     FrameLayout.LayoutParams wlp = (FrameLayout.LayoutParams) webView.getLayoutParams();
                     wlp.setMargins(bars.left, bars.top, bars.right, bars.bottom);
                     webView.setLayoutParams(wlp);
@@ -152,6 +164,16 @@ public class MainActivity extends Activity {
         }
         setContentView(root);
         applySystemBarAppearance();
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    new OnBackInvokedCallback() {
+                        @Override
+                        public void onBackInvoked() {
+                            handleBack();
+                        }
+                    });
+        }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(START_URL);
@@ -189,12 +211,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        applySystemBarAppearance();
         if (webView != null) {
             webView.post(new Runnable() {
                 @Override
                 public void run() {
+                    if (webView == null) return;
+                    // Let the page drop stale status first, then continue a pending install.
                     webView.evaluateJavascript(
                             "window.onNativeResume&&window.onNativeResume();", null);
+                    resumePendingInstaller();
                 }
             });
         }
@@ -202,8 +228,13 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        handleBack();
+    }
+
+    /** Ask the page first; close the app only when the page did not use the back action. */
+    private void handleBack() {
         if (webView == null) {
-            super.onBackPressed();
+            finish();
             return;
         }
         webView.evaluateJavascript(
@@ -214,6 +245,18 @@ public class MainActivity extends Activity {
                         if (!"true".equals(value)) finish();
                     }
                 });
+    }
+
+    /** After the user granted "install unknown apps", continue straight to the installer. */
+    private void resumePendingInstaller() {
+        final File apk = pendingInstallApk;
+        if (apk == null || !apk.isFile()) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getPackageManager().canRequestPackageInstalls()) {
+            return;
+        }
+        pendingInstallApk = null;
+        launchInstaller(apk);
     }
 
     @Override
@@ -243,7 +286,8 @@ public class MainActivity extends Activity {
                 if (relative.isEmpty()) relative = "index.html";
                 return assetResponse(relative);
             }
-            return null;
+            // Keep the WebView offline: no third-party subresources, no cleartext.
+            return blocked();
         }
 
         @Override
@@ -258,7 +302,9 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
-            webView.evaluateJavascript("window.onNativeResume&&window.onNativeResume();", null);
+            if (view != null) {
+                view.evaluateJavascript("window.onNativeResume&&window.onNativeResume();", null);
+            }
         }
 
         @Override
@@ -311,6 +357,13 @@ public class MainActivity extends Activity {
         headers.put("Cache-Control", "no-store");
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers,
                 new ByteArrayInputStream("Not found".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private WebResourceResponse blocked() {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        return new WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", headers,
+                new ByteArrayInputStream(new byte[0]));
     }
 
     private static String mimeFor(String name) {
@@ -521,11 +574,14 @@ public class MainActivity extends Activity {
         URL current = new URL(urlText);
         HttpURLConnection connection = null;
         for (int redirect = 0; redirect < 8; redirect++) {
+            if (!"https".equalsIgnoreCase(current.getProtocol())) {
+                throw new IOException("Download nur über HTTPS erlaubt.");
+            }
             connection = (HttpURLConnection) current.openConnection();
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(30000);
             connection.setReadTimeout(45000);
-            connection.setRequestProperty("User-Agent", "RoomDeck/1.0 (Android)");
+            connection.setRequestProperty("User-Agent", "RoomDeck/" + appVersion + " (Android)");
             connection.setRequestProperty("Accept", "application/octet-stream");
             int code = connection.getResponseCode();
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
@@ -571,6 +627,7 @@ public class MainActivity extends Activity {
             public void run() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                         && !getPackageManager().canRequestPackageInstalls()) {
+                    pendingInstallApk = apk;
                     emitHelper("permission", 100, apk.length(), apk.length(),
                             "Bitte Installation unbekannter Apps für RoomDeck erlauben.");
                     try {
@@ -583,6 +640,7 @@ public class MainActivity extends Activity {
                     }
                     return;
                 }
+                pendingInstallApk = null;
                 Uri uri = ExportProvider.uriForHelper(MainActivity.this, apk.getName());
                 Intent install = new Intent(Intent.ACTION_VIEW);
                 install.setDataAndType(uri, "application/vnd.android.package-archive");
@@ -688,20 +746,19 @@ public class MainActivity extends Activity {
             new Thread(new Runnable() {
                 @Override
                 public void run() {
+                    File dir = new File(getFilesDir(), "helper");
+                    File part = new File(dir, HELPER_FILE + ".part");
                     try {
-                        File dir = new File(getFilesDir(), "helper");
                         if (!dir.exists() && !dir.mkdirs()) throw new IOException("Ordner konnte nicht angelegt werden.");
                         File apk = new File(dir, HELPER_FILE);
                         boolean cached = apk.exists() && HELPER_SHA256.equalsIgnoreCase(sha256Hex(apk));
                         if (!cached) {
-                            File part = new File(dir, HELPER_FILE + ".part");
                             if (part.exists()) part.delete();
                             emitHelper("progress", 0, 0, 0, "Lade Apps2Samsung …");
                             downloadToFile(HELPER_URL, part);
                             emitHelper("progress", 100, part.length(), part.length(), "Prüfe Datei …");
                             String sha = sha256Hex(part);
                             if (!HELPER_SHA256.equalsIgnoreCase(sha)) {
-                                part.delete();
                                 throw new IOException("Die Prüfsumme stimmt nicht. Die Datei wurde verworfen.");
                             }
                             if (apk.exists()) apk.delete();
@@ -712,7 +769,15 @@ public class MainActivity extends Activity {
                         emitHelper("ready", 100, apk.length(), apk.length(), "Datei geprüft.");
                         launchInstaller(apk);
                     } catch (Exception e) {
-                        String message = e.getMessage() == null ? "Download fehlgeschlagen." : e.getMessage();
+                        try { if (part.exists()) part.delete(); } catch (Exception ignored) { /* Aufräumen optional */ }
+                        String message;
+                        if (e instanceof UnknownHostException) {
+                            message = "Keine Internetverbindung. Prüfe WLAN oder mobile Daten und versuche es noch einmal.";
+                        } else if (e instanceof SocketTimeoutException) {
+                            message = "Zeitüberschreitung beim Download. Versuche es noch einmal.";
+                        } else {
+                            message = e.getMessage() == null ? "Download fehlgeschlagen." : e.getMessage();
+                        }
                         emitHelper("error", 0, 0, 0, message);
                     } finally {
                         helperDownloadRunning = false;
@@ -734,13 +799,24 @@ public class MainActivity extends Activity {
                     values.put(MediaStore.Downloads.IS_PENDING, 1);
                     Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
                     if (uri == null) return "";
-                    OutputStream out = getContentResolver().openOutputStream(uri);
-                    if (out == null) return "";
+                    OutputStream out = null;
                     try {
+                        out = getContentResolver().openOutputStream(uri);
+                        if (out == null) {
+                            getContentResolver().delete(uri, null, null);
+                            return "";
+                        }
                         out.write(data);
                         out.flush();
+                    } catch (Exception writeError) {
+                        try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) { /* Aufräumen optional */ }
+                        throw writeError;
                     } finally {
-                        out.close();
+                        if (out != null) {
+                            try { out.close(); } catch (IOException closeError) {
+                                Log.w(TAG, "Download file close failed", closeError);
+                            }
+                        }
                     }
                     values.clear();
                     values.put(MediaStore.Downloads.IS_PENDING, 0);
@@ -816,10 +892,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppInfo() {
-            String version = "1.0.0";
+            String version = appVersion;
             try {
                 version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { /* Fallback: beim Start gelesene Version */ }
             try {
                 JSONObject info = new JSONObject();
                 info.put("version", version);
@@ -828,7 +904,7 @@ public class MainActivity extends Activity {
                 info.put("native", true);
                 return info.toString();
             } catch (Exception e) {
-                return "{\"version\":\"1.0.0\",\"native\":true}";
+                return "{\"version\":\"" + appVersion + "\",\"native\":true}";
             }
         }
     }

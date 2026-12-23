@@ -1,4 +1,4 @@
-/* RoomDeck 1.0.0 – Logik der Handy-App. Offline, ohne Framework. */
+/* RoomDeck 1.0.1 – Logik der Handy-App. Offline, ohne Framework. */
 'use strict';
 
 var STORAGE_KEY = 'roomdeck.state.v1';
@@ -9,6 +9,7 @@ var STUDIO_URL = 'https://couchtv.joshuaseage.com/design/';
 var REPO_URL = 'https://github.com/zzu6404-crypto/roomdeck';
 var REVERSE_DOC_URL = REPO_URL + '/blob/main/docs/REVERSE_ENGINEERING.md';
 var DESIGN_FILENAME = 'game-room.roomdeck.json';
+var APP_VERSION = '1.0.1';
 
 var ICONS = {
   design: '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8M12 17v4"/><path d="m10 8.5 4 2.2-4 2.2z" fill="currentColor" stroke="none"/>',
@@ -310,6 +311,13 @@ function closeFullscreen() {
   if (qs('#sheetLayer').hidden) document.body.classList.remove('is-locked');
   return true;
 }
+function refreshFullscreenHint() {
+  var hint = qs('.tv-full-hint');
+  if (!hint) return;
+  hint.textContent = window.innerHeight > window.innerWidth
+    ? 'Dreh dein Handy quer für ein größeres Bild.'
+    : 'Vorschau · 16:9 · 1920 × 1080';
+}
 
 /* ---------- Seite: Design ---------- */
 function renderDesign() {
@@ -570,7 +578,7 @@ function helperBoxHTML() {
   return '<div class="helper-box" id="helperBox">' +
     '<div class="helper-head"><span class="helper-ico">' + ic('download') + '</span><div><b>Apps2Samsung 3.3.1</b><span>Helfer-APK · ca. 41 MB · SHA-256 geprüft</span></div></div>' +
     '<div class="helper-bar" role="progressbar" aria-label="Download-Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i id="helperBar" style="width:' + pct + '%"></i></div>' +
-    '<div class="helper-msg' + cls + '" id="helperMsg">' + esc(msg) + '</div>' +
+    '<div class="helper-msg' + cls + '" id="helperMsg" aria-live="polite">' + esc(msg) + '</div>' +
     '<div class="helper-actions">' +
       '<button class="btn btn-primary btn-sm btn-block" type="button" data-action="download-helper" id="helperDlBtn"' + (busy ? ' disabled' : '') + '>' + ic('download') + dlLabel + '</button>' +
       '<button class="btn btn-soft btn-sm btn-block" type="button" data-action="open-helper" id="helperOpenBtn"' + (native && installed ? '' : ' disabled') + '>' + ic('external') + 'Apps2Samsung öffnen</button>' +
@@ -1059,7 +1067,7 @@ function openZoneSheet(zone) {
 /* ---------- Seite: Info ---------- */
 function renderInfo() {
   var native = isNativeApp();
-  var info = { version: '1.0.0' };
+  var info = { version: APP_VERSION };
   var raw = callNative('getAppInfo');
   if (typeof raw === 'string' && raw) { try { info = JSON.parse(raw); } catch (e) { /* Standard */ } }
   var main = qs('#main');
@@ -1096,7 +1104,7 @@ function renderInfo() {
         '<li>' + ic('shield') + '<span>Eigener Code und eigene Grafiken: MIT-Lizenz. Details in THIRD_PARTY_NOTICES.md.</span></li>' +
       '</ul></div>' +
       '<div class="info-block"><h2>App-Info</h2>' +
-        '<div class="info-kv"><span>Version</span><b>' + esc(info.version || '1.0.0') + '</b></div>' +
+        '<div class="info-kv"><span>Version</span><b>' + esc(info.version || APP_VERSION) + '</b></div>' +
         '<div class="info-kv"><span>Paket</span><b>' + esc(info.package || 'de.roomdeck.app') + '</b></div>' +
         '<div class="info-kv"><span>Modus</span><b>' + (native ? 'Android-App' + (info.sdk ? ' · API ' + esc(info.sdk) : '') : 'Browser-Vorschau') + '</b></div>' +
         '<div class="info-kv"><span>Design</span><b>Gamers Room · v1 · 5 Widgets</b></div>' +
@@ -1157,7 +1165,6 @@ function renderRoute() {
   else if (r === '#/info') renderInfo();
   else renderDesign();
   renderTabs();
-  closeSheet();
   window.scrollTo(0, 0);
 }
 
@@ -1212,15 +1219,33 @@ function onInput(ev) {
   }
 }
 
+function trapFocus(ev) {
+  if (ev.key !== 'Tab') return false;
+  var full = qs('#tvFull');
+  var layer = sheetState.open ? qs('#sheetLayer .sheet') : (full && !full.hidden ? full : null);
+  if (!layer) return false;
+  var items = qsa('a[href],button:not([disabled]),input:not([disabled]),summary,[tabindex]:not([tabindex="-1"])', layer)
+    .filter(function (el) { return el.getClientRects().length > 0; });
+  if (!items.length) return false;
+  var first = items[0], last = items[items.length - 1];
+  var active = document.activeElement;
+  if (ev.shiftKey) {
+    if (active === first || !layer.contains(active)) { last.focus(); ev.preventDefault(); return true; }
+  } else if (active === last || !layer.contains(active)) {
+    first.focus(); ev.preventDefault(); return true;
+  }
+  return false;
+}
+
 function onKeydown(ev) {
   var key = ev.key;
+  if (trapFocus(ev)) return;
   if (key === 'Escape') {
     if (closeFullscreen()) { ev.preventDefault(); return; }
     if (closeSheet()) { ev.preventDefault(); return; }
     return;
   }
   if (sheetState.open || !qs('#tvFull').hidden) return;
-  if (currentRoute() !== '#/setup') { /* nichts */ }
   if (currentRoute() === '#/remote') {
     if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
     var ae = document.activeElement;
@@ -1274,8 +1299,10 @@ function init() {
   document.addEventListener('click', onClick);
   document.addEventListener('input', onInput);
   document.addEventListener('keydown', onKeydown);
-  window.addEventListener('resize', fitTvStages);
-  window.addEventListener('orientationchange', function () { setTimeout(fitTvStages, 150); });
+  window.addEventListener('resize', function () { fitTvStages(); refreshFullscreenHint(); });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(function () { fitTvStages(); refreshFullscreenHint(); }, 150);
+  });
   renderRoute();
   setInterval(function () { updateTvDynamic(); }, 1000);
 }
