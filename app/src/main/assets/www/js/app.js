@@ -1,4 +1,4 @@
-/* RoomDeck 1.0.1 – Logik der Handy-App. Offline, ohne Framework. */
+/* RoomDeck 1.0.2 – Logik der Handy-App. Offline, ohne Framework. */
 'use strict';
 
 var STORAGE_KEY = 'roomdeck.state.v1';
@@ -9,7 +9,7 @@ var STUDIO_URL = 'https://couchtv.joshuaseage.com/design/';
 var REPO_URL = 'https://github.com/zzu6404-crypto/roomdeck';
 var REVERSE_DOC_URL = REPO_URL + '/blob/main/docs/REVERSE_ENGINEERING.md';
 var DESIGN_FILENAME = 'game-room.roomdeck.json';
-var APP_VERSION = '1.0.1';
+var APP_VERSION = '1.0.2';
 
 var ICONS = {
   design: '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8M12 17v4"/><path d="m10 8.5 4 2.2-4 2.2z" fill="currentColor" stroke="none"/>',
@@ -80,7 +80,7 @@ var ZONE_NAMES = { games: 'Spiele', clock: 'Uhr', pads: 'Batterien', keep: 'Weit
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
 function defaultState() {
-  return { accent: '#9cff8f', clock24: false, pads: { p1: 72, p2: 12, headset: 55 }, step: 0, done: [] };
+  return { accent: '#9cff8f', clock24: false, pads: { p1: 72, p2: 12, headset: 55 }, step: 0, done: [], keepAwake: false };
 }
 
 function loadState() {
@@ -90,6 +90,7 @@ function loadState() {
     if (!raw || typeof raw !== 'object') return s;
     if (ACCENTS.some(function (a) { return a.hex === raw.accent; })) s.accent = raw.accent;
     s.clock24 = !!raw.clock24;
+    s.keepAwake = !!raw.keepAwake;
     if (raw.pads) {
       ['p1', 'p2', 'headset'].forEach(function (k) {
         var v = Number(raw.pads[k]);
@@ -455,7 +456,7 @@ var SETUP_STEPS = [
       '<b>TV wird nicht gefunden?</b> TV einschalten, gleiches WLAN prüfen und Schritt 3–4 wiederholen.',
       '<b>Meldung „nicht bereit“?</b> IP im Entwicklermodus ohne führende Nullen prüfen, TV kurz vom Strom trennen und neu versuchen.'
     ],
-    note: 'Handy und TV müssen im selben Netz bleiben – auch während der Installation.'
+    note: 'TV wird nicht gefunden? Er muss richtig an sein, nicht nur im Standby (The Frame: langer Druck auf Power). Am TV: Einstellungen → Allgemein → Netzwerk → Experten-Einstellungen → „Power On with Mobile“ auf On. Handy und TV bleiben im selben Netz – auch während der Installation.'
   },
   {
     illo: 'source', time: 'ca. 1 Min', title: 'Couch-TV-App laden',
@@ -472,8 +473,8 @@ var SETUP_STEPS = [
     lead: 'Für die Installation braucht Samsung eine Bestätigung. Apps2Samsung öffnet dafür Samsungs eigene Anmeldeseite und legt ein Zertifikat nur für deinen TV an.',
     points: [
       '<b>Anmeldung</b> auf der Samsung-Seite abschließen. RoomDeck sieht dein Passwort nie.',
-      '<b>Samsung fragt</b> nach Code per E-Mail, neuen Bedingungen oder Passwort-Erinnerung: den Anweisungen folgen.',
-      '<b>Erst fertig</b>, wenn die Seite „angemeldet“ meldet. Danach geht es in Apps2Samsung weiter.'
+      '<b>Samsung kann Seiten dazwischenschieben:</b> Code per E-Mail, neue Bedingungen (optionale Kästchen dürfen leer bleiben, dann <b>Agree</b>) oder Passwort-Erinnerung (<b>Skip for now</b>). Folge der Seite.',
+      '<b>Erst fertig</b>, wenn die Seite <b>„Signed in“</b> meldet. Danach geht es in Apps2Samsung weiter.'
     ],
     note: 'Du brauchst ein kostenloses Samsung-Konto. Das Konto, das schon auf dem TV läuft, funktioniert meist am einfachsten.'
   },
@@ -498,14 +499,15 @@ var SETUP_STEPS = [
     note: 'Automatischer Start bei jedem Einschalten und eine echte TV-Fernbedienung per Handy brauchen einen Computer, der zu Hause läuft. RoomDeck ersetzt das nicht.'
   },
   {
-    illo: 'design', time: 'ca. 2 Min', title: 'Design aufs TV bringen',
-    lead: 'Zum Schluss kommt dein Design auf den TV. RoomDeck speichert es als fertige Couch-TV-Design-Datei oder teilt sie direkt.',
+    illo: 'design', time: 'ca. 4 Min', title: 'Design aufs TV bringen',
+    lead: 'Zum Schluss kommt dein Design auf den TV – ohne PC über das Couch-TV-Studio und einen Code. RoomDeck speichert dein Design zusätzlich als Couch-TV-Design-Datei (JSON).',
     points: [
-      '<b>Design speichern</b> legt die Datei unter Downloads/RoomDeck ab. <b>Design teilen</b> öffnet das Android-Teilen-Menü.',
-      '<b>Im Couch-TV-Studio</b> (couchtv.joshuaseage.com/design) die Datei importieren und an deinen TV senden.',
-      '<b>Oder auf dem TV:</b> Couch TV → Zahnrad (Home settings) → Designs → „Get a design from your phone“ und die Datei dort einspielen.'
+      '<b>Design speichern</b> legt die Datei unter Downloads/RoomDeck ab, <b>Design teilen</b> öffnet das Android-Teilen-Menü. So hast du dein Design als Datei und kannst es weitergeben.',
+      '<b>Im Couch-TV-Studio</b> (couchtv.joshuaseage.com/design) anmelden, dein Design öffnen und <b>Send to my TV</b> antippen, dann <b>Make my code</b> wählen.',
+      '<b>Am TV:</b> Couch TV öffnen → Zahnrad (Home settings) → More → Designs → <b>Get a design</b> (bei neueren Versionen: couch-tv Studio → Get a design). Den Code mit der Fernbedienung eintippen. Der kurze Code gilt einmal für 30 Minuten, der QR-Code bis zu 7 Tage.',
+      '<b>Mit Konto ohne Code:</b> Am TV Zahnrad → couch-tv Studio → <b>Link this TV to your account</b>, QR-Code mit dem Handy scannen, anmelden und bestätigen. Danach geht „Send to my TV“ direkt an den TV.'
     ],
-    note: 'RoomDeck zeigt und speichert das Design – auf dem TV öffnet es erst Couch TV. Die Vorschau in der App ist eine Nachbildung und keine Live-Verbindung zum Fernseher.'
+    note: 'Der TV fragt vor dem Wechsel „Use this design?“ – bestätige dort mit OK. RoomDeck zeigt und speichert das Design; auf den TV kommt es erst über Couch TV. Die Vorschau in der App ist eine Nachbildung und keine Live-Verbindung zum Fernseher.'
   }
 ];
 
@@ -682,7 +684,11 @@ function renderSetup(keepScroll) {
         '<button class="btn btn-primary" type="button" data-action="step-next">' + (i === 9 ? 'Fertig' : 'Erledigt &amp; weiter') + ' ' + ic('arrowRight') + '</button>' +
       '</div>' +
       '<details class="all-steps"><summary><span>Alle 10 Schritte ansehen</span>' + ic('chevronDown') + '</summary><div class="all-list">' + list + '</div></details>' +
-      '<div class="setup-foot"><button class="link-btn" type="button" data-action="reset-progress">Fortschritt zurücksetzen</button></div>' +
+      '<div class="setup-foot">' +
+        '<button class="link-btn' + (state.keepAwake ? ' is-on' : '') + '" type="button" data-action="toggle-keepawake" id="keepAwakeBtn" aria-pressed="' + (state.keepAwake ? 'true' : 'false') + '">' + ic('clock') + (state.keepAwake ? 'Bildschirm bleibt an' : 'Bildschirm anlassen') + '</button>' +
+        '<button class="link-btn" type="button" data-action="help">' + ic('info') + 'Hilfe &amp; Fehlersuche</button>' +
+        '<button class="link-btn" type="button" data-action="reset-progress" id="resetProgressBtn">Fortschritt zurücksetzen</button>' +
+      '</div>' +
     '</section>';
   afterRender();
   if (!keepScroll) window.scrollTo(0, 0);
@@ -740,6 +746,90 @@ function resetProgress() {
   saveState();
   renderSetup();
   toast('Fortschritt zurückgesetzt.');
+}
+var resetArmedUntil = 0;
+function resetProgressClick() {
+  if (Date.now() < resetArmedUntil) {
+    resetArmedUntil = 0;
+    resetProgress();
+    return;
+  }
+  resetArmedUntil = Date.now() + 4000;
+  var b = qs('#resetProgressBtn');
+  if (b) b.textContent = 'Wirklich zurücksetzen? Nochmal tippen';
+  toast('Nochmal tippen, um den Fortschritt zu löschen.');
+  setTimeout(function () {
+    if (resetArmedUntil && Date.now() >= resetArmedUntil) {
+      resetArmedUntil = 0;
+      var btn = qs('#resetProgressBtn');
+      if (btn) btn.textContent = 'Fortschritt zurücksetzen';
+    }
+  }, 4100);
+}
+
+/* ---------- Bildschirm anlassen, Hilfe ---------- */
+function applyKeepAwake() {
+  if (isNativeApp() && state.keepAwake) callNative('setKeepScreenOn', true);
+}
+function syncKeepAwakeButton() {
+  var b = qs('#keepAwakeBtn');
+  if (!b) return;
+  b.classList.toggle('is-on', !!state.keepAwake);
+  b.setAttribute('aria-pressed', state.keepAwake ? 'true' : 'false');
+  b.innerHTML = ic('clock') + (state.keepAwake ? 'Bildschirm bleibt an' : 'Bildschirm anlassen');
+}
+function toggleKeepAwake() {
+  var next = !state.keepAwake;
+  if (isNativeApp()) {
+    if (callNative('setKeepScreenOn', next) !== true) { toast('Bildschirm-an wird auf diesem Gerät nicht unterstützt.'); return; }
+  }
+  state.keepAwake = next;
+  saveState();
+  syncKeepAwakeButton();
+  if (next) toast(isNativeApp() ? 'Der Bildschirm bleibt an, solange RoomDeck offen ist.' : 'Nur in der Android-App. Die Einstellung wird gemerkt.');
+  else toast('Der Bildschirm darf wieder ausgehen.');
+  vibrate(6);
+}
+function helpItem(title, items) {
+  return '<section class="help-item"><h3>' + esc(title) + '</h3><ul>' + items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul></section>';
+}
+function openHelpSheet() {
+  openSheet(
+    '<div class="sheet-head"><div><h2>Hilfe &amp; Fehlersuche</h2><p>Die häufigsten Stolpersteine – kurz und ehrlich erklärt.</p></div><button class="icon-btn" type="button" data-close-sheet aria-label="Schließen">' + ic('close') + '</button></div>' +
+    '<div class="sheet-scroll">' +
+      helpItem('TV wird nicht gefunden', [
+        '<b>TV richtig einschalten:</b> nicht nur Standby. Beim The Frame weckt ein kurzer Druck nur aus dem Standby, nicht aus dem Art Mode – dann die Power-Taste etwa 5 Sekunden halten.',
+        '<b>Gleiches WLAN:</b> Handy und TV im selben Heimnetz, kein Gast-WLAN und kein Hotspot.',
+        '<b>Erreichbar bleiben:</b> Am TV Einstellungen → Allgemein → Netzwerk → Experten-Einstellungen → <b>Power On with Mobile</b> auf <b>On</b>.',
+        '<b>Entwicklermodus prüfen:</b> IP ohne führende Nullen (1 statt 001) eintippen und den TV danach neu starten (Schritte 3 und 4).'
+      ]) +
+      helpItem('„The TV is not ready yet“', [
+        'Die IP im Entwicklermodus Stück für Stück mit der Handy-IP vergleichen: Jede Gruppe ohne führende Nullen (1 statt 001).',
+        'TV vom Strom trennen, 1 Minute warten, wieder einstecken und in Apps2Samsung neu verbinden.'
+      ]) +
+      helpItem('Samsung-Anmeldung hängt', [
+        'Die Anmeldung ist erst fertig, wenn die Seite <b>„Signed in“</b> zeigt. Erst dann geht es in Apps2Samsung weiter.',
+        '<b>E-Mail-Code, neue Bedingungen</b> (optionale Kästchen dürfen leer bleiben, dann <b>Agree</b>) oder <b>Passwort-Erinnerung</b> (<b>Skip for now</b>): der Seite einfach folgen.',
+        'Das Samsung-Konto, das schon auf dem TV läuft, funktioniert meist am einfachsten. RoomDeck sieht dein Passwort nie.'
+      ]) +
+      helpItem('Apps2Samsung installiert nicht', [
+        'RoomDeck muss „Unbekannte Apps installieren“ dürfen. Nach dem Erlauben öffnet sich der Installer automatisch.',
+        'Warnt Google Play Protect: <b>„Trotzdem installieren“</b> wählen.',
+        'Die Datei wird vor dem Öffnen per SHA-256 geprüft. Schlägt der Download fehl: Internetverbindung prüfen und noch einmal tippen.'
+      ]) +
+      helpItem('Design kommt nicht auf den TV', [
+        'Am TV: Couch TV öffnen → Zahnrad (Home settings) → <b>More</b> → <b>Designs</b> → <b>Get a design</b>. Bei neueren Versionen: Zahnrad → <b>couch-tv Studio</b> → <b>Get a design</b>.',
+        'Im Studio <b>Send to my TV</b> antippen und <b>Make my code</b> wählen. Der kurze Code gilt einmal für 30 Minuten, der QR-Code bis zu 7 Tage.',
+        'Mit Konto: Am TV Zahnrad → couch-tv Studio → <b>Link this TV to your account</b>, QR-Code scannen und bestätigen. Danach sendet „Send to my TV“ direkt an den TV.'
+      ]) +
+      helpItem('Autostart und Fernbedienung', [
+        'Ohne Computer zu Hause klappt nur Samsungs <b>Autorun Last App</b> (Schritt 9).',
+        'Die Fernbedienung in RoomDeck ist eine Vorschau und sendet keine Tasten an den TV.'
+      ]) +
+      '<p class="field-hint">Quelle der TV-Schritte: Couch-TV-Doku (SAMSUNG.md) und Couch-TV-Studio-Hilfe „Send a design to your TV with a code“.</p>' +
+    '</div>' +
+    '<div class="sheet-foot"><button class="btn btn-primary" type="button" data-close-sheet>Schließen</button></div>', 'Hilfe & Fehlersuche');
+  vibrate(6);
 }
 
 /* ---------- Sheets (Bottom-Sheets für Anpassen, Export, Details) ---------- */
@@ -858,7 +948,7 @@ function openExportSheet() {
         '<button class="btn btn-ghost btn-block" type="button" data-action="copy-json">' + ic('copy') + 'JSON kopieren</button>' +
       '</div>' +
       '<details class="json-preview"><summary>JSON ansehen</summary><pre>' + esc(designJson()) + '</pre></details>' +
-      '<p class="field-hint">„Design speichern“ legt die Datei in Downloads/RoomDeck ab (Android). „Design teilen“ öffnet das Android-Teilen-Menü. Im Couch-TV-Studio kannst du die Datei importieren und an deinen TV senden.</p>' +
+      '<p class="field-hint">„Design speichern“ legt die Datei in Downloads/RoomDeck ab (Android). „Design teilen“ öffnet das Android-Teilen-Menü. Auf den TV kommt das Design ohne PC im Couch-TV-Studio: „Send to my TV“ antippen, Code am TV unter „Get a design“ eintippen – oder den TV mit deinem Konto verknüpfen.</p>' +
     '</div>',
     'Design teilen');
 }
@@ -1201,7 +1291,9 @@ function onClick(ev) {
     case 'reset-design': resetDesignPreview(); break;
     case 'step-prev': if (state.step > 0) stepGo(state.step - 1); break;
     case 'step-next': stepNext(); break;
-    case 'reset-progress': resetProgress(); break;
+    case 'reset-progress': resetProgressClick(); break;
+    case 'toggle-keepawake': toggleKeepAwake(); break;
+    case 'help': openHelpSheet(); break;
   }
 }
 
@@ -1283,6 +1375,7 @@ window.onNativeResume = function () {
   // Nach der Rückkehr aus Installer/Einstellungen alten Status fallen lassen;
   // ein laufender Download (progress) bleibt erhalten.
   if (helperState.phase !== 'progress') helperState = { phase: 'idle', percent: 0, message: '' };
+  applyKeepAwake();
   if (currentRoute() === '#/setup') renderSetup(true);
   else updateHelperUI();
 };
@@ -1294,6 +1387,7 @@ window.roomdeckBack = function () {
 };
 
 function init() {
+  applyKeepAwake();
   renderTabs();
   window.addEventListener('hashchange', renderRoute);
   document.addEventListener('click', onClick);

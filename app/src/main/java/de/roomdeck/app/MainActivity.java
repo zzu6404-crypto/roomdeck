@@ -29,6 +29,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
@@ -90,7 +91,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private volatile boolean helperDownloadRunning = false;
     private volatile File pendingInstallApk = null;
-    private String appVersion = "1.0.1";
+    private String appVersion = "1.0.2";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -888,6 +889,23 @@ public class MainActivity extends Activity {
                             VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE));
                 }
             } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public boolean setKeepScreenOn(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Window window = getWindow();
+                    if (window == null) return;
+                    if (on) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    }
+                }
+            });
+            return true;
         }
 
         @JavascriptInterface

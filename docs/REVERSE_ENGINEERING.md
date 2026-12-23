@@ -113,7 +113,7 @@ Die PC-Schritte wurden auf das reduziert, was ein Handy ohne Rechner leisten kan
 | 7 | Mit Samsung anmelden | Browser-Anmeldung, Zertifikat | Anleitung; Anmeldung läuft in Apps2Samsung auf Samsungs Seite | RoomDeck sieht kein Passwort |
 | 8 | Auf dem TV erlauben | „Press Allow on the TV“ | Anleitung | Manuell am TV |
 | 9 | Autorun Last App einschalten | Settings → General → Smart Features → Autorun Last App → On | Anleitung | Kein Autostart bei jedem Einschalten |
-| 10 | Design aufs TV bringen | Design senden / Studio | Export als JSON, Teilen, Studio öffnen | Import im Studio bleibt beim Nutzer |
+| 10 | Design aufs TV bringen | Design senden / Studio | Export als JSON, Teilen, Studio öffnen; Anleitung zum Senden per Code („Get a design“) oder Konto-Kopplung nach Couch-TV-Doku | Senden im Studio bleibt beim Nutzer |
 
 ## 4. Export und Formatprüfung
 
@@ -131,6 +131,8 @@ Ergebnisse:
 |---|---|---|
 | Standard (Limette `#9cff8f`) | 200 | `ok: true`, „It passes every couch-tv check.“, `unmapped: []`, `dropped: []` |
 | Cyan (`#7de8ff`) | 200 | `ok: true`, „It passes every couch-tv check.“, `unmapped: []`, `dropped: []` |
+| Amber (`#ffc94d`) | 200 | `ok: true`, „It passes every couch-tv check.“, `unmapped: []`, `dropped: []` |
+| Pink (`#ff8fc7`) | 200 | `ok: true`, „It passes every couch-tv check.“, `unmapped: []`, `dropped: []` |
 
 Ein Wrapper-Objekt mit `design`-Feld wurde vom Konverter mit `400 unknown_format` abgewiesen; deshalb exportiert RoomDeck die **bare** Design-JSON. Die getesteten Dateien sind `export-default.json` und `export-cyan.json` (interne Analyseartefakte).
 
@@ -161,8 +163,9 @@ Ein Wrapper-Objekt mit `design`-Feld wurde vom Konverter mit `400 unknown_format
 - Designdokument, Metadaten und Samsung-Schritte aus den öffentlichen Quellen extrahiert und mit dem Couch-TV-Quellcode abgeglichen.
 - Oberfläche in Chromium (360 × 800, 375 × 812, 390 × 844, 2× Pixeldichte): alle vier Routen, Anpassen-Sheet, Export-Sheet, Vollbild, 10 Schritte inkl. Persistenz und Zurücksetzen, Fernbedienung per Klick und Tastatur, Info-Seite, Zurück-Taste (`roomdeckBack`), kein horizontales Überlaufen, keine Konsolenfehler.
 - Native Brücke mit einer Nachbildung (`window.RoomDeckNative`) getestet: IP-Anzeige, Kopieren, Helfer-Fortschritt (20 % → 100 % → Installer), Fehlerfall, Rückkehr mit installiertem Helfer, Deep Link, Speichern, Teilen, Studio-Link.
-- APK: Build mit `aapt2`/`javac`/`d8`/`zipalign`/`apksigner`, Signatur v2/v3 verifiziert, Badging (Paket `de.roomdeck.app`, minSdk 26, targetSdk 35, Version 1.0.0), DEX-Klassen und alle Assets im APK enthalten.
-- Design-Export gegen den Couch-TV-Konverter (Standard und Cyan): HTTP 200, `unmapped: []`, `dropped: []`.
+- APK: Build mit `aapt2`/`javac`/`d8`/`zipalign`/`apksigner`, Signatur v2/v3 verifiziert, Badging (Paket `de.roomdeck.app`, minSdk 26, targetSdk 35, Version 1.0.2 / versionCode 3), DEX-Klassen und alle Assets im APK enthalten.
+- Design-Export gegen den Couch-TV-Konverter (Limette, Cyan, Amber, Pink): HTTP 200, `unmapped: []`, `dropped: []`.
+- Schritt-Texte gegen `docs/SAMSUNG.md` (Couch TV) und die Studio-Hilfe „Send a design to your TV with a code“ abgeglichen; Hilfe-Sheet, „Bildschirm anlassen“ und Zurücksetzen-Rückfrage im Browser und mit Native-Mock getestet.
 
 **Nicht geprüft (ehrliche Grenzen)**
 

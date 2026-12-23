@@ -57,11 +57,11 @@ Diese drei Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chr
 
 ## Download
 
-Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.1.apk`** (etwa 478 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.2.apk`** (etwa 478 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
-1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.1.apk` herunter.
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.2.apk` herunter.
 2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
 3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
 4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
@@ -79,6 +79,13 @@ Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.1
 ---
 
 ### Änderungen
+
+**1.0.2**
+- Schritt 10 neu geschrieben: Design ohne PC über das Couch-TV-Studio senden (Code am TV unter „Get a design“ oder TV mit dem Konto verknüpfen) – so steht es in der aktuellen Couch-TV-Doku.
+- Schritt 5 und 7 präzisiert (TV aus dem Standby wecken, „Power On with Mobile“, Samsung-Seite „Signed in“).
+- Neue Hilfe „Hilfe & Fehlersuche“ in der Einrichtung mit den häufigsten Problemen und Lösungen.
+- „Bildschirm anlassen“ hält das Display an, solange du die Schritte am TV abarbeitest.
+- „Fortschritt zurücksetzen“ fragt jetzt einmal nach, bevor es löscht.
 
 **1.0.1**
 - Android 13+: Zurück-Geste und Zurück-Taste nutzen die aktuelle Android-Schnittstelle.
@@ -109,6 +116,7 @@ RoomDeck ist eine einzelne Android-Activity ohne Gradle und ohne Fremdbibliothek
 | `saveDesign(json, name)` | Speichert die Design-Datei unter `Downloads/RoomDeck/` (Android 10+) bzw. im App-Download-Ordner. |
 | `shareDesign(json, name, title)` | Teilt die Datei über den Android-Teilen-Dialog (read-only `content://`-Freigabe). |
 | `vibrate(ms)` / `getAppInfo()` | Kurzes haptisches Feedback und App-Infos. |
+| `setKeepScreenOn(on)` | Hält den Bildschirm an (`FLAG_KEEP_SCREEN_ON`), solange RoomDeck offen ist. |
 
 **Berechtigungen:** `INTERNET`, `ACCESS_NETWORK_STATE`, `VIBRATE`, `REQUEST_INSTALL_PACKAGES` (nur für den Apps2Samsung-Installer). Kein Speicherzugriff, kein Standort, keine Konten, keine Analyse.
 
@@ -123,7 +131,7 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.0.1.apk (signiert, geprüft)
+# ergibt dist/RoomDeck-1.0.2.apk (signiert, geprüft)
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).
