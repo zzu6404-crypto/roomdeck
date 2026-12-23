@@ -1,0 +1,62 @@
+name: Bootstrap v1.0.6 (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download source archive and APK
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload dist
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o /tmp/payload/roomdeck-v106.zip "https://tmpfiles.org/dl/1798065302.b1f7f2475aeb54bc/w9AymGgl4fiN/roomdeck-v106.zip"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o dist/RoomDeck-1.0.6.apk "https://tmpfiles.org/dl/1798065303.5ca73bfa5fa90fd0/wuAomug44pF3/roomdeck-1.0.6.apk"
+          echo "e605dd016f4b9261cb65f543174a3b54d5b7b56e2987e5ef8f1cca8862050fcc  /tmp/payload/roomdeck-v106.zip" | sha256sum -c -
+          echo "07d5094b75ff3f30767f3919976fd03fb880978b99028cd4e1e844677cb5b1bb  dist/RoomDeck-1.0.6.apk" | sha256sum -c -
+          unzip -q -o /tmp/payload/roomdeck-v106.zip -d .
+          chmod +x scripts/build-apk.sh
+
+      - name: Commit source files
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Bot"
+          git config user.email "roomdeck-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "RoomDeck 1.0.6" || echo "nothing to commit"
+          git push origin HEAD:main
+
+      - name: Publish release v1.0.6 with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+          RoomDeck 1.0.6 – macht dort weiter, wo du warst.
+
+          **Neu in 1.0.6**
+          - Wer beim Einrichten war, landet beim nächsten Start der App wieder in der Einrichtung – genau bei dem Schritt, an dem er aufgehört hat. Wer zuletzt auf „Design“, „Fernbedienung“ oder „Info“ war, startet wie gewohnt auf „Design“.
+          - Neue und aktualisierte Screenshots in der README: Hilfe & Fehlersuche, Abschluss-Dialog, Design, Einrichten und Fernbedienung in Version 1.0.6.
+
+          **Unverändert**
+          - Design-Vorschau „Gamers Room“, 10 Schritte mit Hilfe & Fehlersuche, Abschluss-Dialog, „Bildschirm anlassen“, Schnellverknüpfungen, Apps2Samsung-Helfer (3.3.1, SHA-256 geprüft), Design-Export.
+          - Schutz vor WebView-Abstürzen, „Bewegung reduzieren“, gleicher Signaturschlüssel: Updates über 1.0.0–1.0.5 installieren.
+
+          **Grenzen**
+          - Nicht auf einem echten Handy oder Samsung-TV getestet.
+          - Kein Autostart bei jedem TV-Einschalten; die Fernbedienung ist eine Vorschau.
+
+          SHA-256 der APK: `07d5094b75ff3f30767f3919976fd03fb880978b99028cd4e1e844677cb5b1bb`
+          EOF
+          gh release create v1.0.6 dist/RoomDeck-1.0.6.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target main \
+            --title "RoomDeck 1.0.6" \
+            --latest \
+            --notes-file /tmp/notes.md
