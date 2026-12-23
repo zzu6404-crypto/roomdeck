@@ -1,4 +1,4 @@
-/* RoomDeck 1.0.4 – Logik der Handy-App. Offline, ohne Framework. */
+/* RoomDeck 1.0.5 – Logik der Handy-App. Offline, ohne Framework. */
 'use strict';
 
 var STORAGE_KEY = 'roomdeck.state.v1';
@@ -9,7 +9,7 @@ var STUDIO_URL = 'https://couchtv.joshuaseage.com/design/';
 var REPO_URL = 'https://github.com/zzu6404-crypto/roomdeck';
 var REVERSE_DOC_URL = REPO_URL + '/blob/main/docs/REVERSE_ENGINEERING.md';
 var DESIGN_FILENAME = 'game-room.roomdeck.json';
-var APP_VERSION = '1.0.4';
+var APP_VERSION = '1.0.5';
 
 var ICONS = {
   design: '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8M12 17v4"/><path d="m10 8.5 4 2.2-4 2.2z" fill="currentColor" stroke="none"/>',
@@ -738,13 +738,25 @@ function stepNext() {
     saveState();
     renderSetup();
     vibrate(10);
-    if (state.done.length === 10) toast('Alle 10 Schritte erledigt. Stark!');
+    if (state.done.length === 10) openDoneSheet();
   } else {
     saveState();
     renderSetup(true);
     vibrate(14);
-    toast(state.done.length === 10 ? 'Alle 10 Schritte erledigt. Dein Design ist bereit.' : 'Schritt 10 gespeichert.');
+    if (state.done.length === 10) openDoneSheet();
+    else toast('Schritt 10 gespeichert.');
   }
+}
+function openDoneSheet() {
+  openSheet(
+    '<div class="sheet-head"><div><h2>Alles erledigt</h2><p>10 von 10 Schritten geschafft – RoomDeck ist eingerichtet.</p></div><button class="icon-btn" type="button" data-close-sheet aria-label="Schließen">' + ic('close') + '</button></div>' +
+    '<div class="sheet-scroll">' +
+      '<div class="zone-detail-hero"><span class="zd-ico">' + ic('check') + '</span><div><b>Dein TV, dein Design.</b><span>Auf dem Samsung-TV sollte jetzt „Gamers Room“ laufen. Manchmal dauert es ein paar Sekunden, bis das Design erscheint.</span></div></div>' +
+      '<p class="field-hint">Falls am TV etwas fehlt, hilft „Hilfe &amp; Fehlersuche“ weiter. Der Autostart bei jedem Einschalten braucht weiterhin einen Rechner.</p>' +
+    '</div>' +
+    '<div class="sheet-foot"><button class="btn btn-soft" type="button" data-action="done-help">Hilfe öffnen</button><button class="btn btn-primary" type="button" data-action="done-design">Design ansehen</button></div>',
+    'Alles erledigt');
+  vibrate(18);
 }
 function resetProgress() {
   state.done = [];
@@ -1301,6 +1313,8 @@ function onClick(ev) {
     case 'reset-progress': resetProgressClick(); break;
     case 'toggle-keepawake': toggleKeepAwake(); break;
     case 'help': openHelpSheet(); break;
+    case 'done-design': closeSheet(); location.hash = '#/design'; break;
+    case 'done-help': closeSheet(); openHelpSheet(); break;
   }
 }
 
