@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private volatile boolean helperDownloadRunning = false;
     private volatile File pendingInstallApk = null;
-    private String appVersion = "1.0.8";
+    private String appVersion = "1.0.9";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -120,6 +120,9 @@ public class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setTextZoom(100);
+        // Respect <meta name="viewport"> so layout width and scale match the page on every device.
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             settings.setSafeBrowsingEnabled(true);

@@ -1,12 +1,13 @@
 # Prüfung & Testliste
 
-Stand: Version 1.0.8 (23.12.2026). Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 1.0.9 (23.12.2026). Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
 
 ## Was automatisch geprüft wurde
 
 | Bereich | Prüfung | Ergebnis |
 |---|---|---|
 | Oberfläche | Chromium (Playwright) mit denselben HTML/CSS/JS-Dateien wie im APK, 320 / 360 / 412 / 1024 px | kein waagerechtes Überlaufen, keine Konsolenfehler |
+| Bedienbarkeit | Heuristische UX-Prüfung der Screenshots (Nielsen, WCAG 2.1, Fitts, Hick, Fogg u. a.) plus Messung im Browser: Zielgrößen und Kontraste | 5 kleine Funde, alle in 1.0.9 behoben: Schritt-Punkte 28 × 34 → 61 × 44 px (zwei Reihen), Fußleisten-Links 36 → 44 px, inaktive Tabs 4,44:1 → 6,05:1, Kicker 4,13:1 → 6,46:1, Kopf-Chip 28 → 34/36 px |
 | Design | 5 Zonen, 4 Tabs, Vollbild, „Anpassen“ (4 Akzente, Uhrformat, Akku-Regler), Speichern über Neuladen | bestanden |
 | Einrichtung | 10 Schritte vor/zurück, „Erledigt & weiter“, Fortschritt, „Alle 10 Schritte“, Abschluss-Dialog, Fortschritt zurücksetzen (2-Tap) | bestanden |
 | Hilfe & Extras | Hilfe-Sheet (6 Abschnitte), „Bildschirm anlassen“ (inkl. Native-Mock `setKeepScreenOn`), Tab-Wiederaufnahme beim Neustart | bestanden |
@@ -16,7 +17,7 @@ Stand: Version 1.0.8 (23.12.2026). Diese Datei sagt ehrlich, was geprüft wurde 
 | APK | `aapt2`-Build, `apksigner verify` (v2/v3, gleicher Signer je Version), Badging (Paket, minSdk 26, targetSdk 35, Version/versionCode), Assets und DEX-Inhalt | bestanden |
 | Veröffentlichung | Release-APK heruntergeladen, SHA-256 mit lokalem Build verglichen | identisch |
 
-Jede Version 1.0.0–1.0.8 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen.
+Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen.
 
 ## Was nicht geprüft wurde
 
@@ -34,7 +35,7 @@ Es gab **kein echtes Android-Handy, keinen Emulator und keinen Samsung-TV**. Des
 
 Wenn du die APK installiert hast, sind das die schnellsten Proben (ca. 5 Minuten):
 
-1. **Info-Tab öffnen** → bei „Version“ muss `1.0.8` stehen, Modus „Android-App“.
+1. **Info-Tab öffnen** → bei „Version“ muss `1.0.9` stehen, Modus „Android-App“.
 2. **Schritt 1** → IP wird angezeigt (nicht leer, keine `127.…`), „IP kopieren“ zeigt eine Meldung.
 3. **Schritt 2** → „Laden & installieren“: Fortschritt in Prozent und MB, danach SHA-256-Prüfung und Android-Installer. Falls „Unbekannte Apps installieren“ fehlt: erlauben, zurück zu RoomDeck – der Installer öffnet sich von selbst.
 4. **Schritt 5** → „Couch TV in Apps2Samsung öffnen“ → Apps2Samsung startet mit der Couch-TV-Quelle. Kommt nur „Link nicht angenommen“, ist die App offen und der WGT-Link kopiert.

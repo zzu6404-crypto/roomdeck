@@ -64,11 +64,11 @@ Diese Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium
 
 ## Download
 
-Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.8.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.9.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
-1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.8.apk` herunter.
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.9.apk` herunter.
 2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
 3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
 4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
@@ -86,6 +86,11 @@ Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.8
 ---
 
 ### Änderungen
+
+**1.0.9**
+- WebView beachtet jetzt das Viewport-Meta der Seite (`setUseWideViewPort(true)`): gleiche Layoutbreite und Skalierung auf jedem Gerät.
+- Bedienbarkeit nach einer heuristischen UX-Prüfung verbessert: Schritt-Punkte in zwei Reihen mit 44 px Höhe, Fußleisten-Links 44 px hoch, besserer Kontrast für inaktive Tabs (6,05:1 statt 4,44:1), Kicker-Zeile und Kopf-Chip größer/klarer.
+- Screenshots in der README auf Version 1.0.9 aktualisiert.
 
 **1.0.8**
 - RoomDeck meldet sich bei Android 13+ für die aktuelle Zurück-Schnittstelle mit vorausschauender Zurück-Geste an (`enableOnBackInvokedCallback`). Zurück schließt weiter zuerst Dialoge und wechselt sonst zu „Design“.
@@ -163,7 +168,7 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.0.8.apk (signiert, geprüft)
+# ergibt dist/RoomDeck-1.0.9.apk (signiert, geprüft)
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).
