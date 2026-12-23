@@ -23,14 +23,17 @@ public class ExportProvider extends ContentProvider {
     private static final String EXPORT_DIR = "export";
     private static final String HELPER_DIR = "helper";
 
-    public static Uri uriForExport(Context context, String name) {
+    private static Uri uriFor(String bucket, String name) {
         return new Uri.Builder().scheme("content").authority(AUTHORITY)
-                .appendPath(EXPORT_DIR).appendPath(name).build();
+                .appendPath(bucket).appendPath(name).build();
     }
 
-    public static Uri uriForHelper(Context context, String name) {
-        return new Uri.Builder().scheme("content").authority(AUTHORITY)
-                .appendPath(HELPER_DIR).appendPath(name).build();
+    public static Uri uriForExport(String name) {
+        return uriFor(EXPORT_DIR, name);
+    }
+
+    public static Uri uriForHelper(String name) {
+        return uriFor(HELPER_DIR, name);
     }
 
     @Override

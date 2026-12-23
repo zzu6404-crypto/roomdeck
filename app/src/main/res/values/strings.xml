@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">RoomDeck</string>
+    <string name="shortcut_setup_short">Einrichten</string>
+    <string name="shortcut_setup_long">Samsung-TV einrichten</string>
+    <string name="shortcut_design_short">Design</string>
+    <string name="shortcut_design_long">Design ansehen</string>
+    <string name="shortcut_disabled">Nicht verfügbar</string>
 </resources>

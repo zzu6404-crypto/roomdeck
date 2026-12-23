@@ -1,4 +1,4 @@
-/* RoomDeck 1.0.2 – Logik der Handy-App. Offline, ohne Framework. */
+/* RoomDeck 1.0.3 – Logik der Handy-App. Offline, ohne Framework. */
 'use strict';
 
 var STORAGE_KEY = 'roomdeck.state.v1';
@@ -9,7 +9,7 @@ var STUDIO_URL = 'https://couchtv.joshuaseage.com/design/';
 var REPO_URL = 'https://github.com/zzu6404-crypto/roomdeck';
 var REVERSE_DOC_URL = REPO_URL + '/blob/main/docs/REVERSE_ENGINEERING.md';
 var DESIGN_FILENAME = 'game-room.roomdeck.json';
-var APP_VERSION = '1.0.2';
+var APP_VERSION = '1.0.3';
 
 var ICONS = {
   design: '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8M12 17v4"/><path d="m10 8.5 4 2.2-4 2.2z" fill="currentColor" stroke="none"/>',
@@ -513,7 +513,7 @@ var SETUP_STEPS = [
 
 /* ---------- Native Brücke + Browser-Ersatz ---------- */
 var netInfo = { ip: '', type: '', connected: false, hint: '' };
-var helperState = { phase: 'idle', percent: 0, message: '' };
+var helperState = { phase: 'idle', percent: 0, message: '', received: 0, total: 0 };
 
 function isNativeApp() {
   var b = window.RoomDeckNative;
@@ -562,8 +562,14 @@ function helperPillHTML() {
     ? '<span class="pill-state is-ok">Apps2Samsung ist installiert</span>'
     : '<span class="pill-state">Apps2Samsung noch nicht installiert</span>';
 }
+function mbText(bytes) {
+  return (Math.max(0, bytes) / 1048576).toFixed(1).replace('.', ',') + ' MB';
+}
 function helperMessage() {
   var installed = callNative('isHelperInstalled') === true;
+  if (helperState.phase === 'progress' && helperState.total > 0 && helperState.received > 0) {
+    return (helperState.message || 'Lade Apps2Samsung …') + ' ' + mbText(Math.min(helperState.received, helperState.total)) + ' von ' + mbText(helperState.total);
+  }
   if (helperState.message) return helperState.message;
   if (!isNativeApp()) return 'Browser-Vorschau: In der Android-App lädt RoomDeck die Helfer-APK hier herunter und prüft sie.';
   if (installed) return 'Apps2Samsung ist auf diesem Handy installiert.';
@@ -1006,7 +1012,7 @@ function openStudio() {
 function startHelperDownload() {
   if (isNativeApp()) {
     if (helperState.phase === 'progress' || helperState.phase === 'ready') return;
-    helperState = { phase: 'progress', percent: 0, message: 'Lade Apps2Samsung …' };
+    helperState = { phase: 'progress', percent: 0, message: 'Lade Apps2Samsung …', received: 0, total: 0 };
     updateHelperUI();
     callNative('downloadHelper');
     return;
@@ -1028,8 +1034,9 @@ function openSourceInHelper() {
   if (isNativeApp()) {
     if (callNative('isHelperInstalled') !== true) { toast('Installiere zuerst Apps2Samsung (Schritt 2).'); return; }
     if (callNative('openApps2SamsungSource') === true) { toast('Couch-TV-Quelle an Apps2Samsung übergeben.'); vibrate(10); return; }
-    openExternal(COUCHTV_WGT_URL);
-    toast('Apps2Samsung hat den Link nicht angenommen – WGT-Link geöffnet.');
+    callNative('openHelper');
+    callNative('copyText', COUCHTV_WGT_URL);
+    toast('Apps2Samsung hat den Link nicht angenommen. Die App ist offen, der WGT-Link ist kopiert.');
     return;
   }
   openExternal(HELPER_RELEASES);
@@ -1363,6 +1370,8 @@ window.onNativeEvent = function (json) {
     helperState.phase = phase;
     helperState.percent = Math.max(0, Math.min(100, Number(ev.percent) || 0));
     helperState.message = String(ev.message || '');
+    helperState.received = Math.max(0, Number(ev.received) || 0);
+    helperState.total = Math.max(0, Number(ev.total) || 0);
     updateHelperUI();
     if (phase === 'installer' || phase === 'ready') vibrate(12);
     if (phase === 'permission') toast('Bitte „Unbekannte Apps installieren“ für RoomDeck erlauben.');
@@ -1374,7 +1383,7 @@ window.onNativeEvent = function (json) {
 window.onNativeResume = function () {
   // Nach der Rückkehr aus Installer/Einstellungen alten Status fallen lassen;
   // ein laufender Download (progress) bleibt erhalten.
-  if (helperState.phase !== 'progress') helperState = { phase: 'idle', percent: 0, message: '' };
+  if (helperState.phase !== 'progress') helperState = { phase: 'idle', percent: 0, message: '', received: 0, total: 0 };
   applyKeepAwake();
   if (currentRoute() === '#/setup') renderSetup(true);
   else updateHelperUI();

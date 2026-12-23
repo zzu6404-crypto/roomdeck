@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="setup"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_setup_short"
+        android:shortcutLongLabel="@string/shortcut_setup_long"
+        android:shortcutDisabledMessage="@string/shortcut_disabled">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="de.roomdeck.app"
+            android:targetClass="de.roomdeck.app.MainActivity"
+            android:data="https://appassets.androidplatform.net/assets/index.html#/setup" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="design"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_design_short"
+        android:shortcutLongLabel="@string/shortcut_design_long"
+        android:shortcutDisabledMessage="@string/shortcut_disabled">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="de.roomdeck.app"
+            android:targetClass="de.roomdeck.app.MainActivity"
+            android:data="https://appassets.androidplatform.net/assets/index.html#/design" />
+    </shortcut>
+</shortcuts>

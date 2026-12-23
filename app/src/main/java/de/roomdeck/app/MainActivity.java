@@ -59,7 +59,6 @@ import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
 import java.net.URL;
-import java.net.URLConnection;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -91,7 +90,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private volatile boolean helperDownloadRunning = false;
     private volatile File pendingInstallApk = null;
-    private String appVersion = "1.0.2";
+    private String appVersion = "1.0.3";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -177,7 +176,29 @@ public class MainActivity extends Activity {
         }
 
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
-            webView.loadUrl(START_URL);
+            String start = startUrlFor(getIntent());
+            webView.loadUrl(start != null ? start : START_URL);
+        }
+    }
+
+    /** App shortcuts open the local page with a tab hash; every other intent data URL is ignored. */
+    private static String startUrlFor(Intent intent) {
+        if (intent == null) return null;
+        Uri data = intent.getData();
+        if (data == null) return null;
+        if (!"https".equals(data.getScheme()) || !APP_HOST.equals(data.getHost())) return null;
+        String path = data.getPath();
+        if (path == null || !path.startsWith("/assets/")) return null;
+        return data.toString();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String url = startUrlFor(intent);
+        if (url != null && webView != null) {
+            webView.loadUrl(url);
         }
     }
 
@@ -642,7 +663,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 pendingInstallApk = null;
-                Uri uri = ExportProvider.uriForHelper(MainActivity.this, apk.getName());
+                Uri uri = ExportProvider.uriForHelper(apk.getName());
                 Intent install = new Intent(Intent.ACTION_VIEW);
                 install.setDataAndType(uri, "application/vnd.android.package-archive");
                 install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -666,15 +687,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getNetworkInfo() {
             return networkInfoJson();
-        }
-
-        @JavascriptInterface
-        public String getWifiIp() {
-            try {
-                return new JSONObject(networkInfoJson()).optString("ip", "");
-            } catch (Exception e) {
-                return "";
-            }
         }
 
         @JavascriptInterface
@@ -842,7 +854,7 @@ public class MainActivity extends Activity {
                 final String safe = safeName(filename);
                 File file = new File(dir, safe);
                 writeBytes(file, (json == null ? "{}" : json).getBytes(StandardCharsets.UTF_8));
-                final Uri uri = ExportProvider.uriForExport(MainActivity.this, safe);
+                final Uri uri = ExportProvider.uriForExport(safe);
                 final String subject = title == null || title.isEmpty() ? "Game Room Design" : title;
                 runOnUiThread(new Runnable() {
                     @Override

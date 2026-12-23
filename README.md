@@ -35,6 +35,7 @@ Was RoomDeck **nicht** ist: ein Ersatz für den Computer in jedem Punkt. Die eig
 | **Apps2Samsung als Helfer** | Lädt die offizielle Open-Source-APK v3.3.1 (ca. 41 MB) von GitHub, prüft sie gegen die bekannte SHA-256-Prüfsumme und öffnet den Android-Installer. |
 | **Couch-TV-Quelle per Deep Link** | Übergibt Apps2Samsung den offiziellen Link auf `couch-tv-samsung.wgt` (`apps2samsung://source?url=…`). Kein Suchen, kein Tippen langer URLs. |
 | **Anpassen** | Akzentfarbe (Limette, Cyan, Amber, Pink), 12-/24-Stunden-Uhr und Akku-Stände in der Vorschau. Der Akzent landet im Export, Uhrformat und Akkus sind reine Vorschau. |
+| **Schnellverknüpfungen** | App-Symbol lange drücken → „Einrichten“ oder „Design“ öffnet die App direkt im richtigen Tab. |
 | **Design-Export** | Erzeugt `game-room.roomdeck.json` als bare Couch-TV-Design-JSON v1. „Speichern“ legt sie in `Downloads/RoomDeck` ab, „Teilen“ öffnet das Android-Teilen-Menü, „JSON kopieren“ kopiert sie. |
 | **Fernbedienung (Vorschau)** | Steuerkreuz, OK, Home und Zurück bewegen einen Fokusrahmen durch die fünf Widgets und öffnen Detail-Sheets. Mit Tastatur: Pfeiltasten, Enter, Pos1, 1–5. Sendet nichts an einen echten TV. |
 | **Offline** | Die komplette Oberfläche steckt im APK. Nach außen geht nur, was du antippst: Helfer-Download, Couch-TV-Link und Couch-TV-Studio. |
@@ -57,11 +58,11 @@ Diese drei Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chr
 
 ## Download
 
-Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.2.apk`** (etwa 478 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.3.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
-1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.2.apk` herunter.
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.3.apk` herunter.
 2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
 3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
 4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
@@ -79,6 +80,12 @@ Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.2
 ---
 
 ### Änderungen
+
+**1.0.3**
+- Zwei Schnellverknüpfungen: App-Symbol lange drücken → „Einrichten“ oder „Design“ öffnet die App direkt im richtigen Tab.
+- Die Downloadanzeige des Apps2Samsung-Helfers zeigt jetzt auch Megabyte (z. B. „12,5 MB von 38,8 MB“).
+- Nimmt Apps2Samsung den Couch-TV-Link nicht an, öffnet RoomDeck die Helfer-App und kopiert den WGT-Link für „Quelle hinzufügen“.
+- Intern aufgeräumt: ungenutzte Bridge-Methode und Parameter entfernt.
 
 **1.0.2**
 - Schritt 10 neu geschrieben: Design ohne PC über das Couch-TV-Studio senden (Code am TV unter „Get a design“ oder TV mit dem Konto verknüpfen) – so steht es in der aktuellen Couch-TV-Doku.
@@ -101,7 +108,7 @@ Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.2
 
 ## Technik
 
-RoomDeck ist eine einzelne Android-Activity ohne Gradle und ohne Fremdbibliotheken. Die Oberfläche ist eine Vanilla-JS-SPA, die die Android-WebView über einen lokalen Asset-Server unter `https://appassets.androidplatform.net/assets/…` lädt. Die gesamte App ist etwa 478 KB groß.
+RoomDeck ist eine einzelne Android-Activity ohne Gradle und ohne Fremdbibliotheken. Die Oberfläche ist eine Vanilla-JS-SPA, die die Android-WebView über einen lokalen Asset-Server unter `https://appassets.androidplatform.net/assets/…` lädt. Die gesamte App ist etwa 482 KB groß.
 
 **Native Brücke (`window.RoomDeckNative`)**
 
@@ -131,7 +138,7 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.0.2.apk (signiert, geprüft)
+# ergibt dist/RoomDeck-1.0.3.apk (signiert, geprüft)
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).
