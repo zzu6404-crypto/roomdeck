@@ -1,4 +1,4 @@
-/* RoomDeck 1.0.5 – Logik der Handy-App. Offline, ohne Framework. */
+/* RoomDeck 1.0.6 – Logik der Handy-App. Offline, ohne Framework. */
 'use strict';
 
 var STORAGE_KEY = 'roomdeck.state.v1';
@@ -9,7 +9,7 @@ var STUDIO_URL = 'https://couchtv.joshuaseage.com/design/';
 var REPO_URL = 'https://github.com/zzu6404-crypto/roomdeck';
 var REVERSE_DOC_URL = REPO_URL + '/blob/main/docs/REVERSE_ENGINEERING.md';
 var DESIGN_FILENAME = 'game-room.roomdeck.json';
-var APP_VERSION = '1.0.5';
+var APP_VERSION = '1.0.6';
 
 var ICONS = {
   design: '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8M12 17v4"/><path d="m10 8.5 4 2.2-4 2.2z" fill="currentColor" stroke="none"/>',
@@ -80,7 +80,7 @@ var ZONE_NAMES = { games: 'Spiele', clock: 'Uhr', pads: 'Batterien', keep: 'Weit
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
 function defaultState() {
-  return { accent: '#9cff8f', clock24: false, pads: { p1: 72, p2: 12, headset: 55 }, step: 0, done: [], keepAwake: false };
+  return { accent: '#9cff8f', clock24: false, pads: { p1: 72, p2: 12, headset: 55 }, step: 0, done: [], keepAwake: false, lastRoute: '#/design' };
 }
 
 function loadState() {
@@ -91,6 +91,7 @@ function loadState() {
     if (ACCENTS.some(function (a) { return a.hex === raw.accent; })) s.accent = raw.accent;
     s.clock24 = !!raw.clock24;
     s.keepAwake = !!raw.keepAwake;
+    if (['#/design', '#/setup', '#/remote', '#/info'].indexOf(raw.lastRoute) >= 0) s.lastRoute = raw.lastRoute;
     if (raw.pads) {
       ['p1', 'p2', 'headset'].forEach(function (k) {
         var v = Number(raw.pads[k]);
@@ -1267,6 +1268,7 @@ function afterRender() {
 }
 function renderRoute() {
   var r = currentRoute();
+  if (state.lastRoute !== r) { state.lastRoute = r; saveState(); }
   closeSheet();
   closeFullscreen();
   if (r === '#/setup') renderSetup();
@@ -1420,6 +1422,10 @@ function init() {
   window.addEventListener('orientationchange', function () {
     setTimeout(function () { fitTvStages(); refreshFullscreenHint(); }, 150);
   });
+  // Normalstart ohne Sprungziel: Wer beim Einrichten war, macht dort weiter.
+  if (!location.hash && state.lastRoute === '#/setup') {
+    try { history.replaceState(null, '', '#/setup'); } catch (e) { location.hash = '#/setup'; }
+  }
   renderRoute();
   setInterval(function () { updateTvDynamic(); }, 1000);
 }

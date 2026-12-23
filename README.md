@@ -46,23 +46,29 @@ Was RoomDeck **nicht** ist: ein Ersatz für den Computer in jedem Punkt. Die eig
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/01-design.jpg" width="100%" alt="RoomDeck Design-Seite: Gamers Room mit TV-Vorschau, Buttons und Widget-Liste"><br><sub>Design-Seite mit TV-Vorschau</sub></td>
-    <td align="center" width="33%"><img src="docs/02-setup.jpg" width="100%" alt="RoomDeck Schritt 1 von 10: Mit dem TV-WLAN verbinden"><br><sub>Einrichten: Schritt 1 von 10</sub></td>
-    <td align="center" width="33%"><img src="docs/03-remote.jpg" width="100%" alt="RoomDeck Fernbedienung: Fokusrahmen im TV-Bild, Steuerkreuz und Widget-Tasten"><br><sub>Fernbedienung als Vorschau</sub></td>
+    <td align="center" width="50%"><img src="docs/01-design.jpg" width="100%" alt="RoomDeck Design-Seite: Gamers Room mit TV-Vorschau, Buttons und Widget-Liste"><br><sub>Design-Seite mit TV-Vorschau</sub></td>
+    <td align="center" width="50%"><img src="docs/02-setup.jpg" width="100%" alt="RoomDeck Schritt 1 von 10: Mit dem TV-WLAN verbinden"><br><sub>Einrichten: Schritt 1 von 10</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/03-remote.jpg" width="100%" alt="RoomDeck Fernbedienung: Fokusrahmen im TV-Bild, Steuerkreuz und Widget-Tasten"><br><sub>Fernbedienung als Vorschau</sub></td>
+    <td align="center" width="50%"><img src="docs/04-hilfe.jpg" width="100%" alt="RoomDeck Hilfe & Fehlersuche: häufige Probleme wie TV nicht gefunden und Lösungen"><br><sub>Hilfe &amp; Fehlersuche</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2" width="50%"><img src="docs/05-abschluss.jpg" width="100%" alt="RoomDeck Abschluss-Dialog: Alles erledigt, 10 von 10 Schritten geschafft"><br><sub>Abschluss nach allen 10 Schritten</sub></td>
   </tr>
 </table>
 
-Diese drei Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium (360 × 800 px, 2-fache Pixeldichte) aus denselben Dateien, die die Android-WebView im APK lädt. Sie zeigen **kein** Handy und **keinen** Fernseher – ein Lauf auf echter Hardware steht noch aus.
+Diese Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium (360 × 800 px, 2-fache Pixeldichte) aus denselben Dateien, die die Android-WebView im APK lädt. Sie zeigen **kein** Handy und **keinen** Fernseher – ein Lauf auf echter Hardware steht noch aus.
 
 ---
 
 ## Download
 
-Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.5.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.6.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
-1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.5.apk` herunter.
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.6.apk` herunter.
 2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
 3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
 4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
@@ -80,6 +86,10 @@ Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.5
 ---
 
 ### Änderungen
+
+**1.0.6**
+- Wer beim Einrichten war, landet beim nächsten Start der App wieder in der Einrichtung – an dem Schritt, an dem er aufgehört hat. Wer auf „Design“, „Fernbedienung“ oder „Info“ war, startet wie gewohnt auf „Design“.
+- Neue und aktualisierte Screenshots in der README (Hilfe, Abschluss-Dialog).
 
 **1.0.5**
 - Abschluss-Dialog: Sind alle 10 Schritte erledigt (in beliebiger Reihenfolge), erscheint „Alles erledigt“ mit zwei Wegen – „Design ansehen“ oder „Hilfe öffnen“.
@@ -146,7 +156,7 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.0.5.apk (signiert, geprüft)
+# ergibt dist/RoomDeck-1.0.6.apk (signiert, geprüft)
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).
