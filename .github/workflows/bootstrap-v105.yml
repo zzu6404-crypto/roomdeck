@@ -1,0 +1,61 @@
+name: Bootstrap v1.0.5 (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download source archive and APK
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload dist
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o /tmp/payload/roomdeck-v105.zip "https://tmpfiles.org/dl/1798065055.759e8c42cad2d3b7/wDAwmVgcCqTn/roomdeck-v105.zip"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o dist/RoomDeck-1.0.5.apk "https://tmpfiles.org/dl/1798065056.131a59cb9d17bec7/waA7m8gsCHoX/roomdeck-1.0.5.apk"
+          echo "412512e56aab33e116f90db719b3f75278fe5311cda5f4e5d03d17438b355ba9  /tmp/payload/roomdeck-v105.zip" | sha256sum -c -
+          echo "d9d2499804aeb28c720b5efa16c3562062dc913c4ce4e295f2f068616c8b5ff3  dist/RoomDeck-1.0.5.apk" | sha256sum -c -
+          unzip -q -o /tmp/payload/roomdeck-v105.zip -d .
+          chmod +x scripts/build-apk.sh
+
+      - name: Commit source files
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Bot"
+          git config user.email "roomdeck-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "RoomDeck 1.0.5" || echo "nothing to commit"
+          git push origin HEAD:main
+
+      - name: Publish release v1.0.5 with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+          RoomDeck 1.0.5 – mit Abschluss.
+
+          **Neu in 1.0.5**
+          - Abschluss-Dialog: Sind alle 10 Schritte erledigt – egal in welcher Reihenfolge –, erscheint „Alles erledigt: 10 von 10 Schritten geschafft“ mit zwei Wegen: „Design ansehen“ oder „Hilfe öffnen“.
+
+          **Unverändert**
+          - Design-Vorschau „Gamers Room“, 10 Schritte mit Hilfe & Fehlersuche, „Bildschirm anlassen“, Schnellverknüpfungen, Apps2Samsung-Helfer (3.3.1, SHA-256 geprüft), Design-Export.
+          - Schutz vor WebView-Abstürzen, „Bewegung reduzieren“, gleicher Signaturschlüssel: Updates über 1.0.0–1.0.4 installieren.
+
+          **Grenzen**
+          - Nicht auf einem echten Handy oder Samsung-TV getestet.
+          - Kein Autostart bei jedem TV-Einschalten; die Fernbedienung ist eine Vorschau.
+
+          SHA-256 der APK: `d9d2499804aeb28c720b5efa16c3562062dc913c4ce4e295f2f068616c8b5ff3`
+          EOF
+          gh release create v1.0.5 dist/RoomDeck-1.0.5.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target main \
+            --title "RoomDeck 1.0.5" \
+            --latest \
+            --notes-file /tmp/notes.md
