@@ -1,0 +1,12 @@
+# Build-Ausgaben und lokale Werkzeuge (nicht ins Repository)
+build/
+dist/
+signing/
+.toolchain/
+*.idsig
+*.keystore
+*.jks
+
+# System
+.DS_Store
+Thumbs.db

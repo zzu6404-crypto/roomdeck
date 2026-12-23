@@ -1,2 +1,159 @@
-# roomdeck
-Gamers Room für Samsung-TV einrichten – ohne PC. Reverse-engineered und als Android-APK fürs Handy nachgebaut.
+<p align="center"><img src="docs/banner.svg" width="100%" alt="RoomDeck – Gamers Room für Samsung-TV, ohne PC"></p>
+
+<h1 align="center">RoomDeck</h1>
+
+<p align="center"><b>Gamers Room für deinen Samsung-TV einrichten – ohne PC, direkt auf dem Handy.</b><br>
+Kein Konto bei RoomDeck, keine Werbung, keine Telemetrie. Nur du, dein Handy und dein TV.</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Plattform-Android%208%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Plattform: Android 8 oder neuer">
+  <img src="https://img.shields.io/badge/Stack-WebView%20%2B%20Java-14131A?style=for-the-badge" alt="Stack: WebView und Java">
+  <img src="https://img.shields.io/badge/Gr%C3%B6%C3%9Fe-%E2%89%88500%20KB-9CFF8F?style=for-the-badge&logoColor=0B1410" alt="Größe: etwa 500 KB">
+  <img src="https://img.shields.io/badge/Preis-Kostenlos-FFC94D?style=for-the-badge&logoColor=0B1410" alt="Preis: kostenlos">
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/APK%20herunterladen-Releases-14131A?style=for-the-badge&logo=github&logoColor=white" alt="APK herunterladen – zur Releases-Seite"></a>
+</p>
+
+---
+
+RoomDeck bringt das kostenlose Couch-TV-Design **„Gamers Room“** (auf der Originalseite „Game Room“) als App aufs Android-Handy. Die App zeigt das Design als bearbeitbare Live-Vorschau und führt in **zehn Schritten** durch die Samsung-Einrichtung – vom WLAN bis zum fertigen Design auf dem Fernseher. Die Schritte und das Design wurden aus der öffentlichen Seite, ihrer Design-API und dem offenen Couch-TV-Quellcode reverse-engineered und eigenständig nachgebaut.
+
+Die App ist für Menschen gedacht, die **keinen Computer oder Laptop** besitzen. Wo die Original-Anleitung einen PC braucht (Download, Setup-Programm, Signieren), übernimmt RoomDeck den Teil, der auf dem Handy möglich ist: WLAN-IP anzeigen, die offizielle Helfer-App **Apps2Samsung** laden und prüfen, per Deep Link die Couch-TV-Quelle übergeben und das Design als fertige Couch-TV-Design-Datei exportieren.
+
+Was RoomDeck **nicht** ist: ein Ersatz für den Computer in jedem Punkt. Die eigentliche TV-Installation macht Apps2Samsung, nicht RoomDeck. Automatisches Starten bei jedem Einschalten und eine echte Fernbedienung für den TV brauchen weiterhin einen Rechner zu Hause. Und die App wurde bisher **nicht auf einem echten Handy oder Samsung-TV getestet** – siehe [Hinweis](#hinweis).
+
+---
+
+## Funktionen
+
+| | |
+|---|---|
+| **Design „Gamers Room“** | Die TV-Oberfläche auf einer 1920 × 1080-Bühne nachgebaut: vier Spiel-Kacheln, große Uhr, drei Batterie-Ringe, „Keep watching“ mit drei Karten und ein App-Ordner mit sechs Kacheln. Skaliert live auf die Handybreite, mit Vollbild-Vorschau. |
+| **10 Schritte für Samsung** | Einzeln durchklickbar mit Fortschrittsring, Schritt-Punkten, Häkchen und gespeichertem Fortschritt (auch nach Neustart). Jeder Schritt hat eine eigene Illustration, klare Punkte und passende Aktionen. |
+| **Apps2Samsung als Helfer** | Lädt die offizielle Open-Source-APK v3.3.1 (ca. 41 MB) von GitHub, prüft sie gegen die bekannte SHA-256-Prüfsumme und öffnet den Android-Installer. |
+| **Couch-TV-Quelle per Deep Link** | Übergibt Apps2Samsung den offiziellen Link auf `couch-tv-samsung.wgt` (`apps2samsung://source?url=…`). Kein Suchen, kein Tippen langer URLs. |
+| **Anpassen** | Akzentfarbe (Limette, Cyan, Amber, Pink), 12-/24-Stunden-Uhr und Akku-Stände in der Vorschau. Der Akzent landet im Export, Uhrformat und Akkus sind reine Vorschau. |
+| **Design-Export** | Erzeugt `game-room.roomdeck.json` als bare Couch-TV-Design-JSON v1. „Speichern“ legt sie in `Downloads/RoomDeck` ab, „Teilen“ öffnet das Android-Teilen-Menü, „JSON kopieren“ kopiert sie. |
+| **Fernbedienung (Vorschau)** | Steuerkreuz, OK, Home und Zurück bewegen einen Fokusrahmen durch die fünf Widgets und öffnen Detail-Sheets. Mit Tastatur: Pfeiltasten, Enter, Pos1, 1–5. Sendet nichts an einen echten TV. |
+| **Offline** | Die komplette Oberfläche steckt im APK. Nach außen geht nur, was du antippst: Helfer-Download, Couch-TV-Link und Couch-TV-Studio. |
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/01-design.jpg" width="100%" alt="RoomDeck Design-Seite: Gamers Room mit TV-Vorschau, Buttons und Widget-Liste"><br><sub>Design-Seite mit TV-Vorschau</sub></td>
+    <td align="center" width="33%"><img src="docs/02-setup.jpg" width="100%" alt="RoomDeck Schritt 1 von 10: Mit dem TV-WLAN verbinden"><br><sub>Einrichten: Schritt 1 von 10</sub></td>
+    <td align="center" width="33%"><img src="docs/03-remote.jpg" width="100%" alt="RoomDeck Fernbedienung: Fokusrahmen im TV-Bild, Steuerkreuz und Widget-Tasten"><br><sub>Fernbedienung als Vorschau</sub></td>
+  </tr>
+</table>
+
+Diese drei Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium (360 × 800 px, 2-fache Pixeldichte) aus denselben Dateien, die die Android-WebView im APK lädt. Sie zeigen **kein** Handy und **keinen** Fernseher – ein Lauf auf echter Hardware steht noch aus.
+
+---
+
+## Download
+
+Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.0.apk`** (etwa 478 KB).
+
+### Installieren
+
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.0.apk` herunter.
+2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
+3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
+4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
+5. Ab Schritt 3 bist du am TV: Entwicklermodus mit der Handy-IP, Neustart, TV in Apps2Samsung verbinden, Couch-TV-Quelle öffnen, mit Samsung anmelden, auf dem TV erlauben, „Autorun Last App“ einschalten.
+6. In Schritt 10 speicherst oder teilst du das Design und importierst es im [Couch-TV-Studio](https://couchtv.joshuaseage.com/design/), um es an deinen TV zu senden.
+
+### Was du brauchst
+
+- Android 8 oder neuer, mit WLAN
+- Handy und Samsung-TV im selben WLAN
+- Samsung-TV ab 2018 (ältere mit Tizen 4.0 sind laut Couch TV zu alt)
+- Ein kostenloses Samsung-Konto
+- Die Bereitschaft, Apps2Samsung als Helfer zu installieren
+
+---
+
+## Technik
+
+RoomDeck ist eine einzelne Android-Activity ohne Gradle und ohne Fremdbibliotheken. Die Oberfläche ist eine Vanilla-JS-SPA, die die Android-WebView über einen lokalen Asset-Server unter `https://appassets.androidplatform.net/assets/…` lädt. Die gesamte App ist etwa 478 KB groß.
+
+**Native Brücke (`window.RoomDeckNative`)**
+
+| Funktion | Aufgabe |
+|---|---|
+| `getNetworkInfo()` | Liefert WLAN-IP, Verbindungstyp und Hinweise (über `ConnectivityManager` mit Schnittstellen-Fallback). |
+| `copyText(text)` | Kopiert Text in die Zwischenablage. |
+| `openUrl(url)` | Öffnet http/https-Links im Browser des Handys. |
+| `isHelperInstalled()` / `openHelper()` | Prüft bzw. öffnet `nl.madebypatrick.apps2samsung`. |
+| `openApps2SamsungSource()` | Öffnet `apps2samsung://source?url=<couch-tv-samsung.wgt>`. |
+| `downloadHelper()` | Lädt die Apps2Samsung-APK v3.3.1, prüft SHA-256, speichert sie app-privat und öffnet den Installer. Meldet Fortschritt über `window.onNativeEvent`. |
+| `saveDesign(json, name)` | Speichert die Design-Datei unter `Downloads/RoomDeck/` (Android 10+) bzw. im App-Download-Ordner. |
+| `shareDesign(json, name, title)` | Teilt die Datei über den Android-Teilen-Dialog (read-only `content://`-Freigabe). |
+| `vibrate(ms)` / `getAppInfo()` | Kurzes haptisches Feedback und App-Infos. |
+
+**Berechtigungen:** `INTERNET`, `ACCESS_NETWORK_STATE`, `VIBRATE`, `REQUEST_INSTALL_PACKAGES` (nur für den Apps2Samsung-Installer). Kein Speicherzugriff, kein Standort, keine Konten, keine Analyse.
+
+**Exportformat:** Das Design wird als bare Couch-TV-Design-JSON v1 erzeugt und besteht die Formatprüfung des öffentlichen Couch-TV-Konverters (`POST /api/publish`, `op:"convert"`): HTTP 200, „It passes every couch-tv check.“, `unmapped: []`, `dropped: []` – geprüft mit der Standard-Akzentfarbe und mit Cyan.
+
+<details>
+<summary><b>Selbst bauen (ohne Gradle)</b></summary>
+
+Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools `35.0.0` (`aapt2`, `d8`, `zipalign`, `apksigner`).
+
+```bash
+export JAVA_HOME=/pfad/zu/jdk17
+export ANDROID_HOME=/pfad/zu/android-sdk
+bash scripts/build-apk.sh
+# ergibt dist/RoomDeck-1.0.0.apk (signiert, geprüft)
+```
+
+Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).
+
+Der GitHub-Workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) baut bei Tags `v*` und per Hand. Optional signiert er mit den Repository-Secrets `ROOMDECK_KEYSTORE_BASE64` (Keystore als Base64) und `ROOMDECK_KEYSTORE_PASS`; ohne Secrets erzeugt der Runner einen einmaligen Schlüssel.
+
+</details>
+
+**Projektbaum**
+
+```text
+roomdeck/
+├── app/src/main/
+│   ├── AndroidManifest.xml
+│   ├── java/de/roomdeck/app/
+│   │   ├── MainActivity.java      WebView, Asset-Server, JS-Brücke, Helfer-Download
+│   │   └── ExportProvider.java    read-only content://-Freigabe für Export & Helfer
+│   ├── assets/www/
+│   │   ├── index.html
+│   │   ├── css/app.css            App-UI + TV-Design (1920 × 1080)
+│   │   ├── js/app.js              Router, Vorschau, Schritte, Export, Sheets
+│   │   ├── fonts/                 Nunito & Inter (SIL OFL 1.1)
+│   │   └── img/                   drei eigene Szenenbilder
+│   └── res/                       Icons, Theme, Farben
+├── scripts/build-apk.sh           Build ohne Gradle
+├── docs/                          Banner, Screenshots, Icon, Reverse-Engineering-Bericht
+├── .github/workflows/release.yml  APK-Build auf GitHub
+├── LICENSE                        MIT (eigener Code)
+└── THIRD_PARTY_NOTICES.md
+```
+
+Der vollständige Reverse-Engineering-Bericht mit Belegen, Messwerten und Grenzen steht in [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md).
+
+---
+
+## Hinweis
+
+**Ehrliche Grenzen**
+
+- **Kein Gerätetest:** Die APK wurde gebaut, signiert und statisch geprüft (Manifest, Badging, DEX-Klassen, Assets, Signatur). Die Oberfläche wurde im Browser und mit einer nachgebildeten Native-Brücke getestet. Auf einem echten Android-Handy lief die App ebenso wenig wie auf einem echten Samsung-TV. Der Installer-Dialog, der Apps2Samsung-Download und der Samsung-Anmeldefluss sind daher ungeprüft.
+- **Apps2Samsung nötig:** Ohne PC übernimmt die Helfer-App die TV-Installation. RoomDeck kann Couch TV nicht direkt auf den TV bringen.
+- **Kein Autostart bei jedem Einschalten:** Ohne Computer zu Hause funktioniert nur Samsungs „Autorun Last App“. Die Home-Taste bleibt Samsungs Home-Taste.
+- **Fernbedienung nur Vorschau:** Sie sendet keine Tasten an den TV.
+- **Design-Vorschau ist eine Nachbildung:** Die Kacheln starten keine Apps oder Streams; die Szenenbilder sind eigene Motive, keine Originalbilder.
+- **Fremde Dienste:** Apps2Samsung (GPL-3.0), Couch TV (MIT) und Couch-TV-Studio sind Angebote Dritter. Für sie gelten deren Bedingungen; RoomDeck lädt Apps2Samsung von GitHub und öffnet Couch-TV-Links nur.
+
+**Rechtliches:** RoomDeck ist ein unabhängiges Projekt und steht in keiner Verbindung zu Couch TV, Samsung, Microsoft, NVIDIA, Valve, Twitch, YouTube, Crunchyroll, Netflix, Spotify oder Stremio. „Gamers Room“ wurde von Joshua Seage für Couch TV Studio erstellt und ist dort kostenlos; RoomDeck bildet das Design nach und erzeugt eine dazu kompatible Designdatei. Eigener Code und eigene Grafiken stehen unter der [MIT-Lizenz](LICENSE); Details zu Drittinhalten in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
