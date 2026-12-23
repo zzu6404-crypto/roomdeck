@@ -64,11 +64,11 @@ Diese Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium
 
 ## Download
 
-Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.6.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.7.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
-1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.6.apk` herunter.
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.7.apk` herunter.
 2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
 3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
 4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
@@ -86,6 +86,10 @@ Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.6
 ---
 
 ### Änderungen
+
+**1.0.7**
+- Klarere Meldung, wenn Apps2Samsung den Couch-TV-Link nicht annimmt und auch nicht geöffnet werden kann (der WGT-Link ist dann kopiert).
+- Neue [Prüfung & Testliste](docs/PRUEFUNG.md): was automatisch getestet wurde, was nicht – und eine kurze Checkliste für den ersten Lauf auf dem Handy.
 
 **1.0.6**
 - Wer beim Einrichten war, landet beim nächsten Start der App wieder in der Einrichtung – an dem Schritt, an dem er aufgehört hat. Wer auf „Design“, „Fernbedienung“ oder „Info“ war, startet wie gewohnt auf „Design“.
@@ -156,7 +160,7 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.0.6.apk (signiert, geprüft)
+# ergibt dist/RoomDeck-1.0.7.apk (signiert, geprüft)
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).

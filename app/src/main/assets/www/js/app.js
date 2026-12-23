@@ -1,4 +1,4 @@
-/* RoomDeck 1.0.6 – Logik der Handy-App. Offline, ohne Framework. */
+/* RoomDeck 1.0.7 – Logik der Handy-App. Offline, ohne Framework. */
 'use strict';
 
 var STORAGE_KEY = 'roomdeck.state.v1';
@@ -9,7 +9,7 @@ var STUDIO_URL = 'https://couchtv.joshuaseage.com/design/';
 var REPO_URL = 'https://github.com/zzu6404-crypto/roomdeck';
 var REVERSE_DOC_URL = REPO_URL + '/blob/main/docs/REVERSE_ENGINEERING.md';
 var DESIGN_FILENAME = 'game-room.roomdeck.json';
-var APP_VERSION = '1.0.6';
+var APP_VERSION = '1.0.7';
 
 var ICONS = {
   design: '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8M12 17v4"/><path d="m10 8.5 4 2.2-4 2.2z" fill="currentColor" stroke="none"/>',
@@ -1047,9 +1047,11 @@ function openSourceInHelper() {
   if (isNativeApp()) {
     if (callNative('isHelperInstalled') !== true) { toast('Installiere zuerst Apps2Samsung (Schritt 2).'); return; }
     if (callNative('openApps2SamsungSource') === true) { toast('Couch-TV-Quelle an Apps2Samsung übergeben.'); vibrate(10); return; }
-    callNative('openHelper');
+    var opened = callNative('openHelper') === true;
     callNative('copyText', COUCHTV_WGT_URL);
-    toast('Apps2Samsung hat den Link nicht angenommen. Die App ist offen, der WGT-Link ist kopiert.');
+    toast(opened
+      ? 'Apps2Samsung hat den Link nicht angenommen. Die App ist offen, der WGT-Link ist kopiert.'
+      : 'Apps2Samsung hat den Link nicht angenommen. Der WGT-Link ist kopiert – füge ihn in Apps2Samsung als Quelle hinzu.');
     return;
   }
   openExternal(HELPER_RELEASES);
