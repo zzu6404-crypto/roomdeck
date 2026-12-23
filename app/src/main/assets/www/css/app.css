@@ -1,4 +1,4 @@
-/* RoomDeck 1.0.0 – Oberfläche für die Handy-App (WebView, offline) */
+/* RoomDeck 1.0.4 – Oberfläche für die Handy-App (WebView, offline) */
 @font-face{font-family:'Nunito';src:url('../fonts/nunito-latin-wght.woff2') format('woff2');font-weight:200 1000;font-style:normal;font-display:swap}
 @font-face{font-family:'Inter';src:url('../fonts/inter-latin-wght.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 
@@ -283,6 +283,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{o
 .sheet-foot .btn{flex:1}
 @keyframes sheetUp{from{transform:translateY(26px);opacity:.4}to{transform:translateY(0);opacity:1}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}}
 .field{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px}
 .field-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .field h3{font-family:var(--font-display);font-weight:800;font-size:15px;line-height:1.2}

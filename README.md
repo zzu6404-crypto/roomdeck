@@ -58,11 +58,11 @@ Diese drei Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chr
 
 ## Download
 
-Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.3.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.4.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
-1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.3.apk` herunter.
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.4.apk` herunter.
 2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
 3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
 4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
@@ -80,6 +80,11 @@ Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.3
 ---
 
 ### Änderungen
+
+**1.0.4**
+- Robust gegen WebView-Abstürze: Stirbt der WebView-Prozess (z. B. bei wenig Speicher), baut RoomDeck die Oberfläche automatisch neu auf, statt mit einem weißen Bild stehen zu bleiben.
+- Lässt sich die lokale Seite nicht lesen, erscheint eine einfache Seite mit „Neu laden“ statt einer leeren Ansicht.
+- Systemeinstellung „Bewegung reduzieren“ wird beachtet (Animationen und Übergänge aus).
 
 **1.0.3**
 - Zwei Schnellverknüpfungen: App-Symbol lange drücken → „Einrichten“ oder „Design“ öffnet die App direkt im richtigen Tab.
@@ -138,7 +143,7 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.0.3.apk (signiert, geprüft)
+# ergibt dist/RoomDeck-1.0.4.apk (signiert, geprüft)
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).

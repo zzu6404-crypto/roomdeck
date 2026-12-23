@@ -163,7 +163,8 @@ Ein Wrapper-Objekt mit `design`-Feld wurde vom Konverter mit `400 unknown_format
 - Designdokument, Metadaten und Samsung-Schritte aus den öffentlichen Quellen extrahiert und mit dem Couch-TV-Quellcode abgeglichen.
 - Oberfläche in Chromium (360 × 800, 375 × 812, 390 × 844, 2× Pixeldichte): alle vier Routen, Anpassen-Sheet, Export-Sheet, Vollbild, 10 Schritte inkl. Persistenz und Zurücksetzen, Fernbedienung per Klick und Tastatur, Info-Seite, Zurück-Taste (`roomdeckBack`), kein horizontales Überlaufen, keine Konsolenfehler.
 - Native Brücke mit einer Nachbildung (`window.RoomDeckNative`) getestet: IP-Anzeige, Kopieren, Helfer-Fortschritt (20 % → 100 % → Installer), Fehlerfall, Rückkehr mit installiertem Helfer, Deep Link, Speichern, Teilen, Studio-Link.
-- APK: Build mit `aapt2`/`javac`/`d8`/`zipalign`/`apksigner`, Signatur v2/v3 verifiziert, Badging (Paket `de.roomdeck.app`, minSdk 26, targetSdk 35, Version 1.0.3 / versionCode 4), DEX-Klassen und alle Assets im APK enthalten.
+- APK: Build mit `aapt2`/`javac`/`d8`/`zipalign`/`apksigner`, Signatur v2/v3 verifiziert, Badging (Paket `de.roomdeck.app`, minSdk 26, targetSdk 35, Version 1.0.4 / versionCode 5), DEX-Klassen und alle Assets im APK enthalten.
+- Oberfläche in Chromium bei 320, 360 und 412 px Breite auf allen vier Tabs geprüft: kein waagerechtes Überlaufen; `prefers-reduced-motion` ist in den Stylesheets enthalten.
 - App-Verknüpfungen (`res/xml/shortcuts.xml`, Meta-Data `android.app.shortcuts`) im APK per `aapt2 dump xmltree` geprüft: zwei Shortcuts („Einrichten“, „Design“) mit lokaler Ziel-URL und explizitem Ziel `.MainActivity`.
 - Design-Export gegen den Couch-TV-Konverter (Limette, Cyan, Amber, Pink): HTTP 200, `unmapped: []`, `dropped: []`.
 - Schritt-Texte gegen `docs/SAMSUNG.md` (Couch TV) und die Studio-Hilfe „Send a design to your TV with a code“ abgeglichen; Hilfe-Sheet, „Bildschirm anlassen“ und Zurücksetzen-Rückfrage im Browser und mit Native-Mock getestet.

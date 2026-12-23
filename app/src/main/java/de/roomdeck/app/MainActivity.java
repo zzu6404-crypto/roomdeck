@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -35,6 +36,7 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -73,6 +75,7 @@ import java.util.Map;
  * external links, design file save/share, and the official Apps2Samsung helper.
  */
 public class MainActivity extends Activity {
+    private static long lastRendererRestart;
     private static final String TAG = "RoomDeck";
     private static final String APP_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + APP_HOST + "/assets/index.html";
@@ -90,7 +93,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private volatile boolean helperDownloadRunning = false;
     private volatile File pendingInstallApk = null;
-    private String appVersion = "1.0.3";
+    private String appVersion = "1.0.4";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -333,8 +336,47 @@ public class MainActivity extends Activity {
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame()) {
                 Log.e(TAG, "Main frame error: " + error.getDescription());
+                showLoadError(view);
             }
         }
+
+        @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+            if (request.isForMainFrame()) {
+                Log.e(TAG, "Main frame HTTP " + errorResponse.getStatusCode());
+                showLoadError(view);
+            }
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            // The WebView renderer died (for example low memory). Drop the dead view and rebuild
+            // the screen once; if it dies again right away, close instead of looping.
+            Log.w(TAG, "WebView renderer gone, didCrash=" + detail.didCrash());
+            if (webView != null) {
+                webView.destroy();
+                webView = null;
+            }
+            long now = SystemClock.elapsedRealtime();
+            boolean again = now - lastRendererRestart < 5000;
+            lastRendererRestart = now;
+            if (again || isFinishing()) finish();
+            else recreate();
+            return true;
+        }
+    }
+
+    /** Local page could not be served: show a tiny offline page whose link reloads the app. */
+    private void showLoadError(WebView view) {
+        if (view == null || isFinishing()) return;
+        String html = "<!doctype html><html lang='de'><meta charset='utf-8'>"
+                + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<body style='margin:0;padding:40px 24px;font-family:sans-serif;background:#FBFAF7;color:#14131A;text-align:center'>"
+                + "<h1 style='font-size:22px;margin:0 0 10px'>RoomDeck konnte nicht laden</h1>"
+                + "<p style='color:#555;line-height:1.5;margin:0 0 22px'>Die App-Dateien konnten nicht gelesen werden. Bitte tippe auf „Neu laden“.</p>"
+                + "<a href='" + START_URL + "' style='display:inline-block;padding:14px 24px;border-radius:14px;background:#14131A;color:#fff;text-decoration:none;font-weight:700'>Neu laden</a>"
+                + "</body></html>";
+        view.loadDataWithBaseURL(START_URL, html, "text/html", "utf-8", null);
     }
 
     private boolean handleUri(Uri uri) {
