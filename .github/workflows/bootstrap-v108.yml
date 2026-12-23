@@ -1,0 +1,62 @@
+name: Bootstrap v1.0.8 (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download source archive and APK
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload dist
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o /tmp/payload/roomdeck-v108.zip "https://tmpfiles.org/dl/1798065712.4a9635cb5702ef42/wTAkmk6zZtKJ/roomdeck-v108.zip"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o dist/RoomDeck-1.0.8.apk "https://tmpfiles.org/dl/1798065713.97f8e062450034a9/wPAZmz6VZunR/roomdeck-1.0.8.apk"
+          echo "8679da881d20d103491a372582a9a942d4d5fade7d0701030c665bdac95975e3  /tmp/payload/roomdeck-v108.zip" | sha256sum -c -
+          echo "1c71f84b683f0d0b3f33b697d0e0c6296e30854b0c64dd3c4a7a060a7967f78f  dist/RoomDeck-1.0.8.apk" | sha256sum -c -
+          unzip -q -o /tmp/payload/roomdeck-v108.zip -d .
+          chmod +x scripts/build-apk.sh
+
+      - name: Commit source files
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Bot"
+          git config user.email "roomdeck-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "RoomDeck 1.0.8" || echo "nothing to commit"
+          git push origin HEAD:main
+
+      - name: Publish release v1.0.8 with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+          RoomDeck 1.0.8 – bereit für Androids moderne Zurück-Geste.
+
+          **Neu in 1.0.8**
+          - RoomDeck meldet sich bei Android 13+ für die aktuelle Zurück-Schnittstelle mit vorausschauender Zurück-Geste an (`enableOnBackInvokedCallback`). Zurück schließt weiter zuerst Dialoge und wechselt sonst zu „Design“.
+          - Prüfung & Testliste in `docs/PRUEFUNG.md` auf Version 1.0.8 aktualisiert.
+
+          **Unverändert**
+          - Design-Vorschau „Gamers Room“, 10 Schritte mit Hilfe & Fehlersuche und Abschluss-Dialog, „Bildschirm anlassen“, Schnellverknüpfungen, Apps2Samsung-Helfer (3.3.1, SHA-256 geprüft), Design-Export.
+          - Tab-Wiederaufnahme, Schutz vor WebView-Abstürzen, „Bewegung reduzieren“, gleicher Signaturschlüssel: Updates über 1.0.0–1.0.7 installieren.
+
+          **Grenzen**
+          - Nicht auf einem echten Handy oder Samsung-TV getestet; die Testliste nennt die offenen Punkte.
+          - Kein Autostart bei jedem TV-Einschalten; die Fernbedienung ist eine Vorschau.
+
+          SHA-256 der APK: `1c71f84b683f0d0b3f33b697d0e0c6296e30854b0c64dd3c4a7a060a7967f78f`
+          EOF
+          gh release create v1.0.8 dist/RoomDeck-1.0.8.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target main \
+            --title "RoomDeck 1.0.8" \
+            --latest \
+            --notes-file /tmp/notes.md
