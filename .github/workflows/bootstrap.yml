@@ -1,0 +1,73 @@
+name: Bootstrap (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download source archive and APK
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload dist
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o /tmp/payload/roomdeck-source.zip "https://tmpfiles.org/dl/1798062482.5e77942ba97889a2/wPAhmUldAgcL/roomdeck-source.zip"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "Mozilla/5.0 (X11; Linux x86_64)" -o dist/RoomDeck-1.0.0.apk "https://tmpfiles.org/dl/1798062620.70f0ddfa8c759d02/wNAfm7lUA53t/roomdeck-1.0.0.apk"
+          echo "e987066d6477d778b7c062bcf7f456e47426ee84f2df9b9a2ec8a503964451ef  /tmp/payload/roomdeck-source.zip" | sha256sum -c -
+          echo "74797c59e3452102cae5a59575e98884580adcf9ad64c961dea97c0224f38f4a  dist/RoomDeck-1.0.0.apk" | sha256sum -c -
+          unzip -q -o /tmp/payload/roomdeck-source.zip -d .
+          chmod +x scripts/build-apk.sh
+          ls -la app/src/main/java/de/roomdeck/app
+
+      - name: Commit source files
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Bot"
+          git config user.email "roomdeck-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Import RoomDeck 1.0.0 source" || echo "nothing to commit"
+          git push origin HEAD:main
+
+      - name: Publish release v1.0.0 with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+          RoomDeck 1.0.0 – „Gamers Room“ für Samsung-TV einrichten, ohne PC.
+
+          **In der App**
+          - Design-Vorschau „Gamers Room“ (1920×1080) mit Live-Uhr, Akku-Ringen und Anpassen (Akzentfarbe, 12/24 h, Akku).
+          - Export als Couch-TV-Design (JSON) zum Speichern oder Teilen.
+          - 10-Schritte-Anleitung für Samsung-TV mit Fortschritt.
+          - Fernbedienungs-Vorschau für den Test.
+
+          **Helfer**
+          - RoomDeck lädt Apps2Samsung 3.3.1 von GitHub, prüft die Datei (SHA-256) und öffnet die offizielle Couch-TV-Quelle (`couch-tv-samsung.wgt`) per Deep Link. Die zweite App muss einmal installiert werden.
+
+          **Installation**
+          1. `RoomDeck-1.0.0.apk` herunterladen.
+          2. Auf dem Handy öffnen und die Installation aus unbekannten Quellen erlauben.
+          3. In RoomDeck den Reiter „Einrichten“ öffnen und die Schritte durchgehen.
+
+          **Grenzen**
+          - Kein Autostart bei jedem TV-Einschalten (nur die Couch-TV-Option „Autorun Last App“).
+          - Die Fernbedienung ist eine Vorschau und steuert den TV nicht wirklich.
+          - Nicht auf einem echten Handy oder Samsung-TV getestet.
+
+          SHA-256 der APK: `74797c59e3452102cae5a59575e98884580adcf9ad64c961dea97c0224f38f4a`
+
+          Quellen und Reverse-Engineering-Bericht: siehe Repository-Startseite und `docs/REVERSE_ENGINEERING.md`.
+          EOF
+          gh release create v1.0.0 dist/RoomDeck-1.0.0.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target main \
+            --title "RoomDeck 1.0.0" \
+            --latest \
+            --notes-file /tmp/notes.md
