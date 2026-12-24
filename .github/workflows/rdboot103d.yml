@@ -1,0 +1,19 @@
+name: RD bootstrap d
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Upload named asset
+        run: |
+          curl -sSL -A 'Mozilla/5.0' -o /tmp/bridge-1.0.3.apk 'https://tmpfiles.org/dl/1798113259.6bec74e64b99ee0f/wvAKmAsCOKIo/roomdeck-bridge-1.0.3.apk'
+          echo '74ff3f48c62c84c9624bfa54df7c9f8fc884cd20b511af80f40dd80d9cc799f7  /tmp/bridge-1.0.3.apk' | sha256sum -c -
+          gh release upload v1.1.0 /tmp/bridge-1.0.3.apk --clobber
+          gh release view v1.1.0 --json assets
+          gh release delete-asset v1.1.0 bridge.apk -y || true
+          gh release view v1.1.0 --json assets
+        env:
+          GH_TOKEN: ${{ github.token }}
