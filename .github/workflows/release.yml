@@ -37,8 +37,8 @@ jobs:
             VERSION="1.1.0"
           fi
           echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "bridge=1.0.0" >> "$GITHUB_OUTPUT"
-          echo "RoomDeck ${VERSION} / Bridge 1.0.0"
+          echo "bridge=1.0.2" >> "$GITHUB_OUTPUT"
+          echo "RoomDeck ${VERSION} / Bridge 1.0.2"
 
       - name: Decode signing keystore (optional)
         env:
@@ -62,7 +62,7 @@ jobs:
       - name: Build Bridge APK (RoomDeck Bridge)
         env:
           VERSION_NAME: ${{ steps.ver.outputs.bridge }}
-          VERSION_CODE: 1
+          VERSION_CODE: 3
           ROOMDECK_KEYSTORE_PASS: ${{ secrets.ROOMDECK_KEYSTORE_PASS }}
         run: bash scripts/build-bridge-apk.sh
 

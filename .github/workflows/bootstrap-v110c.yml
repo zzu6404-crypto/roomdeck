@@ -1,0 +1,42 @@
+name: Bootstrap Bridge 1.0.2 (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download source archive and Bridge APK
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload
+          UA="Mozilla/5.0 (X11; Linux x86_64)"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "$UA" -o /tmp/payload/roomdeck-v110c.zip "https://tmpfiles.org/dl/1798109020.0d4a742c708af7d1/wwAImS2CciTR/roomdeck-v110c.zip"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "$UA" -o /tmp/payload/RoomDeck-Bridge-1.0.2.apk "https://tmpfiles.org/dl/1798109022.c0263bb05f2528e6/wqAUmG2Gc35V/roomdeck-bridge-1.0.2.apk"
+          echo "0a89b1d5dd0621bf42c4507dee161f421580ec7dd3428edf055a9a8d1808a1b0  /tmp/payload/roomdeck-v110c.zip" | sha256sum -c -
+          echo "99d093f4c8a147c28a2c99bdab57ec24013460b860e444af0bc61571ceaed6a8  /tmp/payload/RoomDeck-Bridge-1.0.2.apk" | sha256sum -c -
+          unzip -q -o /tmp/payload/roomdeck-v110c.zip -d .
+          chmod +x scripts/build-apk.sh scripts/build-bridge-apk.sh
+
+      - name: Commit source files
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Bot"
+          git config user.email "roomdeck-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "RoomDeck Bridge 1.0.2: Selbsttest, Maus, Kamera-Blick" || echo "nothing to commit"
+          git push origin HEAD:main
+
+      - name: Replace Bridge APK in release v1.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v1.1.0 /tmp/payload/RoomDeck-Bridge-1.0.2.apk --repo "$GITHUB_REPOSITORY" --clobber
+          gh release delete-asset v1.1.0 RoomDeck-Bridge-1.0.1.apk --repo "$GITHUB_REPOSITORY" -y || true
