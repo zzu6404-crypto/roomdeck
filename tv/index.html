@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>RoomDeck TV</title>
+<link rel="stylesheet" href="css/tv.css">
+</head>
+<body>
+<div id="stage">
+  <div id="bg" class="bg preset-aurora"></div>
+  <div class="bg-tint"></div>
+  <div id="ui">
+    <header id="top">
+      <div id="clock" class="clock">
+        <div id="time" class="time">--:--</div>
+        <div id="date" class="date"></div>
+      </div>
+      <div id="brandMini" class="brand-mini"><span class="logo">RD</span><span class="bm-name">RoomDeck</span></div>
+      <div id="pairChip" class="pair-chip"><span class="dot"></span><span>TV-Code</span><b id="codeChip">------</b></div>
+    </header>
+
+    <div id="tiles" class="tiles"></div>
+
+    <footer id="foot">
+      <span id="hint" class="hint"></span>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <div id="welcome" class="overlay">
+      <div class="welcome-card">
+        <span class="logo big">RD</span>
+        <h1>Dein Fernseher. Dein Design.</h1>
+        <p class="sub">Verbinde RoomDeck Studio mit diesem TV:</p>
+        <div class="bigcode" id="bigCode">------</div>
+        <ol class="steps">
+          <li>RoomDeck Studio auf dem Handy öffnen</li>
+          <li>Unten auf <b>TV-App</b> tippen und diesen Code eingeben</li>
+          <li>Hintergrund, Uhr und Kacheln wählen, dann <b>An TV senden</b></li>
+        </ol>
+        <p class="tiny">Handy und TV müssen im gleichen WLAN sein. OK zum Schließen.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="js/tv.js"></script>
+</body>
+</html>

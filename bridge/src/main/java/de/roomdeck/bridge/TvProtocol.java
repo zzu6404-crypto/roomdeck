@@ -19,6 +19,8 @@ import java.util.Map;
  */
 public final class TvProtocol {
     public static final String APP_NAME = "RoomDeck Bridge";
+    /** Tizen application id of RoomDeck TV (see tv/config.xml). */
+    public static final String TV_APP_ID = "RoomDeckTV.Home";
 
     private static final Map<String, String> KEYS = new LinkedHashMap<>();
     static {
@@ -65,6 +67,9 @@ public final class TvProtocol {
         APPS.put("appletv", new String[]{"3201807016597"});
         APPS.put("browser", new String[]{"org.tizen.browser"});
         APPS.put("internet", new String[]{"org.tizen.browser"});
+        APPS.put("roomdeck", new String[]{TV_APP_ID});
+        APPS.put("roomdeck tv", new String[]{TV_APP_ID});
+        APPS.put("roomdecktv", new String[]{TV_APP_ID});
     }
 
     private TvProtocol() { }

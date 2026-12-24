@@ -64,7 +64,7 @@ Diese Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium
 
 ## Download
 
-Die APKs liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.1.0.apk`** (etwa 482 KB) und **`RoomDeck-Bridge-1.0.3.apk`** (etwa 146 KB, siehe [RoomDeck Bridge](#roomdeck-bridge--fernbedienung-aus-dem-chat)). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die Dateien liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-Studio-2.0.0.apk`** (Glas-Fernbedienung und TV-App-Designer, etwa 262 KB), **`RoomDeck-TV-1.0.0.wgt`** (TV-App für Samsung-TVs, etwa 105 KB), **`RoomDeck-1.2.0.apk`** (Einrichtungs-App, Inhalt wie 1.1.0) sowie im Release 1.1.0 weiterhin `RoomDeck-Bridge-1.0.3.apk`. Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
@@ -100,7 +100,45 @@ Kein USB-Kabel, kein Entwicklermodus: Die App nutzt denselben Netzwerk-Remote-Ka
 
 ---
 
+## RoomDeck Studio & RoomDeck TV – Glas-Optik fürs Handy und den TV
+
+Seit 1.2.0 gibt es die eigene Glas-Version: **RoomDeck Studio** auf dem Handy (ersetzt RoomDeck Bridge, gleiches Paket, alle alten Funktionen bleiben) und **RoomDeck TV** als App auf dem Samsung-TV.
+
+**RoomDeck Studio (Handy)**
+
+- **Start:** Fernseher suchen/verbinden, Schnellstart (YouTube, PS5, RoomDeck TV), Glas-Fernbedienung (Power, Lauter/Leiser, Stumm, Steuerkreuz mit OK, Home, Zurück, Quelle, Menü, Play/Pause) und **Touchpad & Maus** (bekannte Maus-Seite, braucht kein Internet).
+- **TV-App:** Code der TV-App eintragen, Hintergrund (5 Farbverläufe oder eigenes Foto), Uhr (Groß, Klein, Aus), Kacheln (YouTube, PS5/HDMI 1–4, eigene Apps mit App-ID), Icon je Kachel (eingebaute Icons, Buchstabe oder eigenes Bild), Reihenfolge ändern, **An TV senden**.
+- **Chat:** der bisherige Chat-Code, Selbsttest, Kamera-Blick und Log.
+- **PS5:** startet RoomDeck TV auf dem TV und öffnet dort den gewählten HDMI-Eingang; ohne TV-Code geht die Quellenliste auf.
+
+**RoomDeck TV (Samsung-TV, Tizen)**
+
+- Glas-Startbildschirm mit Uhr, Hintergrund und Kacheln; Steuerung mit der TV-Fernbedienung (Pfeile, OK, Zurück).
+- Kacheln starten Tizen-Apps; HDMI-Kacheln zeigen den Eingang direkt im Vollbild (Zurück schließt).
+- Oben rechts steht der TV-Code. Das Handy schickt das Design über ntfy.sh und einen kleinen WLAN-Server in der Studio-App; die TV-App speichert es und zeigt es auch ohne Handy wieder an.
+
+**Installieren**
+
+1. `RoomDeck-Studio-2.0.0.apk` auf dem Handy installieren (über RoomDeck Bridge installieren – gleicher Schlüssel, Daten bleiben).
+2. `RoomDeck-TV-1.0.0.wgt` herunterladen (die Datei bleibt in „Downloads“).
+3. In **Apps2Samsung** „Install a file…“ wählen und die `.wgt` auswählen; Apps2Samsung signiert und installiert sie. Alternativ die Quell-URL in Apps2Samsung eintragen.
+4. RoomDeck TV auf dem TV öffnen → Code oben rechts. In Studio unten auf **TV-App**, Code eingeben, Design wählen, **An TV senden**.
+5. Damit RoomDeck TV nach dem Einschalten von selbst kommt: in Apps2Samsung bzw. am TV „Autorun Last App“ einsetzen (wie bei Couch TV).
+
+**Ehrlich gesagt:** Studio und RoomDeck TV sind gebaut und im Browser getestet; auf einem echten Handy und einem echten Samsung-TV liefen sie noch nicht. Was genau geprüft wurde, steht in [docs/STUDIO.md](docs/STUDIO.md) und [docs/PRUEFUNG.md](docs/PRUEFUNG.md).
+
+---
+
 ### Änderungen
+
+**1.2.0** (Studio 2.0.0, RoomDeck TV 1.0.0)
+- **RoomDeck Studio 2.0.0** ersetzt RoomDeck Bridge (gleiches Paket `de.roomdeck.bridge`, gleicher Schlüssel, Chat-Code und TV-Verknüpfung bleiben): neues Glas-Design, Fernbedienung, Schnellstart, Touchpad & Maus, Chat-Bereich und TV-App-Designer.
+- **RoomDeck TV 1.0.0** (Tizen-Widget, `.wgt`): Glas-Startbildschirm mit Uhr, Hintergrund und Kacheln für Apps und HDMI-Eingänge; Fernbedienung mit Pfeilen, OK und Zurück.
+- **Design-Sync:** Studio schickt Hintergrund, Uhr, Kacheln und Icons per ntfy.sh + WLAN-Server an die TV-App; die TV-App speichert Design und Bilder lokal.
+- **PS5-Kachel:** Studio startet RoomDeck TV und öffnet den gewählten HDMI-Eingang direkt (`tizen.tvwindow`); ohne TV-Code öffnet sich die Quellenliste.
+- RoomDeck 1.2.0: nur Versionsnummer, Inhalt wie 1.1.0.
+- Geprüft: Protokoll- und LAN-Server-Tests auf der JVM (`ALL OK`), 51 Browser-Prüfungen (Studio + TV mit nachgebildeten Tizen-Schnittstellen, echter ntfy-Sync), APK und WGT gebaut und signiert. Auf echtem Handy/TV noch nicht getestet.
+
 
 **1.1.0** (Bridge 1.0.3)
 - RoomDeck Bridge 1.0.3: Neuer **Maus**-Bereich („Maus öffnen“ auf der Startseite). Er steuert den Samsung-TV direkt vom Handy, **ohne Chat und ohne Internet**: Finger auf dem Touchpad bewegen = Zeiger am TV, Tippen = Klick, zwei Finger rauf/runter = scrollen; dazu Zurück, Home, Lauter/Leiser/Stumm, Power und die Pfeiltasten. Eine echte Maus oder ein Android-TV-Fernbedienungsgerät am Handy wird ebenfalls übersetzt. Die Maus braucht keinen Hintergrunddienst und kein ntfy – nur WLAN zum TV.
@@ -193,8 +231,11 @@ export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
 # ergibt dist/RoomDeck-1.1.0.apk (signiert, geprüft)
-VERSION_NAME=1.0.3 VERSION_CODE=4 bash scripts/build-bridge-apk.sh
-# ergibt dist/RoomDeck-Bridge-1.0.3.apk
+python3 -m pip install pillow && python3 scripts/make-icons.py   # Glas-Icons (TV + Studio)
+VERSION_NAME=2.0.0 VERSION_CODE=5 bash scripts/build-bridge-apk.sh
+# ergibt dist/RoomDeck-Studio-2.0.0.apk
+bash scripts/build-tv-wgt.sh
+# ergibt dist/RoomDeck-TV-1.0.0.wgt
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).
@@ -219,7 +260,12 @@ roomdeck/
 │   │   ├── fonts/                 Nunito & Inter (SIL OFL 1.1)
 │   │   └── img/                   drei eigene Szenenbilder
 │   └── res/                       Icons, Theme, Farben
+├── bridge/src/main/               RoomDeck Studio (Java + Glas-Weboberfläche in assets/www)
+├── tv/                            RoomDeck TV (Tizen-Widget: config.xml, index.html, css, js, icon)
 ├── scripts/build-apk.sh           Build ohne Gradle
+├── scripts/build-bridge-apk.sh    Build RoomDeck Studio
+├── scripts/build-tv-wgt.sh        Build RoomDeck TV (.wgt)
+├── scripts/make-icons.py          Glas-Icons für Studio und TV
 ├── docs/                          Banner, Screenshots, Icon, Reverse-Engineering-Bericht
 ├── .github/workflows/release.yml  APK-Build auf GitHub
 ├── LICENSE                        MIT (eigener Code)

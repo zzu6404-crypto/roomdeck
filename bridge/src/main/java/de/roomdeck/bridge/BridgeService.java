@@ -47,6 +47,8 @@ public class BridgeService extends Service {
         super.onCreate();
         instance = this;
         BridgeState.load(this);
+        StudioStore.load(this);
+        startLanServer();
         createChannel();
         startForeground(NOTIF_ID, buildNotification());
         running = true;
@@ -60,6 +62,20 @@ public class BridgeService extends Service {
         worker = new Thread(new Runnable() { public void run() { workLoop(); } }, "Bridge-work");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    /** Serves the design JSON and images to RoomDeck TV on the same WLAN. */
+    private void startLanServer() {
+        try {
+            if (!LanServer.isRunning()) {
+                boolean ok = LanServer.start(StudioStore.imageDir(), LanServer.DEFAULT_PORT, new LanServer.DesignProvider() {
+                    public String designJson() { return StudioStore.design(); }
+                });
+                if (!ok) BridgeState.addLog("WLAN-Server konnte nicht starten");
+            }
+        } catch (Exception e) {
+            BridgeState.addLog("WLAN-Server: " + TvLink.shortErr(e));
+        }
     }
 
     @Override
@@ -92,8 +108,8 @@ public class BridgeService extends Service {
     private void createChannel() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm == null) return;
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "RoomDeck Bridge", NotificationManager.IMPORTANCE_LOW);
-        ch.setDescription("Zeigt an, dass RoomDeck Bridge Chat-Befehle empfängt.");
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "RoomDeck Studio", NotificationManager.IMPORTANCE_LOW);
+        ch.setDescription("Zeigt an, dass RoomDeck Studio Chat-Befehle empfängt und die TV-App versorgt.");
         ch.setShowBadge(false);
         nm.createNotificationChannel(ch);
     }
@@ -104,8 +120,8 @@ public class BridgeService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_bridge)
-                .setContentTitle("RoomDeck Bridge ist bereit")
-                .setContentText("Wartet auf Befehle aus dem Chat")
+                .setContentTitle("RoomDeck Studio ist bereit")
+                .setContentText("Fernbedienung, TV-Design und Chat-Kanal aktiv")
                 .setContentIntent(pi)
                 .setOngoing(true)
                 .setShowWhen(false)
@@ -208,6 +224,10 @@ public class BridgeService extends Service {
             } else if (rest.equals("disconnect")) {
                 closeLink();
                 setWs(BridgeState.WS_OFF, "Getrennt");
+            } else if (rest.startsWith("app:")) {
+                String arg = rest.substring(4);
+                String used = launchAppByName(arg);
+                BridgeState.addLog(used.isEmpty() ? "App konnte nicht geöffnet werden: " + arg : "App geöffnet: " + arg);
             } else if (rest.equals("mclick")) {
                 if (ensureLink(25000)) {
                     try {
@@ -438,29 +458,29 @@ public class BridgeService extends Service {
             ack(seq, false, "App unbekannt: " + arg);
             return;
         }
-        boolean launched = false;
-        String used = "";
+        String used = launchAppByName(arg);
+        if (!used.isEmpty()) ack(seq, true, "App geöffnet: " + arg + " (" + used + ")");
+        else ack(seq, false, "App konnte nicht geöffnet werden" + (BridgeState.wsDetail.isEmpty() ? "" : ": " + BridgeState.wsDetail));
+    }
+
+    /** REST first (POST /api/v2/applications/:id), then the remote channel's ed.apps.launch. Returns the id used, or "". */
+    private String launchAppByName(String arg) {
+        List<String> ids = TvProtocol.appIds(arg);
+        if (ids.isEmpty()) return "";
         for (String id : ids) {
-            if (SamsungRest.launchApp(BridgeState.tvIp, id)) {
-                launched = true;
-                used = id;
-                break;
-            }
+            if (SamsungRest.launchApp(BridgeState.tvIp, id)) return id;
         }
-        if (!launched && ensureLink(12000)) {
+        if (ensureLink(12000)) {
             for (String id : ids) {
                 try {
                     link.send(TvProtocol.launchMessage(id));
-                    launched = true;
-                    used = id;
-                    break;
+                    return id;
                 } catch (Exception e) {
                     break;
                 }
             }
         }
-        if (launched) ack(seq, true, "App geöffnet: " + arg + " (" + used + ")");
-        else ack(seq, false, "App konnte nicht geöffnet werden" + (BridgeState.wsDetail.isEmpty() ? "" : ": " + BridgeState.wsDetail));
+        return "";
     }
 
     private void ack(long seq, boolean ok, String detail) {

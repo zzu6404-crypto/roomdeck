@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,12 +26,16 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.DatagramPacket;
@@ -46,19 +51,21 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * RoomDeck Bridge: a small control panel for the TV bridge.
+ * RoomDeck Studio: glass remote, TV-app designer and chat bridge in one app.
  * The WebView only shows the local page (https://appassets.androidplatform.net/assets/).
- * All TV and chat traffic happens in BridgeService (foreground service).
+ * All TV, chat and WLAN-server traffic happens in BridgeService (foreground service).
  */
 public class MainActivity extends Activity {
     private static final String TAG = "RoomDeckBridge";
     private static final String APP_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + APP_HOST + "/assets/index.html";
     private static final int REQ_CAMERA = 9;
+    private static final int REQ_FILE = 21;
     private static long lastRendererRestart;
 
     private WebView webView;
-    private String appVersion = "1.0.3";
+    private ValueCallback<Uri[]> filePathCallback;
+    private String appVersion = "2.0.0";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -70,11 +77,12 @@ public class MainActivity extends Activity {
             Log.w(TAG, "Version lookup failed", e);
         }
         BridgeState.load(this);
+        StudioStore.load(this);
 
         webView = new WebView(this);
         webView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        webView.setBackgroundColor(0xFF0D1811);
+        webView.setBackgroundColor(0xFF060A18);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -101,12 +109,28 @@ public class MainActivity extends Activity {
                 Log.d(TAG, message.message() + " @ " + message.sourceId() + ":" + message.lineNumber());
                 return true;
             }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                try {
+                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("image/*");
+                    startActivityForResult(Intent.createChooser(i, "Bild wählen"), REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+            }
         });
 
         final FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF0D1811);
+        root.setBackgroundColor(0xFF060A18);
         final View topScrim = new View(this);
-        topScrim.setBackgroundColor(0xFF0D1811);
+        topScrim.setBackgroundColor(0xFF060A18);
         root.addView(topScrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, android.view.Gravity.TOP));
         root.addView(webView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 35) {
@@ -154,6 +178,20 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         finish();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE) {
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) result = new Uri[]{data.getData()};
+            if (filePathCallback != null) {
+                filePathCallback.onReceiveValue(result);
+                filePathCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     @Override
@@ -271,6 +309,14 @@ public class MainActivity extends Activity {
             BridgeService.submit("local:mclick");
         }
 
+        /** Opens a known Tizen app by name ("youtube", "roomdeck tv") or raw app id. */
+        @JavascriptInterface
+        public void openApp(String name) {
+            String n = name == null ? "" : name.trim();
+            if (n.isEmpty() || TvProtocol.appIds(n).isEmpty()) return;
+            BridgeService.submit("local:app:" + n);
+        }
+
         @JavascriptInterface
         public void setCameraView(boolean on) {
             if (!on) {
@@ -337,6 +383,143 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getVersion() {
             return appVersion;
+        }
+
+        // ---------------- RoomDeck Studio: TV app pairing, design and images ----------------
+
+        @JavascriptInterface
+        public String getStudio() {
+            String ip = StudioStore.wifiIp();
+            int port = LanServer.port();
+            return "{\"tvCode\":\"" + Json.esc(StudioStore.tvCode())
+                    + "\",\"design\":\"" + Json.esc(StudioStore.design())
+                    + "\",\"lanIp\":\"" + Json.esc(ip)
+                    + "\",\"lanPort\":" + port
+                    + ",\"lanOn\":" + (LanServer.isRunning() && port > 0 ? 1 : 0)
+                    + ",\"sending\":" + (StudioStore.sending ? 1 : 0)
+                    + ",\"sendMsg\":\"" + Json.esc(StudioStore.sendMsg)
+                    + "\",\"ps5Msg\":\"" + Json.esc(StudioStore.ps5Msg) + "\"}";
+        }
+
+        @JavascriptInterface
+        public String setTvCode(String code) {
+            String c = code == null ? "" : code.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+            if (c.length() < 4 || c.length() > 10) return "";
+            StudioStore.saveTvCode(c);
+            return c.toUpperCase(Locale.ROOT);
+        }
+
+        @JavascriptInterface
+        public boolean setDesign(String json) {
+            if (json == null || !json.startsWith("{") || json.length() > 60000) return false;
+            StudioStore.load(MainActivity.this);
+            if (!StudioStore.ready()) return false;
+            StudioStore.saveDesign(json);
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean saveImage(String name, String dataUrl) {
+            try {
+                if (!StudioStore.validImageName(name) || dataUrl == null) return false;
+                int comma = dataUrl.indexOf(',');
+                if (comma < 0) return false;
+                byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+                return StudioStore.saveImage(name, bytes);
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String getImage(String name) {
+            try {
+                File f = StudioStore.imageFile(name);
+                if (f == null || !f.isFile() || f.length() > 2500000) return "";
+                FileInputStream in = new FileInputStream(f);
+                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                try {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+                } finally {
+                    in.close();
+                }
+                String mime = name.endsWith(".png") ? "image/png" : "image/jpeg";
+                return "data:" + mime + ";base64," + Base64.encodeToString(b.toByteArray(), Base64.NO_WRAP);
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void sendDesign() {
+            if (StudioStore.sending) return;
+            StudioStore.load(MainActivity.this);
+            final String topic = StudioStore.topic();
+            final String design = StudioStore.design();
+            if (topic.isEmpty()) { StudioStore.sendMsg = "Zuerst den TV-Code eintragen."; return; }
+            if (design.isEmpty()) { StudioStore.sendMsg = "Es gibt noch kein Design zum Senden."; return; }
+            if (!LanServer.isRunning()) {
+                LanServer.start(StudioStore.imageDir(), LanServer.DEFAULT_PORT, new LanServer.DesignProvider() {
+                    public String designJson() { return StudioStore.design(); }
+                });
+            }
+            final String ip = StudioStore.wifiIp();
+            final int port = LanServer.port();
+            if (ip.isEmpty() || port <= 0) {
+                StudioStore.sendMsg = "WLAN-Server ist nicht bereit. Handy mit dem WLAN verbinden und nochmal versuchen.";
+                return;
+            }
+            StudioStore.sending = true;
+            StudioStore.sendMsg = "Wird gesendet …";
+            new Thread(new Runnable() {
+                public void run() {
+                    final String url = "http://" + ip + ":" + port + "/design?v=" + System.currentTimeMillis();
+                    final boolean ok = Ntfy.publish(Ntfy.BASE, topic, "RDESIGN " + url);
+                    StudioStore.sendMsg = ok
+                            ? "Gesendet. Der TV aktualisiert sich in wenigen Sekunden."
+                            : "Senden fehlgeschlagen – Internet am Handy prüfen und nochmal versuchen.";
+                    StudioStore.sending = false;
+                    BridgeState.addLog(ok ? "Design an TV gesendet" : "Design senden fehlgeschlagen");
+                }
+            }, "Studio-send").start();
+        }
+
+        /** PS5 shortcut: start RoomDeck TV on the TV and tell it to show the HDMI input. */
+        @JavascriptInterface
+        public void openPs5(final int hdmi) {
+            StudioStore.load(MainActivity.this);
+            final String topic = StudioStore.topic();
+            final String ip = BridgeState.tvIp;
+            final int port = hdmi >= 1 && hdmi <= 4 ? hdmi : 1;
+            if (ip == null || ip.isEmpty()) {
+                StudioStore.ps5Msg = "Erst den Fernseher verbinden.";
+                return;
+            }
+            if (topic.isEmpty()) {
+                BridgeService.submit("local:key:source");
+                StudioStore.ps5Msg = "Quellenliste geöffnet – HDMI " + port + " wählen. Mit TV-Code öffnet PS5 direkt.";
+                return;
+            }
+            StudioStore.ps5Msg = "RoomDeck TV wird geöffnet …";
+            new Thread(new Runnable() {
+                public void run() {
+                    boolean started = SamsungRest.launchApp(ip, TvProtocol.TV_APP_ID);
+                    boolean sent = started && Ntfy.publish(Ntfy.BASE, topic, "RDCMD hdmi " + port);
+                    if (sent) {
+                        StudioStore.ps5Msg = "RoomDeck TV öffnet HDMI " + port + " in wenigen Sekunden.";
+                        BridgeState.addLog("PS5: HDMI " + port + " über RoomDeck TV");
+                    } else if (started) {
+                        StudioStore.ps5Msg = "RoomDeck TV ist offen – nochmal tippen, falls HDMI nicht startet.";
+                        BridgeState.addLog("PS5: RoomDeck TV gestartet, Befehl nicht gesendet");
+                    } else {
+                        BridgeService.submit("local:key:source");
+                        StudioStore.ps5Msg = "RoomDeck TV nicht gefunden – Quellenliste geöffnet. HDMI " + port + " wählen.";
+                        BridgeState.addLog("PS5: Quellenliste geöffnet");
+                    }
+                }
+            }, "Studio-ps5").start();
         }
     }
 
@@ -545,6 +728,7 @@ public class MainActivity extends Activity {
         if (p.endsWith(".js")) return "application/javascript";
         if (p.endsWith(".svg")) return "image/svg+xml";
         if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".woff2")) return "font/woff2";
         if (p.endsWith(".json")) return "application/json";
         return "application/octet-stream";
     }
@@ -560,7 +744,7 @@ public class MainActivity extends Activity {
         String html = "<!doctype html><html lang='de'><meta charset='utf-8'>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<body style='margin:0;padding:40px 24px;font-family:sans-serif;background:#0D1811;color:#FBFAF7;text-align:center'>"
-                + "<h1 style='font-size:22px;margin:0 0 10px'>RoomDeck Bridge konnte nicht laden</h1>"
+                + "<h1 style='font-size:22px;margin:0 0 10px'>RoomDeck Studio konnte nicht laden</h1>"
                 + "<p style='color:#B9C4BE;line-height:1.5;margin:0 0 22px'>Die App-Dateien konnten nicht gelesen werden. Bitte tippe auf „Neu laden“.</p>"
                 + "<a href='" + START_URL + "' style='display:inline-block;background:#9CFF8F;color:#14131A;font-weight:700;text-decoration:none;padding:14px 22px;border-radius:12px'>Neu laden</a>"
                 + "</body></html>";

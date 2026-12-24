@@ -1,4 +1,5 @@
-/* RoomDeck Bridge – UI logic. All state comes from the native side (window.Android). */
+/* RoomDeck Studio 2.0.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+ * Three tabs: Start (connect + remote), TV-App (pair, wallpaper, clock, tiles, send), Chat (assistant code). */
 (function () {
   'use strict';
 
@@ -8,20 +9,97 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
-  // Browser demo (no native bridge): lets the page be reviewed without the APK.
+  var APP_RE = /^[A-Za-z0-9_.]{3,100}$/;
+  var IMG_RE = /^img\/[a-z0-9][a-z0-9-]{1,60}\.(jpg|jpeg|png)$/i;
+  var PRESET_RE = /^preset:(aurora|midnight|sunset|ocean|forest)$/;
+  var DEFAULT_QUICK_HINT = 'PS5 öffnet die RoomDeck-TV-App direkt im HDMI-Bild. Ohne TV-App geht die Quellenliste auf.';
+
+  var DEFAULT_DESIGN = {
+    v: 1, bg: 'preset:aurora', clock: 'big',
+    tiles: [
+      { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
+      { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' }
+    ]
+  };
+  var KNOWN_ICONS = {
+    '111299001912': 'youtube',
+    '3201907018807': 'netflix', '11101200001': 'netflix',
+    '3201910019365': 'prime', '3201512006785': 'prime',
+    '3201901017640': 'disney',
+    '3201807016597': 'appletv',
+    'org.tizen.browser': 'browser'
+  };
+  var APP_NAMES = {
+    '111299001912': 'YouTube', '3201907018807': 'Netflix', '11101200001': 'Netflix',
+    '3201910019365': 'Prime Video', '3201512006785': 'Prime Video',
+    '3201901017640': 'Disney+', '3201807016597': 'Apple TV', 'org.tizen.browser': 'Internet'
+  };
+  var PALETTE = ['#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#10b981', '#06b6d4', '#eab308', '#ef4444'];
+  // Icons scale with their box: every glyph is an SVG with a 100x100 viewBox.
+  var SVG_FONT = 'Inter, Arial, Helvetica, sans-serif';
+  var ICON_DEFS = {
+    youtube: {
+      cls: 'ic-youtube',
+      html: '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#fff" d="M30 22c0-4.8 5.3-7.4 9.1-4.9l42 25.8c3.8 2.4 3.8 7.6 0 10l-42 25.8C35.3 81.4 30 78.8 30 74V22z"/></svg>'
+    },
+    netflix: { cls: 'ic-netflix', html: '<svg viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="79" text-anchor="middle" font-family="' + SVG_FONT + '" font-weight="900" font-size="84" fill="#e50914">N</text></svg>' },
+    prime: { cls: 'ic-prime', html: '<svg viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="61" text-anchor="middle" font-family="' + SVG_FONT + '" font-weight="800" font-size="28" letter-spacing="-1.5" fill="#fff">prime</text></svg>' },
+    disney: { cls: 'ic-disney', html: '<svg viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="59" text-anchor="middle" font-family="' + SVG_FONT + '" font-weight="800" font-size="20" letter-spacing="-.6" fill="#fff">Disney+</text></svg>' },
+    appletv: { cls: 'ic-appletv', html: '<svg viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="66" text-anchor="middle" font-family="' + SVG_FONT + '" font-weight="800" font-size="40" fill="#fff">tv+</text></svg>' },
+    browser: {
+      cls: 'ic-browser',
+      html: '<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="6.5"><circle cx="50" cy="50" r="33"/><ellipse cx="50" cy="50" rx="15" ry="33"/><path d="M17 50h66M21.5 32h57M21.5 68h57"/></g></svg>'
+    },
+    ps5: { cls: 'ic-ps5', html: '<svg viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="65" text-anchor="middle" font-family="' + SVG_FONT + '" font-weight="800" font-size="33" letter-spacing="1" fill="#fff">PS5</text></svg>' },
+    roomdeck: { cls: 'ic-roomdeck', html: '<svg viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="64" text-anchor="middle" font-family="' + SVG_FONT + '" font-weight="800" font-size="32" letter-spacing="3" fill="#fff">RD</text></svg>' },
+    letter: { cls: '', html: '' }
+  };
+  var ICON_CHOICES = [
+    { v: '', name: 'Auto' }, { v: 'preset:youtube', name: 'YouTube' }, { v: 'preset:ps5', name: 'PS5' },
+    { v: 'preset:netflix', name: 'Netflix' }, { v: 'preset:prime', name: 'Prime' }, { v: 'preset:disney', name: 'Disney+' },
+    { v: 'preset:appletv', name: 'Apple TV' }, { v: 'preset:browser', name: 'Browser' }, { v: 'preset:letter', name: 'Buchstabe' },
+    { v: 'own', name: 'Eigenes Bild' }
+  ];
+  var CHIPS = [
+    { cls: 'idle', text: 'Nicht verbunden' },
+    { cls: 'wait', text: 'Verbinde …' },
+    { cls: 'wait', text: 'Wartet auf Zulassen' },
+    { cls: 'ok', text: 'TV verbunden' },
+    { cls: 'err', text: 'Nicht verbunden' }
+  ];
+
+  // ------------------------------------------------------------------ native bridge / browser demo
   var A = window.Android;
   if (!A) {
     var demo = {
-      code: 'k7m2qx9w3t', topic: 'rdb-k7m2qx9w3t', tvIp: '192.168.1.50', tvName: 'Wohnzimmer-TV',
-      tvModel: 'QE55Q60T', power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
+      code: 'k7m2qx9w3t', topic: 'rdb-k7m2qx9w3t', tvIp: '192.168.1.50', tvName: 'Wohnzimmer-TV', tvModel: 'QE55Q60T',
+      power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '1.0.3', log: ['10:42:10  TV verbunden (192.168.1.50)']
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '2.0.0',
+      log: ['10:42:10  TV verbunden (192.168.1.50)'],
+      tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
+      sending: 0, sendMsg: '', ps5Msg: '', images: {}
     };
     window.__demoKeys = [];
     A = {
-      getState: function () { return JSON.stringify(demo); },
+      getState: function () {
+        return JSON.stringify({
+          code: demo.code, topic: demo.topic, tvIp: demo.tvIp, tvName: demo.tvName, tvModel: demo.tvModel,
+          power: demo.power, ws: demo.ws, wsDetail: demo.wsDetail, discovering: demo.discovering, found: demo.found,
+          relay: demo.relay, relayMode: demo.relayMode, relayDetail: demo.relayDetail, battery: demo.battery,
+          cameraOn: demo.cameraOn, cameraPerm: demo.cameraPerm, cameraMsg: demo.cameraMsg, testing: demo.testing,
+          selftest: demo.selftest, service: demo.service, log: demo.log, version: demo.version
+        });
+      },
+      getStudio: function () {
+        return JSON.stringify({
+          tvCode: demo.tvCode, design: demo.design, lanIp: demo.lanIp, lanPort: demo.lanPort, lanOn: demo.lanOn,
+          sending: demo.sending, sendMsg: demo.sendMsg, ps5Msg: demo.ps5Msg
+        });
+      },
       setIp: function (ip) {
         if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return false;
         demo.tvIp = ip; demo.tvName = 'Wohnzimmer-TV'; demo.ws = 3; demo.wsDetail = 'Verbunden';
@@ -34,55 +112,242 @@
         setTimeout(function () { demo.discovering = false; }, 700);
       },
       sendKey: function (k) { window.__demoKeys.push(k); demo.log.unshift('10:42:12  Taste ' + String(k).toUpperCase()); },
+      openApp: function (n) { window.__demoKeys.push('open:' + n); demo.log.unshift('10:42:12  App geöffnet: ' + n); },
       newCode: function () { demo.code = 'p4x8nt2wq6'; demo.topic = 'rdb-' + demo.code; demo.log.unshift('10:42:13  Neuer Chat-Code erzeugt'); },
       askBattery: function () { demo.battery = 1; demo.log.unshift('10:42:14  Akku: nicht eingeschränkt'); },
       selfTest: function () {
         demo.selftest = 'Läuft …';
         setTimeout(function () { demo.selftest = 'Senden: OK (120 ms) | Abrufen: OK, 1 Nachricht(en) (140 ms) | Dienst: läuft | Kanal: live (Live verbunden) | Akku: frei'; }, 600);
       },
-      mouseClick: function () { window.__demoKeys.push('mouse-click'); demo.log.unshift('10:42:15  Maus-Klick'); },
+      mouseClick: function () { window.__demoKeys.push('mouse-click'); },
       openMouse: function () { window.__demoMouse = (window.__demoMouse || 0) + 1; },
       setCameraView: function (on) {
         demo.cameraOn = on ? 1 : 0; demo.cameraPerm = 1;
         demo.cameraMsg = on ? 'Kamera-Blick an: Fotos gehen in den Chat' : 'Kamera-Blick aus';
       },
       copy: function (t) { try { if (navigator.clipboard) navigator.clipboard.writeText(t); } catch (e) {} },
-      getVersion: function () { return demo.version; }
+      getVersion: function () { return demo.version; },
+      setTvCode: function (raw) {
+        var c = String(raw || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (c.length < 4 || c.length > 10) return '';
+        demo.tvCode = c; demo.sendMsg = '';
+        return c.toUpperCase();
+      },
+      setDesign: function (json) {
+        if (typeof json !== 'string' || json.charAt(0) !== '{') return false;
+        demo.design = json; return true;
+      },
+      saveImage: function (name, dataUrl) {
+        if (!/^[a-z0-9][a-z0-9-]{1,40}\.(jpg|png)$/.test(String(name || '')) || !dataUrl) return false;
+        demo.images[name] = dataUrl; return true;
+      },
+      getImage: function (name) { return demo.images[name] || ''; },
+      sendDesign: function () {
+        if (!demo.tvCode) { demo.sendMsg = 'Zuerst den TV-Code eintragen.'; return; }
+        demo.sending = 1; demo.sendMsg = 'Wird gesendet …';
+        setTimeout(function () {
+          demo.sending = 0;
+          demo.sendMsg = 'Gesendet. Der TV aktualisiert sich in wenigen Sekunden.';
+          demo.log.unshift('10:42:16  Design an TV gesendet');
+        }, 700);
+      },
+      openPs5: function (hdmi) {
+        var port = hdmi >= 1 && hdmi <= 4 ? hdmi : 1;
+        if (!demo.tvIp) { demo.ps5Msg = 'Erst den Fernseher verbinden.'; return; }
+        if (!demo.tvCode) {
+          demo.ps5Msg = 'Quellenliste geöffnet – HDMI ' + port + ' wählen. Mit TV-Code öffnet PS5 direkt.';
+          return;
+        }
+        demo.ps5Msg = 'RoomDeck TV wird geöffnet …';
+        setTimeout(function () { demo.ps5Msg = 'RoomDeck TV öffnet HDMI ' + port + ' in wenigen Sekunden.'; }, 800);
+      }
     };
+    window.Android = A;
   }
 
+  // ------------------------------------------------------------------ state
+  var S = null;              // bridge state (getState)
+  var ST = null;             // studio state (getStudio)
+  var design = clone(DEFAULT_DESIGN);
+  var imgCache = {};         // 'img/name.jpg' -> data URL
+  var imgVersion = 0;
+  var studioInit = false;
+  var pairEditing = false;
+  var editing = null;        // { index, tile }
+  var activeTab = 'start';
   var lastFound = '', lastLog = '', lastCode = '', copiedTimer = 0;
+  var lastBgSig = '', lastTileSig = '';
+  var toastTimer = 0;
 
-  function state() {
-    try { return JSON.parse(A.getState()); } catch (e) { return null; }
+  function toast(msg, ms) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.className = 'toast on';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = 'toast'; }, ms || 2600);
+  }
+  function parseJson(s) { try { return JSON.parse(s); } catch (e) { return null; } }
+
+  // ------------------------------------------------------------------ design model
+  function normalizeDesign(raw) {
+    if (!raw || typeof raw !== 'object' || !raw.tiles || typeof raw.tiles.length !== 'number') return clone(DEFAULT_DESIGN);
+    var d = { v: 1, bg: 'preset:aurora', clock: 'big', tiles: [] };
+    if (PRESET_RE.test(String(raw.bg || '')) || IMG_RE.test(String(raw.bg || ''))) d.bg = String(raw.bg);
+    if (raw.clock === 'small' || raw.clock === 'off') d.clock = raw.clock;
+    for (var i = 0; i < raw.tiles.length && d.tiles.length < 9; i++) {
+      var t = raw.tiles[i] || {};
+      var kind = t.kind === 'hdmi' ? 'hdmi' : 'app';
+      var icon = String(t.icon || '');
+      if (!(/^preset:[a-z0-9]{1,20}$/.test(icon) || IMG_RE.test(icon))) icon = '';
+      var tile = {
+        id: String(t.id || ('t' + i)).slice(0, 40),
+        label: String(t.label == null ? 'App' : t.label).slice(0, 26),
+        kind: kind, icon: icon
+      };
+      if (kind === 'hdmi') {
+        var p = parseInt(t.hdmi, 10);
+        tile.hdmi = (p >= 1 && p <= 4) ? p : 1;
+      } else {
+        tile.app = String(t.app || '').replace(/^\s+|\s+$/g, '');
+      }
+      d.tiles.push(tile);
+    }
+    return d;
   }
 
-  var CHIPS = [
-    { cls: 'idle', text: 'Nicht verbunden' },
-    { cls: 'wait', text: 'Verbinde …' },
-    { cls: 'wait', text: 'Wartet auf Zulassen' },
-    { cls: 'ok', text: 'TV verbunden' },
-    { cls: 'err', text: 'Nicht verbunden' }
-  ];
+  function persistDesign() {
+    var ok = false;
+    try { ok = A.setDesign(JSON.stringify(design)); } catch (e) { ok = false; }
+    if (!ok) toast('Design konnte nicht gespeichert werden.');
+  }
 
+  function loadImageRefs(cb) {
+    var refs = [];
+    if (String(design.bg).indexOf('img/') === 0) refs.push(design.bg);
+    for (var i = 0; i < design.tiles.length; i++) {
+      var ic = String(design.tiles[i].icon || '');
+      if (ic.indexOf('img/') === 0 && refs.indexOf(ic) < 0) refs.push(ic);
+    }
+    var changed = false;
+    for (var j = 0; j < refs.length; j++) {
+      if (imgCache[refs[j]]) continue;
+      var data = '';
+      try { data = A.getImage(refs[j].substring(4)) || ''; } catch (e) { data = ''; }
+      if (data) { imgCache[refs[j]] = data; changed = true; }
+    }
+    if (changed) imgVersion++;
+    if (cb) cb();
+  }
+
+  // ------------------------------------------------------------------ icons
+  function iconBoxHtml(tile, px) {
+    var icon = String(tile && tile.icon || '');
+    var base = 'width:' + px + 'px;height:' + px + 'px;border-radius:' + Math.round(px * 0.3) + 'px;font-size:' + Math.round(px * 0.56) + 'px;';
+    var m = /^preset:([a-z0-9]+)$/.exec(icon);
+    var name = m ? m[1] : '';
+    if (!name && icon.indexOf('img/') === 0) {
+      var data = imgCache[icon];
+      if (data) return '<span class="icbox" style="' + base + '"><img src="' + data + '" alt=""></span>';
+      name = 'letter';
+    }
+    if (!name) {
+      if (tile && tile.kind === 'hdmi') name = 'ps5';
+      else name = KNOWN_ICONS[String(tile && tile.app || '')] || 'letter';
+    }
+    var def = ICON_DEFS[name] || ICON_DEFS.letter;
+    var inner = def.html, extra = '';
+    if (name === 'letter') {
+      var label = String(tile && tile.label || '?').replace(/^\s+|\s+$/g, '') || '?';
+      var h = 0;
+      for (var i = 0; i < label.length; i++) h = (h * 31 + label.charCodeAt(i)) % 9973;
+      extra = 'background:linear-gradient(150deg,' + PALETTE[h % PALETTE.length] + ',' + PALETTE[(h + 3) % PALETTE.length] + ');';
+      inner = '<span class="t">' + esc(label.charAt(0).toUpperCase()) + '</span>';
+    }
+    return '<span class="icbox ' + def.cls + '" style="' + base + extra + '">' + inner + '</span>';
+  }
+
+  function tileSub(t) {
+    if (t.kind === 'hdmi') return 'HDMI ' + (t.hdmi || 1) + ' · öffnet direkt';
+    var name = APP_NAMES[t.app];
+    if (name) return name + ' · ' + t.app;
+    if (t.app) return 'App · ' + t.app;
+    return 'App · App-ID fehlt';
+  }
+
+  // ------------------------------------------------------------------ render: TV-App tab
+  function updateBgPicker() {
+    var btns = document.querySelectorAll('#bgpicker [data-bg]');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', design.bg === btns[i].getAttribute('data-bg'));
+    var own = $('bg-own'), sw = $('bg-own-sw');
+    var isOwn = String(design.bg).indexOf('img/') === 0;
+    own.classList.toggle('on', isOwn);
+    sw.classList.toggle('has', isOwn);
+    if (isOwn && imgCache[design.bg]) sw.style.backgroundImage = 'url("' + imgCache[design.bg] + '")';
+    else sw.style.backgroundImage = '';
+  }
+
+  function renderTileList() {
+    var html = '';
+    for (var i = 0; i < design.tiles.length; i++) {
+      var t = design.tiles[i];
+      html += '<div class="tilerow" data-i="' + i + '" role="button" tabindex="0">'
+        + iconBoxHtml(t, 46)
+        + '<span class="tinfo"><strong>' + esc(t.label) + '</strong><small>' + esc(tileSub(t)) + '</small></span>'
+        + '<span class="tmove">'
+        + '<button type="button" data-move="-1" aria-label="Nach oben"' + (i === 0 ? ' disabled' : '') + '>↑</button>'
+        + '<button type="button" data-move="1" aria-label="Nach unten"' + (i === design.tiles.length - 1 ? ' disabled' : '') + '>↓</button>'
+        + '</span></div>';
+    }
+    $('tilelist').innerHTML = html || '<p class="hint">Noch keine Kacheln. Füge unten YouTube, PS5 oder eine eigene App hinzu.</p>';
+    $('tilecount').textContent = design.tiles.length + (design.tiles.length === 1 ? ' Kachel' : ' Kacheln');
+  }
+
+  function renderStudio(st) {
+    var paired = !!st.tvCode;
+    var pp = $('pairPill');
+    pp.textContent = paired ? 'Verbunden' : 'Nicht verbunden';
+    pp.className = 'pill' + (paired ? ' ok' : '');
+    if (!pairEditing && document.activeElement !== $('tvcode')) {
+      var want = String(st.tvCode || '').toUpperCase();
+      if ($('tvcode').value.toUpperCase() !== want) $('tvcode').value = want;
+    }
+    $('pair-hint').textContent = paired
+      ? 'Code gespeichert: ' + String(st.tvCode).toUpperCase() + '. „An TV senden“ schickt dein Design an RoomDeck TV.'
+      : 'Noch kein Code gespeichert. Der Code steht in RoomDeck TV oben rechts.';
+
+    var bgSig = design.bg + '|' + imgVersion;
+    if (bgSig !== lastBgSig) { lastBgSig = bgSig; updateBgPicker(); }
+    var tileSig = JSON.stringify(design.tiles) + '|' + imgVersion;
+    if (tileSig !== lastTileSig) { lastTileSig = tileSig; renderTileList(); }
+    var clockBtns = document.querySelectorAll('#clockseg [data-clock]');
+    for (var i = 0; i < clockBtns.length; i++) clockBtns[i].classList.toggle('on', clockBtns[i].getAttribute('data-clock') === design.clock);
+
+    var sendEl = $('send-hint');
+    if (st.sending) sendEl.textContent = 'Wird gesendet …';
+    else if (st.sendMsg) sendEl.textContent = st.sendMsg;
+    else sendEl.textContent = 'Noch nichts gesendet.';
+
+    var qh = $('quick-hint');
+    qh.textContent = st.ps5Msg ? st.ps5Msg : DEFAULT_QUICK_HINT;
+  }
+
+  // ------------------------------------------------------------------ render: Start + Chat
   function render(s) {
     if (!s) return;
     $('ver').textContent = s.version || '';
-    $('ver2').textContent = s.version || '';
 
-    // status chip
     var ws = Number(s.ws) || 0;
     var chip = CHIPS[ws] || CHIPS[0];
     var chipEl = $('chip');
     chipEl.className = 'chip ' + chip.cls;
-    chipEl.textContent = chip.text;
+    $('chipText').textContent = chip.text;
     chipEl.title = s.wsDetail || '';
 
-    // found TVs
+    // discovered TVs
     var found = s.found || [];
-    var sig = JSON.stringify(found) + '|' + (s.discovering ? '1' : '0');
-    if (sig !== lastFound) {
-      lastFound = sig;
+    var fsig = JSON.stringify(found) + '|' + (s.discovering ? '1' : '0');
+    if (fsig !== lastFound) {
+      lastFound = fsig;
       var ul = $('found');
       ul.innerHTML = '';
       for (var i = 0; i < found.length; i++) {
@@ -99,25 +364,29 @@
       var hint = $('find-hint');
       if (s.discovering) hint.textContent = 'Suche läuft … der TV muss an sein und im gleichen WLAN.';
       else if (found.length) hint.textContent = 'Tippe auf deinen Fernseher:';
-      else hint.textContent = 'Kein Fernseher gefunden? Dann IP von Hand eintippen. Die IP steht am TV unter Einstellungen → Allgemein → Netzwerk → Netzwerkstatus.';
+      else hint.textContent = '';
       $('btn-find').disabled = !!s.discovering;
       $('btn-find').textContent = s.discovering ? 'Suche läuft …' : 'Fernseher suchen';
     }
 
-    // connected TV box
-    var box = $('tvbox');
+    // connected TV
+    var box = $('tvbox'), pill = $('wsPill');
     if (s.tvIp) {
       box.hidden = false;
       $('tvname').textContent = s.tvName || ('Fernseher ' + s.tvIp);
       var meta = [];
       if (s.tvModel) meta.push(s.tvModel);
       meta.push(s.tvIp);
-      if (ws === 3) meta.push('verbunden');
-      else if (s.wsDetail) meta.push(s.wsDetail);
+      if (ws !== 3 && s.wsDetail) meta.push(s.wsDetail);
       $('tvmeta').textContent = meta.join(' · ');
       box.className = 'tvbox' + (ws === 3 ? '' : (ws === 1 || ws === 2 ? ' warn' : ' bad'));
+      if (ws === 3) { pill.textContent = 'Verbunden'; pill.className = 'pill ok'; }
+      else if (ws === 1 || ws === 2) { pill.textContent = s.wsDetail || 'Verbinde …'; pill.className = 'pill warn'; }
+      else { pill.textContent = 'Nicht verbunden'; pill.className = 'pill err'; }
     } else {
       box.hidden = true;
+      pill.textContent = 'Nicht verbunden';
+      pill.className = 'pill';
     }
 
     // chat code
@@ -126,10 +395,8 @@
       $('code').textContent = s.code;
       var cb = $('btn-copy');
       cb.textContent = 'Kopieren';
-      cb.classList.add('lime');
+      cb.classList.remove('copied');
     }
-
-    // relay hint
     var rh = $('relay-hint');
     if (!s.service) rh.textContent = 'Hintergrunddienst startet …';
     else if (s.relay === 1) rh.textContent = s.relayMode === 'poll'
@@ -137,19 +404,17 @@
       : 'Chat-Kanal ist bereit. Schick den Code oben im Chat.';
     else rh.textContent = 'Chat-Kanal wird geprüft … (Internet nötig)' + (s.relayDetail ? ' – ' + s.relayDetail : '');
 
-    // self test + camera view
     $('selftest').textContent = s.selftest || '';
     $('btn-cam').textContent = s.cameraOn ? 'Kamera-Blick aus' : 'Kamera-Blick an';
     $('cam-hint').textContent = s.cameraMsg || (s.cameraPerm ? 'Kamera-Blick aus.' : 'Kamera-Blick braucht die Kamera-Erlaubnis.');
 
-    // log
     var log = s.log || [];
     var lsig = JSON.stringify(log);
     if (lsig !== lastLog) {
       lastLog = lsig;
       var lu = $('log');
       lu.innerHTML = '';
-      for (var j = 0; j < log.length && j < 6; j++) {
+      for (var j = 0; j < log.length && j < 8; j++) {
         var item = document.createElement('li');
         item.textContent = log[j];
         lu.appendChild(item);
@@ -162,19 +427,40 @@
     }
   }
 
+  // ------------------------------------------------------------------ poll native state
   function tick() {
     if (document.hidden) return;
-    render(state());
+    var s = parseJson(A.getState());
+    if (s) S = s;
+    var st = parseJson(A.getStudio());
+    if (st) {
+      ST = st;
+      if (!studioInit) {
+        studioInit = true;
+        design = normalizeDesign(parseJson(st.design));
+        loadImageRefs(function () { if (ST) renderStudio(ST); });
+      }
+      renderStudio(st);
+    }
+    render(s);
+  }
+  function tickSoon() { setTimeout(tick, 250); }
+
+  // ------------------------------------------------------------------ tabs
+  function showTab(name) {
+    activeTab = name;
+    var tabs = document.querySelectorAll('.tab');
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-tab') === name);
+    var pages = document.querySelectorAll('.page');
+    for (var j = 0; j < pages.length; j++) pages[j].hidden = pages[j].getAttribute('data-page') !== name;
+    window.scrollTo(0, 0);
+  }
+  var tabBtns = document.querySelectorAll('.tab');
+  for (var ti = 0; ti < tabBtns.length; ti++) {
+    tabBtns[ti].addEventListener('click', function () { showTab(this.getAttribute('data-tab')); });
   }
 
-  function validIp(v) {
-    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v)) return false;
-    var p = v.split('.');
-    for (var i = 0; i < 4; i++) if (Number(p[i]) > 255) return false;
-    return true;
-  }
-
-  // --- events ---
+  // ------------------------------------------------------------------ connect + remote
   $('btn-find').addEventListener('click', function () {
     A.discover();
     $('find-hint').textContent = 'Suche läuft … der TV muss an sein und im gleichen WLAN.';
@@ -192,6 +478,19 @@
     setTimeout(tick, 700);
   });
 
+  $('btn-toggle-ip').addEventListener('click', function () {
+    var row = $('iprow');
+    row.hidden = !row.hidden;
+    if (!row.hidden) $('ip').focus();
+  });
+
+  function validIp(v) {
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v)) return false;
+    var p = v.split('.');
+    for (var i = 0; i < 4; i++) if (Number(p[i]) > 255) return false;
+    return true;
+  }
+
   $('btn-ip').addEventListener('click', function () {
     var v = $('ip').value.trim();
     if (!validIp(v)) {
@@ -201,7 +500,7 @@
     }
     A.setIp(v);
     $('ip').blur();
-    $('find-hint').textContent = 'Verbinde mit ' + v + ' … beim ersten Mal am TV auf Zulassen tippen.';
+    $('find-hint').textContent = 'Verbinde mit ' + v + ' … beim ersten Mal am TV auf „Zulassen“ tippen.';
     tick();
     setTimeout(tick, 700);
   });
@@ -212,47 +511,378 @@
 
   $('btn-disc').addEventListener('click', function () { A.disconnect(); tick(); });
 
-  $('btn-copy').addEventListener('click', function () {
-    var s = state();
-    if (!s || !s.code) return;
-    A.copy(s.code);
-    var cb = $('btn-copy');
-    cb.textContent = 'Kopiert';
-    cb.classList.remove('lime');
-    clearTimeout(copiedTimer);
-    copiedTimer = setTimeout(function () {
-      cb.textContent = 'Kopieren';
-      cb.classList.add('lime');
-    }, 1600);
+  var keyButtons = document.querySelectorAll('[data-key]');
+  for (var ki = 0; ki < keyButtons.length; ki++) {
+    keyButtons[ki].addEventListener('click', function () {
+      var k = this.getAttribute('data-key');
+      if (!k) return;
+      A.sendKey(k);
+      tickSoon();
+    });
+  }
+
+  $('btn-mouse').addEventListener('click', function () { A.openMouse(); });
+
+  $('q-youtube').addEventListener('click', function () {
+    if (!S || !S.tvIp) { toast('Erst den Fernseher verbinden.'); return; }
+    A.openApp('youtube');
+    toast('YouTube wird geöffnet …');
+    tickSoon();
+  });
+  $('q-tv').addEventListener('click', function () {
+    if (!S || !S.tvIp) { toast('Erst den Fernseher verbinden.'); return; }
+    A.openApp('roomdeck tv');
+    toast('RoomDeck TV wird geöffnet …');
+    tickSoon();
+  });
+  $('q-ps5').addEventListener('click', function () {
+    if (!S || !S.tvIp) { toast('Erst den Fernseher verbinden.'); return; }
+    var port = 1;
+    for (var i = 0; i < design.tiles.length; i++) {
+      if (design.tiles[i].kind === 'hdmi') { port = design.tiles[i].hdmi || 1; break; }
+    }
+    A.openPs5(port);
+    $('quick-hint').textContent = 'RoomDeck TV wird geöffnet …';
+    setTimeout(tick, 700); setTimeout(tick, 2000); setTimeout(tick, 4000);
   });
 
+  // ------------------------------------------------------------------ TV-App: pairing
+  $('tvcode').addEventListener('input', function () {
+    pairEditing = true;
+    this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  });
+  $('tvcode').addEventListener('keydown', function (e) {
+    if (e.keyCode === 13) { e.preventDefault(); $('btn-pair').click(); }
+  });
+  $('btn-pair').addEventListener('click', function () {
+    var saved = '';
+    try { saved = A.setTvCode($('tvcode').value) || ''; } catch (e) { saved = ''; }
+    pairEditing = false;
+    if (!saved) {
+      $('pair-hint').textContent = 'Bitte den Code vom TV eintragen (z. B. K7M2QX).';
+      toast('Code nicht erkannt.');
+      return;
+    }
+    $('tvcode').value = saved;
+    $('tvcode').blur();
+    if (ST) { ST.tvCode = saved.toLowerCase(); renderStudio(ST); }
+    toast('TV-Code gespeichert: ' + saved);
+    setTimeout(tick, 300);
+  });
+  $('tvcode').addEventListener('blur', function () { pairEditing = false; });
+
+  // ------------------------------------------------------------------ TV-App: background + clock
+  $('bgpicker').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    if (b.id === 'bg-own') { $('file-bg').click(); return; }
+    var v = b.getAttribute('data-bg');
+    if (!v || design.bg === v) return;
+    design.bg = v;
+    persistDesign();
+    if (ST) renderStudio(ST);
+  });
+
+  $('clockseg').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-clock]') : null;
+    if (!b) return;
+    design.clock = b.getAttribute('data-clock');
+    persistDesign();
+    if (ST) renderStudio(ST);
+  });
+
+  // ------------------------------------------------------------------ TV-App: tile list + add buttons
+  function findTileIndex(test) {
+    for (var i = 0; i < design.tiles.length; i++) if (test(design.tiles[i])) return i;
+    return -1;
+  }
+  function newId() { return 't' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); }
+
+  $('tilelist').addEventListener('click', function (e) {
+    var mv = e.target.closest ? e.target.closest('[data-move]') : null;
+    var row = e.target.closest ? e.target.closest('.tilerow') : null;
+    if (!row) return;
+    var i = parseInt(row.getAttribute('data-i'), 10);
+    if (mv) {
+      e.stopPropagation();
+      if (mv.disabled) return;
+      var to = i + parseInt(mv.getAttribute('data-move'), 10);
+      if (to < 0 || to >= design.tiles.length) return;
+      var tmp = design.tiles[to]; design.tiles[to] = design.tiles[i]; design.tiles[i] = tmp;
+      persistDesign();
+      if (ST) renderStudio(ST);
+      return;
+    }
+    openEditor(i);
+  });
+  $('tilelist').addEventListener('keydown', function (e) {
+    if (e.keyCode !== 13 && e.keyCode !== 32) return;
+    var row = e.target && e.target.classList && e.target.classList.contains('tilerow') ? e.target : null;
+    if (!row) return;
+    e.preventDefault();
+    openEditor(parseInt(row.getAttribute('data-i'), 10));
+  });
+
+  $('add-youtube').addEventListener('click', function () {
+    var i = findTileIndex(function (t) { return t.kind === 'app' && t.app === '111299001912'; });
+    if (i < 0) {
+      design.tiles.push({ id: newId(), label: 'YouTube', kind: 'app', app: '111299001912', icon: '' });
+      i = design.tiles.length - 1;
+      persistDesign();
+      if (ST) renderStudio(ST);
+    }
+    openEditor(i);
+  });
+  $('add-ps5').addEventListener('click', function () {
+    var i = findTileIndex(function (t) { return t.kind === 'hdmi'; });
+    if (i < 0) {
+      var used = {};
+      for (var k = 0; k < design.tiles.length; k++) if (design.tiles[k].kind === 'hdmi') used[design.tiles[k].hdmi] = 1;
+      var port = 1;
+      while (port < 4 && used[port]) port++;
+      design.tiles.push({ id: newId(), label: 'PS5', kind: 'hdmi', hdmi: port, icon: '' });
+      i = design.tiles.length - 1;
+      persistDesign();
+      if (ST) renderStudio(ST);
+    }
+    openEditor(i);
+  });
+  $('add-app').addEventListener('click', function () {
+    design.tiles.push({ id: newId(), label: 'Meine App', kind: 'app', app: '', icon: '' });
+    var i = design.tiles.length - 1;
+    persistDesign();
+    if (ST) renderStudio(ST);
+    openEditor(i);
+  });
+
+  // ------------------------------------------------------------------ tile editor
+  function openEditor(i) {
+    if (i < 0 || i >= design.tiles.length) return;
+    editing = { index: i, tile: clone(design.tiles[i]) };
+    $('ed-label').value = editing.tile.label || '';
+    $('ed-app').value = editing.tile.app || '';
+    $('ed-hint').textContent = '';
+    renderEditor();
+    $('editor').hidden = false;
+    document.body.classList.add('editing');
+  }
+  function closeEditor() {
+    editing = null;
+    $('editor').hidden = true;
+    document.body.classList.remove('editing');
+  }
+
+  function renderEditor() {
+    if (!editing) return;
+    var t = editing.tile;
+    var isHdmi = t.kind === 'hdmi';
+    $('ed-approw').hidden = isHdmi;
+    $('ed-hdmirow').hidden = !isHdmi;
+    var kindText = isHdmi ? ('HDMI ' + (t.hdmi || 1) + ' · öffnet den Eingang direkt') : (t.app ? ('App · ' + t.app) : 'App · noch ohne App-ID');
+    $('ed-preview').innerHTML = iconBoxHtml(t, 58) + '<span class="ed-meta"><strong>' + esc(t.label || 'App') + '</strong><span>' + esc(kindText) + '</span></span>';
+    var ports = document.querySelectorAll('#ed-hdmi [data-port]');
+    for (var i = 0; i < ports.length; i++) {
+      ports[i].classList.toggle('on', parseInt(ports[i].getAttribute('data-port'), 10) === (t.hdmi || 1));
+    }
+    var html = '';
+    for (var j = 0; j < ICON_CHOICES.length; j++) {
+      var c = ICON_CHOICES[j], active, ic;
+      if (c.v === '') {
+        active = !t.icon;
+        ic = '<span class="icbox ic-auto" style="width:26px;height:26px;border-radius:8px"><span class="t" style="font-size:12px">A</span></span>';
+      } else if (c.v === 'own') {
+        active = String(t.icon || '').indexOf('img/') === 0;
+        ic = '<span class="icbox ic-upload" style="width:26px;height:26px;border-radius:8px;color:#fff;font-size:15px">+</span>';
+      } else {
+        active = t.icon === c.v;
+        ic = iconBoxHtml({ icon: c.v, label: c.name, kind: 'app', app: '' }, 26);
+      }
+      html += '<button type="button" data-icon="' + c.v + '"' + (active ? ' class="on"' : '') + '>' + ic + '<span>' + esc(c.name) + '</span></button>';
+    }
+    $('ed-icons').innerHTML = html;
+  }
+
+  $('ed-label').addEventListener('input', function () {
+    if (!editing) return;
+    editing.tile.label = this.value;
+    renderEditor();
+  });
+  $('ed-app').addEventListener('input', function () {
+    if (!editing) return;
+    editing.tile.app = this.value.replace(/\s+/g, '');
+    renderEditor();
+  });
+  $('ed-hdmi').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-port]') : null;
+    if (!b || !editing) return;
+    editing.tile.hdmi = parseInt(b.getAttribute('data-port'), 10) || 1;
+    renderEditor();
+  });
+  $('ed-icons').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-icon]') : null;
+    if (!b || !editing) return;
+    var v = b.getAttribute('data-icon');
+    if (v === 'own') { $('file-icon').click(); return; }
+    editing.tile.icon = v || '';
+    renderEditor();
+  });
+  $('ed-save').addEventListener('click', function () {
+    if (!editing) return;
+    var t = editing.tile;
+    t.label = String(t.label || '').replace(/^\s+|\s+$/g, '').slice(0, 24) || 'App';
+    if (t.kind === 'app') {
+      t.app = String(t.app || '').replace(/^\s+|\s+$/g, '');
+      if (!APP_RE.test(t.app)) {
+        $('ed-hint').textContent = 'Bitte eine gültige App-ID eintragen (Buchstaben, Zahlen, Punkt – z. B. 111299001912).';
+        $('ed-app').focus();
+        return;
+      }
+    }
+    design.tiles[editing.index] = t;
+    persistDesign();
+    closeEditor();
+    if (ST) renderStudio(ST);
+    toast('Kachel gespeichert');
+  });
+  $('ed-delete').addEventListener('click', function () {
+    if (!editing) return;
+    design.tiles.splice(editing.index, 1);
+    persistDesign();
+    closeEditor();
+    if (ST) renderStudio(ST);
+    toast('Kachel entfernt');
+  });
+  $('ed-close').addEventListener('click', closeEditor);
+  $('editor').addEventListener('click', function (e) { if (e.target === this) closeEditor(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.keyCode === 27 && editing) closeEditor();
+  });
+
+  // ------------------------------------------------------------------ images (canvas: crop + resize + JPEG)
+  function stamp() { return Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+
+  function fileToImage(file, cb) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () { cb(img); };
+      img.onerror = function () { cb(null); };
+      img.src = fr.result;
+    };
+    fr.onerror = function () { cb(null); };
+    fr.readAsDataURL(file);
+  }
+
+  function renderJpeg(img, tw, th, q) {
+    var sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
+    if (!sw || !sh) return '';
+    var c = document.createElement('canvas');
+    c.width = tw; c.height = th;
+    var g = c.getContext('2d');
+    var s = Math.max(tw / sw, th / sh), dw = sw * s, dh = sh * s;
+    g.fillStyle = '#0b1020';
+    g.fillRect(0, 0, tw, th);
+    g.imageSmoothingEnabled = true;
+    try { g.imageSmoothingQuality = 'high'; } catch (e) {}
+    g.drawImage(img, (tw - dw) / 2, (th - dh) / 2, dw, dh);
+    try { return c.toDataURL('image/jpeg', q); } catch (e) { return ''; }
+  }
+
+  $('file-bg').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    this.value = '';
+    if (!file) return;
+    toast('Foto wird vorbereitet …');
+    fileToImage(file, function (img) {
+      if (!img) { toast('Bild konnte nicht gelesen werden.'); return; }
+      var data = renderJpeg(img, 1920, 1080, 0.72);
+      if (data.length > 1400000) data = renderJpeg(img, 1920, 1080, 0.5);
+      if (data.length > 1400000) data = renderJpeg(img, 1280, 720, 0.6);
+      if (!data || data.length > 1900000) { toast('Bild ist zu groß – bitte ein kleineres Foto wählen.'); return; }
+      var name = 'bg-' + stamp() + '.jpg';
+      var ok = false;
+      try { ok = A.saveImage(name, data); } catch (e) { ok = false; }
+      if (!ok) { toast('Foto konnte nicht gespeichert werden.'); return; }
+      imgCache['img/' + name] = data;
+      imgVersion++;
+      design.bg = 'img/' + name;
+      persistDesign();
+      if (ST) renderStudio(ST);
+      toast('Hintergrund gesetzt. Jetzt „An TV senden“.');
+    });
+  });
+
+  $('file-icon').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    this.value = '';
+    if (!file || !editing) return;
+    fileToImage(file, function (img) {
+      if (!img) { toast('Bild konnte nicht gelesen werden.'); return; }
+      var data = renderJpeg(img, 256, 256, 0.86);
+      if (!data || data.length > 400000) { toast('Bild ist zu groß.'); return; }
+      var safe = String(editing.tile.id || 'app').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'app';
+      var name = 'icon-' + safe + '-' + stamp() + '.jpg';
+      var ok = false;
+      try { ok = A.saveImage(name, data); } catch (e) { ok = false; }
+      if (!ok) { toast('Icon konnte nicht gespeichert werden.'); return; }
+      imgCache['img/' + name] = data;
+      imgVersion++;
+      editing.tile.icon = 'img/' + name;
+      renderEditor();
+      toast('Icon gesetzt. Tippe auf „Fertig“.');
+    });
+  });
+
+  // ------------------------------------------------------------------ send to TV
+  $('btn-send').addEventListener('click', function () {
+    if (!ST || !ST.tvCode) {
+      toast('Zuerst den TV-Code aus RoomDeck TV eintragen.');
+      $('tvcode').focus();
+      return;
+    }
+    if (!design.tiles.length) { toast('Lege mindestens eine Kachel an.'); return; }
+    for (var i = 0; i < design.tiles.length; i++) {
+      var t = design.tiles[i];
+      if (t.kind === 'app' && !APP_RE.test(String(t.app || '').trim())) {
+        openEditor(i);
+        $('ed-hint').textContent = 'Bitte eine gültige App-ID eintragen (z. B. 111299001912 für YouTube).';
+        return;
+      }
+    }
+    for (var j = 0; j < design.tiles.length; j++) {
+      design.tiles[j].label = String(design.tiles[j].label || 'App').trim().slice(0, 24) || 'App';
+      if (design.tiles[j].kind === 'app') design.tiles[j].app = String(design.tiles[j].app || '').trim();
+    }
+    persistDesign();
+    try { A.sendDesign(); } catch (e) { toast('Senden nicht möglich.'); return; }
+    $('send-hint').textContent = 'Wird gesendet …';
+    toast('Design wird an den TV gesendet …');
+    setTimeout(tick, 400); setTimeout(tick, 1300); setTimeout(tick, 2800);
+  });
+
+  // ------------------------------------------------------------------ chat tab
+  $('btn-copy').addEventListener('click', function () {
+    var s = S;
+    if (!s || !s.code) return;
+    A.copy(s.code);
+    var cb = this;
+    cb.textContent = 'Kopiert';
+    cb.classList.add('copied');
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(function () { cb.textContent = 'Kopieren'; cb.classList.remove('copied'); }, 1600);
+  });
   $('btn-new').addEventListener('click', function () {
     if (!window.confirm('Neuen Code erzeugen? Der bisherige Code gilt dann nicht mehr.')) return;
     A.newCode();
     tick();
     setTimeout(tick, 500);
   });
-
-  function keyPress(btn) {
-    var k = btn.getAttribute('data-key');
-    if (!k) return;
-    A.sendKey(k);
-    btn.classList.add('pressed');
-    setTimeout(function () { btn.classList.remove('pressed'); }, 120);
-    setTimeout(tick, 500);
-  }
-  var keyButtons = document.querySelectorAll('[data-key]');
-  for (var i = 0; i < keyButtons.length; i++) {
-    keyButtons[i].addEventListener('click', function () { keyPress(this); });
-  }
-
   $('btn-batt').addEventListener('click', function () {
     A.askBattery();
     $('selftest').textContent = 'Bitte im Dialog „Erlauben“ wählen.';
     setTimeout(tick, 800);
     setTimeout(tick, 2500);
   });
-
   $('btn-test').addEventListener('click', function () {
     A.selfTest();
     $('selftest').textContent = 'Läuft …';
@@ -260,28 +890,15 @@
     setTimeout(tick, 2500);
     setTimeout(tick, 5000);
   });
-
-  $('btn-mouse').addEventListener('click', function () {
-    A.openMouse();
-  });
-
-  $('btn-mclick').addEventListener('click', function () {
-    var b = this;
-    A.mouseClick();
-    b.classList.add('pressed');
-    setTimeout(function () { b.classList.remove('pressed'); }, 120);
-    setTimeout(tick, 600);
-  });
-
   $('btn-cam').addEventListener('click', function () {
-    var s = state();
-    A.setCameraView(!(s && s.cameraOn));
+    A.setCameraView(!(S && S.cameraOn));
     tick();
     setTimeout(tick, 800);
   });
 
+  // ------------------------------------------------------------------ start
   window.onNativeResume = function () { tick(); };
   tick();
-  setInterval(tick, 800);
+  setInterval(tick, 900);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
 })();

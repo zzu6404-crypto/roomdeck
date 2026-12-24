@@ -1,0 +1,178 @@
+/* RoomDeck TV 1.0.0 – Glass start screen for Samsung TVs (Tizen, old WebKit friendly).
+   No backdrop-filter, no gap, no grid: glass is built from translucent gradients and borders. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+  background: #04060d; color: #fff;
+  font-family: "SamsungOne", "SamsungOneUI", "Inter", "Helvetica Neue", Arial, sans-serif;
+  -webkit-user-select: none; user-select: none; cursor: default;
+}
+#stage {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden;
+  background: #050914; -webkit-transform-origin: 0 0; transform-origin: 0 0;
+}
+
+/* ---------- background ---------- */
+.bg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-size: cover; background-position: center center; }
+.bg.preset-aurora {
+  background-color: #070c1e;
+  background-image:
+    radial-gradient(1000px 760px at 12% 8%, rgba(56,189,248,.55), rgba(56,189,248,0) 70%),
+    radial-gradient(1100px 820px at 88% 18%, rgba(129,140,248,.62), rgba(129,140,248,0) 70%),
+    radial-gradient(900px 800px at 62% 96%, rgba(16,185,129,.42), rgba(16,185,129,0) 72%),
+    linear-gradient(135deg, #070b1c 0%, #101a3c 55%, #0a1226 100%);
+}
+.bg.preset-midnight {
+  background-color: #05060e;
+  background-image:
+    radial-gradient(1100px 800px at 82% 6%, rgba(124,58,237,.5), rgba(124,58,237,0) 70%),
+    radial-gradient(900px 760px at 8% 92%, rgba(30,64,175,.55), rgba(30,64,175,0) 72%),
+    linear-gradient(140deg, #05060e 0%, #0d1226 55%, #06070f 100%);
+}
+.bg.preset-sunset {
+  background-color: #160b20;
+  background-image:
+    radial-gradient(1100px 780px at 16% 12%, rgba(255,138,76,.62), rgba(255,138,76,0) 70%),
+    radial-gradient(1000px 800px at 86% 28%, rgba(219,39,119,.55), rgba(219,39,119,0) 70%),
+    radial-gradient(900px 700px at 50% 100%, rgba(124,58,237,.5), rgba(124,58,237,0) 72%),
+    linear-gradient(150deg, #1d0f2a 0%, #34122e 55%, #0d0818 100%);
+}
+.bg.preset-ocean {
+  background-color: #03101b;
+  background-image:
+    radial-gradient(1000px 760px at 14% 10%, rgba(34,211,238,.5), rgba(34,211,238,0) 70%),
+    radial-gradient(1100px 820px at 86% 24%, rgba(37,99,235,.62), rgba(37,99,235,0) 70%),
+    radial-gradient(800px 700px at 55% 98%, rgba(13,148,136,.48), rgba(13,148,136,0) 72%),
+    linear-gradient(140deg, #03101b 0%, #07203c 55%, #041220 100%);
+}
+.bg.preset-forest {
+  background-color: #05110c;
+  background-image:
+    radial-gradient(1000px 760px at 16% 12%, rgba(52,211,153,.42), rgba(52,211,153,0) 70%),
+    radial-gradient(1000px 800px at 86% 22%, rgba(132,204,22,.34), rgba(132,204,22,0) 70%),
+    radial-gradient(900px 760px at 58% 98%, rgba(20,184,166,.4), rgba(20,184,166,0) 72%),
+    linear-gradient(140deg, #05110c 0%, #0c2419 55%, #06120d 100%);
+}
+.bg-tint {
+  position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(3,6,16,.42) 0%, rgba(3,6,16,.06) 36%, rgba(3,6,16,.58) 100%);
+}
+#ui { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+
+.logo {
+  display: inline-block; width: 64px; height: 64px; line-height: 60px; text-align: center;
+  border-radius: 20px; font-weight: 800; font-size: 26px; letter-spacing: 1px; color: #fff;
+  background: linear-gradient(145deg, rgba(255,255,255,.34), rgba(255,255,255,.1));
+  border: 2px solid rgba(255,255,255,.42);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 12px 30px rgba(0,0,0,.3);
+}
+
+/* ---------- top: clock, brand, pairing code ---------- */
+#top { position: absolute; left: 96px; right: 96px; top: 62px; height: 240px; }
+.clock { position: absolute; left: 0; top: 0; text-align: left; text-shadow: 0 8px 36px rgba(0,0,0,.35); }
+.clock .time { font-size: 150px; line-height: .95; font-weight: 700; letter-spacing: -5px; }
+.clock .date { margin-top: 18px; font-size: 32px; font-weight: 500; color: rgba(255,255,255,.82); letter-spacing: .3px; }
+.clock.small .time { font-size: 66px; letter-spacing: -1.5px; }
+.clock.small .date { margin-top: 8px; font-size: 24px; }
+.clock.off { display: none; }
+
+.brand-mini { position: absolute; left: 0; top: 8px; display: none; }
+.brand-mini.on { display: block; }
+.brand-mini .logo { float: left; margin-right: 18px; }
+.brand-mini .bm-name { line-height: 60px; font-size: 30px; font-weight: 600; color: rgba(255,255,255,.86); }
+
+.pair-chip {
+  position: absolute; right: 0; top: 8px; height: 72px; line-height: 68px; padding: 0 30px;
+  border-radius: 999px; font-size: 24px; color: rgba(255,255,255,.78); white-space: nowrap;
+  background: linear-gradient(145deg, rgba(255,255,255,.22), rgba(255,255,255,.08));
+  border: 2px solid rgba(255,255,255,.24);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 16px 40px rgba(0,0,0,.3);
+}
+.pair-chip .dot {
+  display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 14px; vertical-align: middle;
+  position: relative; top: -3px; background: #4ade80; box-shadow: 0 0 16px rgba(74,222,128,.9);
+}
+.pair-chip b { margin-left: 14px; font-size: 30px; letter-spacing: 3px; color: #fff; font-weight: 700; }
+
+/* ---------- tiles ---------- */
+.tiles {
+  position: absolute; left: 96px; right: 96px; bottom: 126px;
+  display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: flex-end; align-items: flex-end;
+  padding-top: 30px;
+}
+.tile {
+  width: 236px; margin: 0 30px 26px 0; padding: 30px 16px 24px; border-radius: 46px; text-align: center;
+  background: linear-gradient(150deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.09) 48%, rgba(255,255,255,.05) 100%);
+  border: 2px solid rgba(255,255,255,.2);
+  box-shadow: 0 26px 60px rgba(0,0,0,.32), inset 0 2px 0 rgba(255,255,255,.35);
+  transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+  cursor: pointer; outline: none;
+}
+.tile.focused {
+  transform: scale(1.08) translateY(-6px);
+  background: linear-gradient(150deg, rgba(255,255,255,.4) 0%, rgba(255,255,255,.2) 50%, rgba(255,255,255,.12) 100%);
+  border-color: rgba(255,255,255,.82);
+  box-shadow: 0 36px 90px rgba(0,0,0,.46), 0 0 0 8px rgba(255,255,255,.1), inset 0 2px 0 rgba(255,255,255,.65);
+}
+.tile .label {
+  margin-top: 22px; font-size: 29px; font-weight: 600; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 12px rgba(0,0,0,.35);
+}
+.ic {
+  width: 124px; height: 124px; border-radius: 32px; margin: 0 auto; display: block; overflow: hidden;
+  position: relative; line-height: 120px; text-align: center;
+  box-shadow: 0 14px 30px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.25);
+}
+.ic img { width: 100%; height: 100%; display: block; -o-object-fit: cover; object-fit: cover; }
+.ic svg { display: block; margin: 0 auto; }
+.ic .t { display: inline-block; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.3); font-weight: 700; line-height: 1; vertical-align: middle; }
+.ic-youtube { background: linear-gradient(150deg, #ff5a52 0%, #d40000 70%, #a80000 100%); }
+.ic-youtube svg { margin-top: 0; }
+.ic-netflix { background: linear-gradient(150deg, #26262d, #09090c); }
+.ic-prime { background: linear-gradient(150deg, #39b6ff 0%, #0b5fc0 60%, #073b7d 100%); }
+.ic-disney { background: linear-gradient(150deg, #2a44a8 0%, #0c1550 70%, #070b2c 100%); }
+.ic-appletv { background: linear-gradient(150deg, #3a3a42, #09090c); }
+.ic-browser { background: linear-gradient(150deg, #5fd0ff, #1d4ed8); }
+.ic-ps5 { background: linear-gradient(150deg, #4a94ff 0%, #1554d1 55%, #0a2a86 100%); }
+.ic-roomdeck { background: linear-gradient(150deg, rgba(255,255,255,.32), rgba(255,255,255,.08)); }
+.ic-letter { background: linear-gradient(150deg, #64748b, #334155); }
+
+/* ---------- footer, toast ---------- */
+#foot { position: absolute; right: 96px; bottom: 52px; text-align: right; }
+.hint { font-size: 24px; color: rgba(255,255,255,.62); letter-spacing: .2px; }
+.toast {
+  position: absolute; left: 50%; bottom: 70px; max-width: 1100px; padding: 22px 40px; border-radius: 999px;
+  background: rgba(10,14,28,.76); border: 2px solid rgba(255,255,255,.2);
+  box-shadow: 0 22px 60px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.25);
+  font-size: 28px; line-height: 1.3; color: #fff; text-align: center; white-space: nowrap;
+  opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(20px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------- welcome / pairing overlay ---------- */
+.overlay {
+  position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none;
+  -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center;
+  background: rgba(3,6,16,.52);
+}
+.overlay.on { display: -webkit-box; display: -webkit-flex; display: flex; }
+.welcome-card {
+  width: 980px; padding: 54px 64px 46px; border-radius: 52px; text-align: center;
+  background: linear-gradient(150deg, rgba(30,40,78,.9) 0%, rgba(13,19,42,.9) 55%, rgba(10,14,30,.93) 100%);
+  border: 2px solid rgba(255,255,255,.22);
+  box-shadow: 0 50px 120px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.35);
+}
+.welcome-card .logo.big { width: 92px; height: 86px; line-height: 82px; border-radius: 28px; font-size: 38px; margin-bottom: 22px; }
+.welcome-card h1 { margin: 0 0 12px; font-size: 52px; font-weight: 700; letter-spacing: -1px; }
+.welcome-card .sub { margin: 0; font-size: 28px; color: rgba(255,255,255,.76); }
+.bigcode {
+  display: inline-block; margin: 22px auto 26px; padding: 10px 34px 18px 62px; border-radius: 30px;
+  font-size: 102px; font-weight: 800; letter-spacing: 18px; line-height: 1.1;
+  background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.18);
+  text-shadow: 0 6px 30px rgba(74,140,255,.45);
+}
+.welcome-card ol { text-align: left; margin: 0 auto 22px; padding-left: 42px; max-width: 780px; font-size: 27px; line-height: 1.55; color: rgba(255,255,255,.88); }
+.welcome-card ol b { color: #fff; }
+.welcome-card .tiny { margin: 0; font-size: 22px; color: rgba(255,255,255,.55); }

@@ -1,6 +1,6 @@
 # Prüfung & Testliste
 
-Stand: Version 1.1.0 (24.12.2026), RoomDeck Bridge 1.0.3. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 1.2.0 (24.12.2026), RoomDeck Studio 2.0.0, RoomDeck TV 1.0.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
 
 ## Was automatisch geprüft wurde
 
@@ -30,6 +30,32 @@ Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium g
 | Release | Bridge-APK und RoomDeck-APK heruntergeladen und per SHA-256 verglichen | identisch |
 
 **Bridge nicht geprüft:** Maus am echten Handy/TV (Touchpad, Zeiger, Klick, Scroll, echte Maus, Android-TV-Fernbedienung), ntfy-Join gegen echtes ntfy.sh, Start auf echtem Android, Vordergrunddienst, SSDP-Suche im echten WLAN, TLS-Kopplung und „Zulassen“ am TV, Wirkung der Tasten am TV, App-Start, Text-Eingabe, Wake-on-LAN, Berechtigungsdialog für Benachrichtigungen, kompletter Ablauf mit einem echten Assistenten-Turn.
+
+### RoomDeck Studio 2.0.0 & RoomDeck TV 1.0.0 (Release 1.2.0)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Syntax | `node --check` für `tv/js/tv.js` und `bridge/src/main/assets/www/js/app.js` | bestanden |
+| LAN-Server (JVM) | `bridge/tools/LanServerTest.java` gegen `LanServer.java`: Start, Portwahl, `/ping`, `/design` (live + Query), Bildbytes als JPEG/PNG, CORS, 404, Pfad-Ausbruch, POST → 405 | 13 Prüfungen, `ALL OK` |
+| Protokoll (JVM) | `bridge/tools/protocol_test.py` (Mock-TV, REST, ntfy, Maus, Wake-on-LAN) plus neue Prüfung `RoomDeck TV` → `RoomDeckTV.Home` | `ALL OK` |
+| Studio-Oberfläche | Chromium (Playwright), 390 × 844 bei 2-facher Pixeldichte, Demo-Native-Schicht: Tabs, Fernbedienungstasten, Maus öffnen, Suche/Verbinden, PS5-Rückfall auf Quellenliste, TV-Code speichern, Hintergrund/Uhr speichern, Kachel-Editor (HDMI-Port, eigene App, App-ID-Prüfung, Icon-Auswahl), Kachel verschieben, Senden-Status, PS5 mit TV-Code → HDMI 3, Chat-Code/Kopieren/neuer Code/Selbsttest, keine JS-Fehler | bestanden |
+| TV-Oberfläche | Chromium (Playwright), 1920 × 1080, Tizen-Schnittstellen nachgebildet (`tizen.application`, `tizen.systeminfo`, `tizen.tvwindow`): Erststart-Karte, TV-Code, OK schließt, YouTube startet `111299001912`, Pfeilnavigation, PS5 → HDMI 1 im Vollbild (`0,0,100%,100%`, `MAIN`, `FRONT`), Zurück schließt HDMI, Zurück beendet App, Skalierung bei 1280 × 720 | bestanden |
+| Sync (echt) | TV-App gegen echtes ntfy.sh und lokalen Design-/Bildserver: `RDESIGN …` → Design + Hintergrund + Icon geladen, angezeigt, in `localStorage` gespeichert; nach Neuladen ohne Server weiter sichtbar; `RDCMD hdmi 3` öffnet HDMI 3 | bestanden |
+| Gesamt | 51 Browser-Prüfungen (Studio + TV) | `ALL UI CHECKS OK (51)` |
+| Builds | `scripts/build-bridge-apk.sh` → `RoomDeck-Studio-2.0.0.apk` (262 KB), `scripts/build-tv-wgt.sh` → `RoomDeck-TV-1.0.0.wgt` (105 KB) | signiert (v2/v3, RoomDeck-Schlüssel), Badging: `de.roomdeck.bridge`, 2.0.0 / versionCode 5, Label „RoomDeck Studio“; WGT mit `config.xml` an der Wurzel |
+| Release | Studio-APK, TV-WGT und RoomDeck-APK heruntergeladen und per SHA-256 mit den lokalen Builds verglichen | siehe Abschlussbericht |
+
+**Studio & RoomDeck TV nicht geprüft:** Start auf echtem Android-Gerät, Bildauswahl über die Galerie (`onShowFileChooser`) und Canvas-Verkleinerung in der WebView, JS-Brücke auf dem Handy, LAN-Server im echten WLAN (Port 8787, Firewall/Hotspot), WLAN-IP-Ermittlung, Design-Sync zwischen echtem Handy und TV, Installation der `.wgt` über Apps2Samsung (Signierung, Rechte), Start und Darstellung in der Tizen-WebView, `tizen.application.launch` für YouTube, `tizen.tvwindow` für HDMI, Fernbedienungsfokus mit echter TV-Fernbedienung, „Autorun Last App“, Verhalten bei Handy aus/anderem WLAN.
+
+**Testliste für das echte Gerät (Studio + RoomDeck TV):**
+
+1. Studio öffnen → oben rechts muss „TV verbunden“ oder der Hinweis zum Suchen erscheinen; RoomDeck Bridge war vorher installiert (gleicher Code, gleiche TV-IP).
+2. Tasten der Fernbedienung testen (Lauter, OK, Home, Zurück); „Touchpad & Maus“ öffnet die Maus.
+3. RoomDeck TV auf dem TV öffnen → Code oben rechts notieren, in Studio unter **TV-App** eintragen und speichern.
+4. Hintergrund „Abendrot“ und Uhr „Klein“ wählen, Kachel PS5 auf den richtigen HDMI-Anschluss stellen, **An TV senden** → der TV soll „Design aktualisiert“ zeigen.
+5. Am TV mit der Fernbedienung: Kachel YouTube mit OK starten; PS5-Kachel öffnen (Bild der Konsole), mit Zurück schließen.
+6. In Studio Start → **PS5** tippen (TV-App muss installiert sein) → RoomDeck TV soll aufgehen und HDMI öffnen.
+7. Eigenes Foto als Hintergrund und eigenes Icon für eine Kachel wählen und senden; App kurz schließen und RoomDeck TV neu starten → Design muss erhalten bleiben.
 
 ## Was nicht geprüft wurde (RoomDeck)
 

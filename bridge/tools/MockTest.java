@@ -50,6 +50,7 @@ public final class MockTest {
         check("app netflix", TvProtocol.appIds("netflix").get(0).equals("3201907018807"));
         check("app raw id", TvProtocol.appIds("3201901017640").get(0).equals("3201901017640"));
         check("app unknown -> empty", TvProtocol.appIds("gibt es nicht").isEmpty());
+        check("app roomdeck tv", TvProtocol.appIds("RoomDeck TV").get(0).equals("RoomDeckTV.Home"));
         String keyMsg = TvProtocol.keyMessage("KEY_VOLUP");
         check("key message shape", keyMsg.contains("\"Cmd\":\"Click\"") && keyMsg.contains("\"DataOfCmd\":\"KEY_VOLUP\"")
                 && keyMsg.contains("\"TypeOfRemote\":\"SendRemoteKey\"") && keyMsg.contains("\"method\":\"ms.remote.control\""));

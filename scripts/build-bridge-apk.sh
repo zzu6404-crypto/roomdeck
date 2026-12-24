@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Build RoomDeck Bridge without Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner.
+# Build RoomDeck Studio (same package as the old Bridge) without Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner.
 # Needs JDK 17+ and Android SDK platform 35 + build-tools 35.0.0.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-VERSION_NAME="${VERSION_NAME:-1.0.3}"
-VERSION_CODE="${VERSION_CODE:-1}"
+VERSION_NAME="${VERSION_NAME:-2.0.0}"
+VERSION_CODE="${VERSION_CODE:-5}"
 MIN_SDK="${MIN_SDK:-26}"
 TARGET_SDK="${TARGET_SDK:-35}"
 BUILD_TOOLS_VERSION="${BUILD_TOOLS_VERSION:-35.0.0}"
@@ -44,6 +44,19 @@ BUILD="$ROOT/build-bridge"
 DIST="$ROOT/dist"
 rm -rf "$BUILD"
 mkdir -p "$BUILD/gen" "$BUILD/classes" "$BUILD/dex" "$DIST"
+
+# The Studio web UI uses the Inter font that also ships with RoomDeck; copy it in when missing
+# (the font binary is not tracked twice in git).
+FONT="$SRC/assets/www/fonts/inter.woff2"
+if [ ! -f "$FONT" ] && [ -f "$ROOT/app/src/main/assets/www/fonts/inter-latin-wght.woff2" ]; then
+  mkdir -p "$(dirname "$FONT")"
+  cp "$ROOT/app/src/main/assets/www/fonts/inter-latin-wght.woff2" "$FONT"
+fi
+
+# Launcher icons are generated from scripts/make-icons.py (Pillow); only build them when missing.
+if [ ! -f "$SRC/res/mipmap-xxxhdpi/ic_launcher.png" ] && [ -f "$ROOT/scripts/make-icons.py" ]; then
+  python3 "$ROOT/scripts/make-icons.py" || true
+fi
 
 echo "==> Compiling bridge resources"
 "$BT/aapt2" compile --dir "$SRC/res" -o "$BUILD/res.zip"
@@ -87,7 +100,7 @@ if [ ! -f "$KS" ]; then
   exit 1
 fi
 
-APK="$DIST/RoomDeck-Bridge-$VERSION_NAME.apk"
+APK="$DIST/RoomDeck-Studio-$VERSION_NAME.apk"
 echo "==> Signing $APK"
 "$BT/apksigner" sign \
   --ks "$KS" --ks-key-alias "$KEY_ALIAS" \
@@ -96,7 +109,7 @@ echo "==> Signing $APK"
   --out "$APK" "$BUILD/aligned.apk"
 rm -f "$APK.idsig"
 
-echo "==> Verifying bridge APK"
+echo "==> Verifying Studio APK"
 "$BT/apksigner" verify --verbose --print-certs "$APK" | sed -n '1,12p'
 "$BT/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity)" | head -n 8
 echo "SHA-256: $(sha256sum "$APK" | awk '{print $1}')"
