@@ -31,7 +31,7 @@ Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium g
 | Protokoll + LAN (JVM) | `bridge/tools/protocol_test.py` (Mock-TV, REST, ntfy, Maus, Wake-on-LAN), `bridge/tools/LanServerTest.java` | `ALL OK` / 13 Prüfungen, `ALL OK` |
 | Gesamt | 90 Browser-Prüfungen (Studio + TV) | `ALL UI CHECKS OK (90)` |
 | Builds | `scripts/build-bridge-apk.sh` → `RoomDeck-Studio-3.0.0.apk` (276 120 B), `scripts/build-tv-wgt.sh` → `RoomDeck-TV-2.0.0.wgt` (108 271 B), `scripts/build-apk.sh` → `RoomDeck-2.0.0.apk` (493 456 B) | signiert (v2/v3, RoomDeck-Schlüssel `1ac986fe…`), Badging: Studio `de.roomdeck.bridge` 3.0.0 / versionCode 7, RoomDeck `de.roomdeck.app` 2.0.0 / versionCode 4; WGT 2.0.0, 5 Einträge, `config.xml` an der Wurzel |
-| Release | Studio-APK, TV-WGT und RoomDeck-APK aus Release 2.0.0 heruntergeladen, SHA-256 mit den lokalen Builds verglichen, Signatur geprüft | siehe Abschnitt „Release 2.0.0“ unten |
+| Release | Studio-APK, TV-WGT und RoomDeck-APK aus Release 2.0.0 heruntergeladen, SHA-256 mit den lokalen Builds verglichen, Signatur geprüft | identisch; Studio `b2e1cb62…`, WGT `7ed5b387…`, RoomDeck `8a08926c…`; Signer Studio + RoomDeck `1ac986fe…` (gleich wie 1.3.0); WGT `config.xml` Version 2.0.0 |
 
 **Nicht geprüft (2.0.0):** Ziehen mit echtem Finger in der WebView (nur Maus/Pointer-Events in Chromium), Darstellung der Vorschau in der Android-WebView, echte TV-Menüs hinter den Tasten `KEY_PMODE`, `KEY_PICTURE_SIZE`, `KEY_AMBIENT`, `KEY_CAPTION` (modellabhängig), echte `ed.installedApp.get`-Antwort eines Samsung-TVs (JVM nur mit Mock-JSON), Verhalten bei stummem TV (7-s-Wächter nur im Code, nicht am Gerät), freie Widget-Positionen/Skalierung in der Tizen-WebView.
 
