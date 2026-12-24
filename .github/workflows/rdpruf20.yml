@@ -1,0 +1,26 @@
+name: RD pruefung 2.0.0
+
+on:
+  push:
+    paths:
+      - '.github/workflows/rdpruf20.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  doc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch doc, verify, commit
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 -o /tmp/PRUEFUNG.md "https://tmpfiles.org/dl/1798132467.bbf9e82f88d9a692/w4AiPSetwipB/pruefung.md"
+          echo "6fdddf5b02d0ee00cd74cfb3ca8946faf1128c8c800e4e016beb2e043ff4045c  /tmp/PRUEFUNG.md" | sha256sum -c -
+          cp /tmp/PRUEFUNG.md docs/PRUEFUNG.md
+          git config user.name "RoomDeck Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add docs/PRUEFUNG.md
+          git commit -m "docs: Release-Hashes 2.0.0 in PRUEFUNG.md nachtragen"
+          git push origin HEAD:main
