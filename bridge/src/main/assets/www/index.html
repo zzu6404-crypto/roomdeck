@@ -15,7 +15,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo">RD</span>
-      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">3.0.0</span></div>
+      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">4.0.0</span></div>
     </div>
     <span class="chip" id="chip" role="status" aria-live="polite"><i></i><span id="chipText">Startet …</span></span>
   </header>
@@ -115,6 +115,8 @@
             <div class="pv-w pv-clock ink-white" id="pvClock" data-drag="clock"><span id="pvTimeText">--:--</span><span class="pv-ampm" id="pvAmpm"></span></div>
             <div class="pv-w pv-date ink-white" id="pvDate" data-drag="date"></div>
             <div class="pv-code" id="pvCode"><i></i><span>TV-Code</span><b id="pvCodeText">K7M2QX</b></div>
+            <div class="pv-w pv-music pv-player off" id="pvPlayer" data-drag="player"></div>
+            <div class="pv-w pv-music pv-lyrics off" id="pvLyrics" data-drag="lyrics"></div>
             <div class="pv-tiles" id="pvTiles"></div>
             <div class="pv-foot-hint">OK = Öffnen · ◀ ▶ = Kachel wählen</div>
           </div>
@@ -123,7 +125,7 @@
           <label class="pvrange"><span>Uhr-Größe</span><input type="range" id="pvClockSize" min="40" max="260" step="5" value="100" aria-label="Uhr-Größe"></label>
           <label class="pvrange"><span>Datum-Größe</span><input type="range" id="pvDateSize" min="50" max="250" step="5" value="100" aria-label="Datum-Größe"></label>
         </div>
-        <p class="pvnote">So sieht es auf dem Fernseher aus. <b>Ziehe Uhr oder Datum mit dem Finger</b> im Bild, um sie zu verschieben. Gesendet wird erst mit „An TV senden“ unten.</p>
+        <p class="pvnote">So sieht es auf dem Fernseher aus. <b>Ziehe Uhr, Datum, Player oder Songtext mit dem Finger</b> im Bild, um sie zu verschieben. Gesendet wird erst mit „An TV senden“ unten.</p>
         <div class="row">
           <button class="btn ghost sm" id="pvReset" type="button">Uhr &amp; Datum zurücksetzen</button>
         </div>
@@ -184,6 +186,148 @@
         </div>
         <p class="hint" id="clock-preview" aria-live="polite"></p>
         <p class="hint"><b>Verschieben:</b> Ziehe Uhr oder Datum oben im Vorschau-Bild mit dem Finger. <b>Größe:</b> mit den Reglern über dem Bild. Uhrzeit und Datum stellt der TV selbst – sie laufen also immer richtig, auch ohne Internet.</p>
+      </section>
+
+      <section class="glass card" id="musicCard">
+        <div class="cardhead"><h2>Musik-Widgets</h2><span class="pill">RoomDeck Music</span></div>
+        <p class="lead">Zwei Widgets für <b>RoomDeck Music</b>: der <b>Player</b> mit Weiter, Play/Pause und Stopp und der <b>Songtext</b>, bei dem die aktuelle Zeile hell und dick hervorgehoben wird – wie bei Apple Music oder Spotify. Schalte sie hier ein und <b>zieh sie im Vorschau-Bild mit dem Finger</b> an ihren Platz.</p>
+        <p class="hint">Danach <b>„An TV senden“</b> antippen und in RoomDeck Music auf dem Handy unter <b>TV</b> den TV-Code von RoomDeck TV eingeben. Der Fernseher holt den Spielstand direkt vom Handy im gleichen WLAN.</p>
+
+        <div class="mblock">
+          <div class="cardhead"><h2>Player</h2><span class="pill" id="mpState">Aus</span></div>
+          <div class="seg" id="mp-onseg">
+            <button data-mp-on="on" type="button">An</button>
+            <button data-mp-on="off" type="button">Aus</button>
+          </div>
+          <div class="msliders">
+            <label class="pvrange"><span>Breite <b id="mp-w-val">680</b> px</span><input type="range" id="mp-w" min="360" max="1400" step="20" value="680" aria-label="Player Breite"></label>
+            <label class="pvrange"><span>Höhe <b id="mp-h-val">250</b> px</span><input type="range" id="mp-h" min="160" max="520" step="10" value="250" aria-label="Player Höhe"></label>
+            <label class="pvrange"><span>Deckkraft <b id="mp-opacity-val">100</b> %</span><input type="range" id="mp-opacity" min="40" max="100" step="5" value="100" aria-label="Player Deckkraft"></label>
+          </div>
+          <div class="fieldlabel mtl">Hintergrund</div>
+          <div class="seg tight" id="mp-style">
+            <button data-mp-style="glass" type="button">Glas</button>
+            <button data-mp-style="dark" type="button">Dunkel</button>
+            <button data-mp-style="none" type="button">Transparent</button>
+          </div>
+          <div class="fieldlabel mtl">Textfarbe</div>
+          <div class="seg tight" id="mp-ink">
+            <button data-mp-ink="white" type="button">Weiß</button>
+            <button data-mp-ink="warm" type="button">Warm</button>
+            <button data-mp-ink="ice" type="button">Eis</button>
+            <button data-mp-ink="mint" type="button">Mint</button>
+            <button data-mp-ink="rose" type="button">Rosé</button>
+            <button data-mp-ink="gold" type="button">Gold</button>
+          </div>
+          <div class="fieldlabel mtl">Akzentfarbe (Fortschritt &amp; Play)</div>
+          <div class="seg tight wrap" id="mp-accent">
+            <button data-mp-accent="mint" type="button">Mint</button>
+            <button data-mp-accent="blue" type="button">Blau</button>
+            <button data-mp-accent="pink" type="button">Rosa</button>
+            <button data-mp-accent="amber" type="button">Bernstein</button>
+            <button data-mp-accent="violet" type="button">Violett</button>
+            <button data-mp-accent="red" type="button">Rot</button>
+            <button data-mp-accent="cyan" type="button">Cyan</button>
+            <button data-mp-accent="lime" type="button">Limette</button>
+            <button data-mp-accent="orange" type="button">Orange</button>
+            <button data-mp-accent="white" type="button">Weiß</button>
+          </div>
+          <div class="fieldlabel mtl">Ecken</div>
+          <div class="seg tight" id="mp-radius">
+            <button data-mp-radius="soft" type="button">Weich</button>
+            <button data-mp-radius="round" type="button">Rund</button>
+            <button data-mp-radius="sharp" type="button">Kantig</button>
+          </div>
+          <div class="fieldlabel mtl">Cover</div>
+          <div class="seg tight" id="mp-cover">
+            <button data-mp-cover="on" type="button">Anzeigen</button>
+            <button data-mp-cover="off" type="button">Ausblenden</button>
+          </div>
+          <div class="fieldlabel mtl">Fortschritt</div>
+          <div class="seg tight" id="mp-progress">
+            <button data-mp-progress="on" type="button">Anzeigen</button>
+            <button data-mp-progress="off" type="button">Ausblenden</button>
+          </div>
+          <div class="fieldlabel mtl">Steuerung</div>
+          <div class="seg tight" id="mp-controls">
+            <button data-mp-controls="full" type="button">Alle</button>
+            <button data-mp-controls="min" type="button">Nur Weiter &amp; Stopp</button>
+            <button data-mp-controls="off" type="button">Keine</button>
+          </div>
+          <div class="fieldlabel mtl">Ausrichtung</div>
+          <div class="seg tight" id="mp-align">
+            <button data-mp-align="left" type="button">Links</button>
+            <button data-mp-align="center" type="button">Mitte</button>
+          </div>
+        </div>
+
+        <div class="mblock">
+          <div class="cardhead"><h2>Songtext</h2><span class="pill" id="mlState">Aus</span></div>
+          <div class="seg" id="ml-onseg">
+            <button data-ml-on="on" type="button">An</button>
+            <button data-ml-on="off" type="button">Aus</button>
+          </div>
+          <div class="msliders">
+            <label class="pvrange"><span>Breite <b id="ml-w-val">760</b> px</span><input type="range" id="ml-w" min="380" max="1400" step="20" value="760" aria-label="Songtext Breite"></label>
+            <label class="pvrange"><span>Höhe <b id="ml-h-val">430</b> px</span><input type="range" id="ml-h" min="240" max="760" step="10" value="430" aria-label="Songtext Höhe"></label>
+            <label class="pvrange"><span>Schriftgröße <b id="ml-size-val">44</b> px</span><input type="range" id="ml-size" min="28" max="72" step="2" value="44" aria-label="Songtext Schriftgröße"></label>
+            <label class="pvrange"><span>Deckkraft <b id="ml-opacity-val">100</b> %</span><input type="range" id="ml-opacity" min="40" max="100" step="5" value="100" aria-label="Songtext Deckkraft"></label>
+          </div>
+          <div class="fieldlabel mtl">Schriftstil</div>
+          <div class="seg" id="ml-look">
+            <button data-ml-look="soft" type="button">Sanft (Apple Music)</button>
+            <button data-ml-look="clear" type="button">Klar (Spotify)</button>
+          </div>
+          <p class="hint">Sanft: Die aktuelle Zeile leuchtet, die anderen sind gedimmt und leicht unscharf. Klar: ohne Unschärfe.</p>
+          <div class="fieldlabel mtl">Hintergrund</div>
+          <div class="seg tight" id="ml-style">
+            <button data-ml-style="glass" type="button">Glas</button>
+            <button data-ml-style="dark" type="button">Dunkel</button>
+            <button data-ml-style="none" type="button">Transparent</button>
+          </div>
+          <div class="fieldlabel mtl">Textfarbe</div>
+          <div class="seg tight" id="ml-ink">
+            <button data-ml-ink="white" type="button">Weiß</button>
+            <button data-ml-ink="warm" type="button">Warm</button>
+            <button data-ml-ink="ice" type="button">Eis</button>
+            <button data-ml-ink="mint" type="button">Mint</button>
+            <button data-ml-ink="rose" type="button">Rosé</button>
+            <button data-ml-ink="gold" type="button">Gold</button>
+          </div>
+          <div class="fieldlabel mtl">Akzentfarbe (Leuchten)</div>
+          <div class="seg tight wrap" id="ml-accent">
+            <button data-ml-accent="mint" type="button">Mint</button>
+            <button data-ml-accent="blue" type="button">Blau</button>
+            <button data-ml-accent="pink" type="button">Rosa</button>
+            <button data-ml-accent="amber" type="button">Bernstein</button>
+            <button data-ml-accent="violet" type="button">Violett</button>
+            <button data-ml-accent="red" type="button">Rot</button>
+            <button data-ml-accent="cyan" type="button">Cyan</button>
+            <button data-ml-accent="lime" type="button">Limette</button>
+            <button data-ml-accent="orange" type="button">Orange</button>
+            <button data-ml-accent="white" type="button">Weiß</button>
+          </div>
+          <div class="fieldlabel mtl">Ecken</div>
+          <div class="seg tight" id="ml-radius">
+            <button data-ml-radius="soft" type="button">Weich</button>
+            <button data-ml-radius="round" type="button">Rund</button>
+            <button data-ml-radius="sharp" type="button">Kantig</button>
+          </div>
+          <div class="fieldlabel mtl">Ausrichtung</div>
+          <div class="seg tight" id="ml-align">
+            <button data-ml-align="left" type="button">Links</button>
+            <button data-ml-align="center" type="button">Mitte</button>
+          </div>
+          <div class="fieldlabel mtl">Songtitel oben</div>
+          <div class="seg tight" id="ml-title">
+            <button data-ml-title="on" type="button">Anzeigen</button>
+            <button data-ml-title="off" type="button">Ausblenden</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn ghost sm" id="mReset" type="button">Musik-Widgets zurücksetzen</button>
+        </div>
       </section>
 
       <section class="glass card">

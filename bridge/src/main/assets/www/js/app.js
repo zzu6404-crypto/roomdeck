@@ -1,5 +1,5 @@
-/* RoomDeck Studio 3.0.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
- * Three tabs: Start (connect + remote), TV-App (pair, live preview, free clock/date, tiles, TV menus, TV apps, send), Chat (assistant code). */
+/* RoomDeck Studio 4.0.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+ * Three tabs: Start (connect + remote), TV-App (pair, live preview, free clock/date, music widgets, tiles, TV menus, TV apps, send), Chat (assistant code). */
 (function () {
   'use strict';
 
@@ -16,14 +16,27 @@
   var PRESET_RE = /^preset:(aurora|midnight|sunset|ocean|forest|ember|blossom|frost)$/;
   var PRESETS = ['aurora', 'midnight', 'sunset', 'ocean', 'forest', 'ember', 'blossom', 'frost'];
   var INKS = ['white', 'warm', 'ice', 'mint', 'rose', 'gold'];
+  var ACCENTS = ['mint', 'blue', 'pink', 'amber', 'violet', 'red', 'cyan', 'lime', 'orange', 'white'];
+  var M_STYLES = ['glass', 'dark', 'none'];
+  var M_RADII = ['soft', 'round', 'sharp'];
+  var M_HEX = {
+    mint: '#9cffd6', blue: '#8fb8ff', pink: '#ff9ecb', amber: '#ffd58a', violet: '#c7adff',
+    red: '#ff9b8f', cyan: '#7fe7f5', lime: '#c8f57a', orange: '#ffb37a', white: '#ffffff'
+  };
+  // Music widgets (RoomDeck Music): shared with RoomDeck TV 3.0 – same keys, values and clamps.
+  var DEFAULT_MUSIC = {
+    player: { on: false, x: 96, y: 330, w: 680, h: 250, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, cover: 'on', progress: 'on', controls: 'full', align: 'left' },
+    lyrics: { on: false, x: 836, y: 330, w: 760, h: 430, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, size: 44, align: 'left', look: 'soft', title: 'on' }
+  };
   var DEFAULT_QUICK_HINT = 'PS5 öffnet die RoomDeck-TV-App direkt im HDMI-Bild. Ohne TV-App geht die Quellenliste auf.';
 
   var DEFAULT_DESIGN = {
-    v: 1, bg: 'preset:aurora', dim: 'off',
+    v: 2, bg: 'preset:aurora', dim: 'off',
     clock: 'on', clockX: 96, clockY: 62, clockScale: 1,
     time: '24', seconds: 'off', ink: 'white',
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
     tileSize: 'm', tileAlign: 'left', hideCode: false,
+    music: DEFAULT_MUSIC,
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
       { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' }
@@ -84,7 +97,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '3.0.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '4.0.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {},
@@ -266,7 +279,45 @@
       }
       d.tiles.push(tile);
     }
+    d.music = normalizeMusic(raw.music);
     return d;
+  }
+
+  // Music widgets: missing/old -> defaults (both off); values are clamped exactly like RoomDeck TV 3.0.
+  function normalizeMusic(raw) {
+    var m = clone(DEFAULT_MUSIC);
+    if (!raw || typeof raw !== 'object') return m;
+    var p = (raw.player && typeof raw.player === 'object') ? raw.player : {};
+    var l = (raw.lyrics && typeof raw.lyrics === 'object') ? raw.lyrics : {};
+    m.player.on = (p.on === true || p.on === 1 || p.on === 'on');
+    m.player.x = Math.round(clampNum(p.x, -300, 2200, 96));
+    m.player.y = Math.round(clampNum(p.y, -200, 1300, 330));
+    m.player.w = Math.round(clampNum(p.w, 360, 1400, 680));
+    m.player.h = Math.round(clampNum(p.h, 160, 520, 250));
+    if (M_STYLES.indexOf(p.style) >= 0) m.player.style = p.style;
+    if (INKS.indexOf(p.ink) >= 0) m.player.ink = p.ink;
+    if (ACCENTS.indexOf(p.accent) >= 0) m.player.accent = p.accent;
+    if (M_RADII.indexOf(p.radius) >= 0) m.player.radius = p.radius;
+    m.player.opacity = Math.round(clampNum(p.opacity, 40, 100, 100));
+    if (p.cover === 'off') m.player.cover = 'off';
+    if (p.progress === 'off') m.player.progress = 'off';
+    if (p.controls === 'min' || p.controls === 'off') m.player.controls = p.controls;
+    if (p.align === 'center') m.player.align = 'center';
+    m.lyrics.on = (l.on === true || l.on === 1 || l.on === 'on');
+    m.lyrics.x = Math.round(clampNum(l.x, -300, 2200, 836));
+    m.lyrics.y = Math.round(clampNum(l.y, -200, 1300, 330));
+    m.lyrics.w = Math.round(clampNum(l.w, 380, 1400, 760));
+    m.lyrics.h = Math.round(clampNum(l.h, 240, 760, 430));
+    if (M_STYLES.indexOf(l.style) >= 0) m.lyrics.style = l.style;
+    if (INKS.indexOf(l.ink) >= 0) m.lyrics.ink = l.ink;
+    if (ACCENTS.indexOf(l.accent) >= 0) m.lyrics.accent = l.accent;
+    if (M_RADII.indexOf(l.radius) >= 0) m.lyrics.radius = l.radius;
+    m.lyrics.opacity = Math.round(clampNum(l.opacity, 40, 100, 100));
+    m.lyrics.size = Math.round(clampNum(l.size, 28, 72, 44));
+    if (l.align === 'center') m.lyrics.align = 'center';
+    if (l.look === 'clear') m.lyrics.look = 'clear';
+    if (l.title === 'off') m.lyrics.title = 'off';
+    return m;
   }
 
   function persistDesign() {
@@ -360,6 +411,12 @@
     var bs = document.querySelectorAll('#' + id + ' [' + attr + ']');
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute(attr) === val);
   }
+  function setRange(id, v) {
+    var el = $(id);
+    if (el && String(el.value) !== String(v)) el.value = v;
+    var lab = $(id + '-val');
+    if (lab) lab.textContent = v;
+  }
   function formatNow(d, now) {
     var daysShort = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
     var daysLong = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -413,6 +470,115 @@
     $('pvAmpm').style.display = f.ampm ? 'inline-block' : 'none';
     $('pvDate').textContent = f.date;
   }
+
+  // ------------------------------------------------------------------ music widgets in the preview (same look as RoomDeck TV 3.0)
+  var DEMO_LYRICS = [
+    { t: 'Mitternachtslicht fällt auf die Stadt' },
+    { t: '♪' },
+    { t: 'Wir drehen uns im Takt der Sterne' },
+    { t: 'Und die Nacht wird für uns zum Zuhaus' },
+    { t: 'Jeder Ton trägt uns höher hinauf' },
+    { t: 'Halt mich fest, bis der Morgen graut' },
+    { t: '♪' },
+    { t: 'Die Lichter ziehn vorbei, wir bleiben hier' },
+    { t: 'Und die Nacht wird für uns zum Zuhaus' }
+  ];
+  var DEMO_LYRIC_ACTIVE = 3;
+  var MIC = {
+    prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5.2v13.6L8.5 12z" fill="currentColor" stroke="none"/><path d="M5.5 5v14"/></svg>',
+    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.2v13.6L15.5 12z" fill="currentColor" stroke="none"/><path d="M18.5 5v14"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></svg>',
+    stop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.6" fill="currentColor" stroke="none"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.6 17.4a2.5 2.5 0 1 1-1.6-2.34V6.2l9.6-1.9v10.7a2.5 2.5 0 1 1-1.6-2.34V6.7l-6.4 1.3z" fill="currentColor"/></svg>'
+  };
+  function hexRgba(hex, a) {
+    var n = parseInt(String(hex || '').slice(1), 16);
+    if (isNaN(n)) return 'rgba(255,255,255,' + a + ')';
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+  function musicPlayerHtml(p) {
+    var btns = p.controls === 'off' ? [] : (p.controls === 'min' ? ['next', 'stop'] : ['prev', 'toggle', 'next', 'stop']);
+    var labels = { prev: 'Zurück', toggle: 'Abspielen oder Pause', next: 'Weiter', stop: 'Stopp' };
+    var html = '<div class="mp-in">';
+    if (p.cover !== 'off') html += '<div class="mp-cover">' + MIC.note + '</div>';
+    html += '<div class="mp-info"><div class="mp-title">Mitternachtslicht</div><div class="mp-sub">RoomDeck Demo · Album</div>';
+    if (p.progress !== 'off') html += '<div class="mp-prog"><div class="mp-bar"><i style="width:34%"></i></div><div class="mp-times"><span class="mp-cur">1:12</span><span class="mp-dur">3:30</span></div></div>';
+    if (btns.length) {
+      html += '<div class="mp-ctrls">';
+      for (var i = 0; i < btns.length; i++) {
+        var k = btns[i];
+        html += '<button type="button" class="wbtn" data-mact="' + k + '" tabindex="-1" aria-label="' + labels[k] + '">' + (k === 'toggle' ? MIC.pause : MIC[k]) + '</button>';
+      }
+      html += '</div>';
+    }
+    html += '</div></div>';
+    return html;
+  }
+  function musicLyricsHtml(l) {
+    var html = '<div class="lp-in">';
+    if (l.title !== 'off') html += '<div class="lp-head"><span class="lp-title">Mitternachtslicht</span><span class="lp-sub">RoomDeck Demo</span></div>';
+    html += '<div class="lp-view"><div class="lp-track">';
+    for (var i = 0; i < DEMO_LYRICS.length; i++) {
+      var t = DEMO_LYRICS[i].t;
+      var instr = t === '♪';
+      var cls = 'lp-line' + (instr ? ' instr' : '') + (i === DEMO_LYRIC_ACTIVE ? ' on' : '') + (i < DEMO_LYRIC_ACTIVE ? ' was' : '');
+      html += '<div class="' + cls + '" data-i="' + i + '">' + (instr ? '<span class="lp-dots"><i></i><i></i><i></i></span>' : esc(t)) + '</div>';
+    }
+    html += '</div></div></div>';
+    return html;
+  }
+  var lastMusicSig = '';
+  // Center the active lyric line in the preview view (same idea as the TV: translateY by measured offsets).
+  function centerPreviewLyrics() {
+    var root = $('pvLyrics');
+    if (!root || root.classList.contains('off')) return;
+    var view = root.querySelector('.lp-view');
+    var line = view ? view.querySelector('.lp-line.on') : null;
+    var track = view ? view.querySelector('.lp-track') : null;
+    if (!view || !line || !track) return;
+    var vh = view.clientHeight;
+    if (!(vh > 0)) return;
+    var y = Math.round(vh / 2 - (line.offsetTop + line.offsetHeight / 2));
+    track.style.webkitTransform = 'translateY(' + y + 'px)';
+    track.style.transform = 'translateY(' + y + 'px)';
+  }
+  function applyMusicRoot(el, w, kind) {
+    var acc = M_HEX[w.accent] || M_HEX.mint;
+    var cls = 'pv-w pv-music ' + (kind === 'player' ? 'pv-player' : 'pv-lyrics')
+      + ' st-' + w.style + ' ink-' + w.ink + ' rd-' + w.radius + ' align-' + w.align
+      + (kind === 'lyrics' ? ' look-' + w.look : '') + (w.on ? '' : ' off');
+    el.className = cls;
+    el.style.left = w.x + 'px';
+    el.style.top = w.y + 'px';
+    el.style.width = w.w + 'px';
+    el.style.height = w.h + 'px';
+    el.style.opacity = String(w.opacity / 100);
+    el.style.setProperty('--acc', acc);
+    el.style.setProperty('--glow', hexRgba(acc, 0.4));
+    if (kind === 'player') {
+      var s = w.h / 250;
+      el.style.setProperty('--s', String(s));
+      el.style.setProperty('--cov', Math.round(w.h - 52 * s) + 'px');
+    } else {
+      el.style.setProperty('--sz', w.size + 'px');
+      el.style.setProperty('--hs', Math.round(Math.max(19, w.size * 0.46)) + 'px');
+    }
+  }
+  function renderPreviewMusic() {
+    if (!design || !design.music || !$('pvPlayer')) return;
+    var m = design.music;
+    applyMusicRoot($('pvPlayer'), m.player, 'player');
+    applyMusicRoot($('pvLyrics'), m.lyrics, 'lyrics');
+    var sig = JSON.stringify(m);
+    if (sig !== lastMusicSig) {
+      lastMusicSig = sig;
+      $('pvPlayer').innerHTML = m.player.on ? musicPlayerHtml(m.player) : '';
+      $('pvLyrics').innerHTML = m.lyrics.on ? musicLyricsHtml(m.lyrics) : '';
+    }
+    centerPreviewLyrics();
+  }
+
   function renderPreview() {
     if (!design || !$('pvStage')) return;
     pvFit();
@@ -442,6 +608,7 @@
     dw.style.transform = 'scale(' + design.dateScale + ')';
     $('pvCode').className = 'pv-code' + (design.hideCode ? ' off' : '');
     $('pvCodeText').textContent = String((ST && ST.tvCode) || 'K7M2QX').toUpperCase();
+    renderPreviewMusic();
     var px = design.tileSize === 's' ? 100 : (design.tileSize === 'l' ? 149 : 124);
     var html = '';
     for (var i = 0; i < design.tiles.length; i++) {
@@ -455,14 +622,23 @@
     renderPreviewClock();
   }
 
-  // Drag clock/date in the preview (pointer events, with mouse/touch fallback for older WebViews)
+  // Drag clock/date/music widgets in the preview (pointer events, with mouse/touch fallback for older WebViews)
+  var PV_OFF_MSG = {
+    clock: 'Die Uhr ist aus – schalte sie oben ein.',
+    date: 'Das Datum ist aus – schalte es oben ein.',
+    player: 'Das Player-Widget ist aus – schalte es oben ein.',
+    lyrics: 'Das Songtext-Widget ist aus – schalte es oben ein.'
+  };
   function pvStart(el, x, y) {
     var kind = el.getAttribute('data-drag');
     if (!kind || !design) return;
-    if (el.classList.contains('off')) { toast(kind === 'clock' ? 'Die Uhr ist aus – schalte sie oben ein.' : 'Das Datum ist aus – schalte es oben ein.'); return; }
+    if (el.classList.contains('off')) { toast(PV_OFF_MSG[kind] || 'Dieses Element ist aus.'); return; }
     var s = pvScale();
     if (!(s > 0)) s = 1;
-    pvDrag = { kind: kind, el: el, sx: x, sy: y, ox: design[kind + 'X'], oy: design[kind + 'Y'], s: s, moved: false };
+    var music = (kind === 'player' || kind === 'lyrics');
+    var ox = music ? design.music[kind].x : design[kind + 'X'];
+    var oy = music ? design.music[kind].y : design[kind + 'Y'];
+    pvDrag = { kind: kind, el: el, sx: x, sy: y, ox: ox, oy: oy, s: s, moved: false };
     el.classList.add('drag');
   }
   function pvMove(x, y) {
@@ -471,8 +647,13 @@
     if (Math.abs(dx) + Math.abs(dy) > 2) pvDrag.moved = true;
     var nx = Math.round(clampNum(pvDrag.ox + dx, -300, 2200, pvDrag.ox));
     var ny = Math.round(clampNum(pvDrag.oy + dy, -200, 1300, pvDrag.oy));
-    design[pvDrag.kind + 'X'] = nx;
-    design[pvDrag.kind + 'Y'] = ny;
+    if (pvDrag.kind === 'player' || pvDrag.kind === 'lyrics') {
+      design.music[pvDrag.kind].x = nx;
+      design.music[pvDrag.kind].y = ny;
+    } else {
+      design[pvDrag.kind + 'X'] = nx;
+      design[pvDrag.kind + 'Y'] = ny;
+    }
     pvDrag.el.style.left = nx + 'px';
     pvDrag.el.style.top = ny + 'px';
   }
@@ -484,7 +665,7 @@
     if (d.moved) { persistDesign(); if (ST) renderStudio(ST); }
   }
   (function () {
-    var els = [$('pvClock'), $('pvDate')];
+    var els = [$('pvClock'), $('pvDate'), $('pvPlayer'), $('pvLyrics')];
     for (var i = 0; i < els.length; i++) {
       (function (el) {
         if (window.PointerEvent) {
@@ -561,6 +742,29 @@
     markSeg('tilesizeseg', 'data-size', design.tileSize);
     markSeg('tilealignseg', 'data-align', design.tileAlign);
     markSeg('codeseg', 'data-code', design.hideCode ? 'hide' : 'show');
+    var mp = design.music.player, ml = design.music.lyrics;
+    markSeg('mp-onseg', 'data-mp-on', mp.on ? 'on' : 'off');
+    markSeg('mp-style', 'data-mp-style', mp.style);
+    markSeg('mp-ink', 'data-mp-ink', mp.ink);
+    markSeg('mp-accent', 'data-mp-accent', mp.accent);
+    markSeg('mp-radius', 'data-mp-radius', mp.radius);
+    markSeg('mp-cover', 'data-mp-cover', mp.cover);
+    markSeg('mp-progress', 'data-mp-progress', mp.progress);
+    markSeg('mp-controls', 'data-mp-controls', mp.controls);
+    markSeg('mp-align', 'data-mp-align', mp.align);
+    markSeg('ml-onseg', 'data-ml-on', ml.on ? 'on' : 'off');
+    markSeg('ml-look', 'data-ml-look', ml.look);
+    markSeg('ml-style', 'data-ml-style', ml.style);
+    markSeg('ml-ink', 'data-ml-ink', ml.ink);
+    markSeg('ml-accent', 'data-ml-accent', ml.accent);
+    markSeg('ml-radius', 'data-ml-radius', ml.radius);
+    markSeg('ml-align', 'data-ml-align', ml.align);
+    markSeg('ml-title', 'data-ml-title', ml.title);
+    setRange('mp-w', mp.w); setRange('mp-h', mp.h); setRange('mp-opacity', mp.opacity);
+    setRange('ml-w', ml.w); setRange('ml-h', ml.h); setRange('ml-size', ml.size); setRange('ml-opacity', ml.opacity);
+    var mpPill = $('mpState'), mlPill = $('mlState');
+    if (mpPill) { mpPill.textContent = mp.on ? 'An' : 'Aus'; mpPill.className = 'pill' + (mp.on ? ' ok' : ''); }
+    if (mlPill) { mlPill.textContent = ml.on ? 'An' : 'Aus'; mlPill.className = 'pill' + (ml.on ? ' ok' : ''); }
     $('clock-preview').textContent = clockPreview();
     renderPreview();
     renderTvApps(st);
@@ -850,6 +1054,57 @@
     design.hideCode = b.getAttribute('data-code') === 'hide';
     persistDesign();
     if (ST) renderStudio(ST);
+  });
+
+  // ------------------------------------------------------------------ TV-App: music widgets (player + lyrics)
+  function applyMusicChange() {
+    design.music = normalizeMusic(design.music);
+    persistDesign();
+    if (ST) renderStudio(ST); else renderPreview();
+  }
+  function bindMusicSeg(id, attr, fn) {
+    $(id).addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[' + attr + ']') : null;
+      if (!b) return;
+      fn(b.getAttribute(attr));
+      applyMusicChange();
+    });
+  }
+  function bindMusicRange(id, fn) {
+    $(id).addEventListener('input', function () {
+      fn(parseFloat(this.value));
+      applyMusicChange();
+    });
+  }
+  bindMusicSeg('mp-onseg', 'data-mp-on', function (v) { design.music.player.on = v === 'on'; });
+  bindMusicSeg('mp-style', 'data-mp-style', function (v) { design.music.player.style = v; });
+  bindMusicSeg('mp-ink', 'data-mp-ink', function (v) { design.music.player.ink = v; });
+  bindMusicSeg('mp-accent', 'data-mp-accent', function (v) { design.music.player.accent = v; });
+  bindMusicSeg('mp-radius', 'data-mp-radius', function (v) { design.music.player.radius = v; });
+  bindMusicSeg('mp-cover', 'data-mp-cover', function (v) { design.music.player.cover = v; });
+  bindMusicSeg('mp-progress', 'data-mp-progress', function (v) { design.music.player.progress = v; });
+  bindMusicSeg('mp-controls', 'data-mp-controls', function (v) { design.music.player.controls = v; });
+  bindMusicSeg('mp-align', 'data-mp-align', function (v) { design.music.player.align = v; });
+  bindMusicSeg('ml-onseg', 'data-ml-on', function (v) { design.music.lyrics.on = v === 'on'; });
+  bindMusicSeg('ml-look', 'data-ml-look', function (v) { design.music.lyrics.look = v; });
+  bindMusicSeg('ml-style', 'data-ml-style', function (v) { design.music.lyrics.style = v; });
+  bindMusicSeg('ml-ink', 'data-ml-ink', function (v) { design.music.lyrics.ink = v; });
+  bindMusicSeg('ml-accent', 'data-ml-accent', function (v) { design.music.lyrics.accent = v; });
+  bindMusicSeg('ml-radius', 'data-ml-radius', function (v) { design.music.lyrics.radius = v; });
+  bindMusicSeg('ml-align', 'data-ml-align', function (v) { design.music.lyrics.align = v; });
+  bindMusicSeg('ml-title', 'data-ml-title', function (v) { design.music.lyrics.title = v; });
+  bindMusicRange('mp-w', function (v) { design.music.player.w = v; });
+  bindMusicRange('mp-h', function (v) { design.music.player.h = v; });
+  bindMusicRange('mp-opacity', function (v) { design.music.player.opacity = v; });
+  bindMusicRange('ml-w', function (v) { design.music.lyrics.w = v; });
+  bindMusicRange('ml-h', function (v) { design.music.lyrics.h = v; });
+  bindMusicRange('ml-size', function (v) { design.music.lyrics.size = v; });
+  bindMusicRange('ml-opacity', function (v) { design.music.lyrics.opacity = v; });
+  $('mReset').addEventListener('click', function () {
+    design.music = clone(DEFAULT_MUSIC);
+    persistDesign();
+    if (ST) renderStudio(ST); else renderPreview();
+    toast('Musik-Widgets zurückgesetzt.');
   });
 
   // ------------------------------------------------------------------ TV settings (direct TV menus) + TV app list

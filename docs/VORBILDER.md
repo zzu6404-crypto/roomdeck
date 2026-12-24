@@ -43,3 +43,13 @@ Stand: 24.12.2026. Kurze Auswertung der fünf Projekte, die so ähnlich arbeiten
 | TizenBrew | Widget-Struktur | schlankes `.wgt`, Dienst in Studio |
 | samsungtvws | WS/REST-Protokoll, Tasten | neue Tastennamen, `ed.installedApp.get` |
 | Apps2Samsung | `.wgt`-Installation | bleibt der Installationsweg |
+
+## Nachtrag 3.0.0: Musik-Widgets und synchroner Songtext
+
+Stand: 24.12.2026. Fuer Release 3.0.0 wurden zusaetzlich die Songtext-Darstellung von Apple Music und Spotify und die timed-lyrics-Quelle von OpenTune angesehen.
+
+- **Apple Music:** aktuelle Zeile gross, hell und fett, Nachbarzeilen gedimmt und leicht unscharf; Liste zentriert die aktive Zeile, Instrumental-Pausen als Punkte. Uebernommen als Songtext-Stil `soft` (Sanft).
+- **Spotify:** aktuelle Zeile weiss/fett, Nachbarzeilen grau und klar (kein Blur), ebenfalls zentriert. Uebernommen als Stil `clear` (Klar).
+- **OpenTune:** holt zeitgestempelte Zeilen ueber den `ANDROID_MUSIC`-Client von YouTube Music (`next` → `MPLYt...`-Browse-ID → `timedLyricsModel.lyricsData.timedLyricsData[]`), Klartext-Fallback ueber `WEB_REMIX`. Uebernommen in RoomDeck Music 1.3.0 (`core.js`), kein zusaetzlicher Songtext-Dienst.
+
+RoomDeck TV 3.0.0 / Studio 4.0.0 setzen zusaetzlich das RoomDeck-eigene Player-/Songtext-Widget um (Player mit Zurueck/Play-Pause/Weiter/Stopp, Songtext mit aktiver Zeile), frei platzierbar und im Design-JSON `music` einstellbar.

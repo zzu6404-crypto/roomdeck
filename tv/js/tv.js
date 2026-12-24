@@ -1,9 +1,11 @@
-/* RoomDeck TV 2.0.0 – Glass start screen for Samsung TVs (Tizen).
+/* RoomDeck TV 3.0.0 – Glass start screen for Samsung TVs (Tizen).
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
  * - launches Tizen apps (tizen.application.launch) and HDMI inputs (tizen.tvwindow)
  * - receives designs and commands from RoomDeck Studio over ntfy + the phone's WLAN server
+ * - 3.0.0: two free music widgets (RoomDeck Music player + time-synced lyrics), rect-based 2D remote focus,
+ *   RoomDeck Music pairing over ntfy (RDMUSIC <base> <key>) and LAN polling (/tvnow, /tvnowcmd)
  */
 (function () {
   'use strict';
@@ -11,6 +13,14 @@
   var NTY = 'https://ntfy.sh/';
   var PRESETS = ['aurora', 'midnight', 'sunset', 'ocean', 'forest', 'ember', 'blossom', 'frost'];
   var INKS = ['white', 'warm', 'ice', 'mint', 'rose', 'gold'];
+  var MUSIC_ACCENTS = ['mint', 'blue', 'pink', 'amber', 'violet', 'red', 'cyan', 'lime', 'orange', 'white'];
+  var INK_HEX = { white: '#ffffff', warm: '#ffe6c7', ice: '#bfe6ff', mint: '#b8ffe0', rose: '#ffc9de', gold: '#ffe39a' };
+  var ACCENT = {
+    mint: ['#9cffd6', '156,255,214'], blue: ['#8fb8ff', '143,184,255'], pink: ['#ff9ecb', '255,158,203'],
+    amber: ['#ffd58a', '255,213,138'], violet: ['#c7adff', '199,173,255'], red: ['#ff9b8f', '255,155,143'],
+    cyan: ['#7fe7f5', '127,231,245'], lime: ['#c8f57a', '200,245,122'], orange: ['#ffb37a', '255,179,122'],
+    white: ['#ffffff', '255,255,255']
+  };
   var ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
   var COLORS = ['#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#10b981', '#06b6d4', '#eab308', '#ef4444'];
   var KNOWN_ICONS = {
@@ -21,12 +31,31 @@
     '3201807016597': 'appletv',
     'org.tizen.browser': 'browser'
   };
+  var MUSIC_BASE_RE = /^http:\/\/[0-9A-Za-z.\-]+:\d{2,5}$/;
+  var MUSIC_KEY_RE = /^[A-Za-z0-9_\-]{8,80}$/;
+
+  function defaultMusic() {
+    return {
+      player: {
+        on: false, x: 96, y: 330, w: 680, h: 250,
+        style: 'glass', ink: 'white', accent: 'mint', radius: 'soft',
+        opacity: 100, cover: 'on', progress: 'on', controls: 'full', align: 'left'
+      },
+      lyrics: {
+        on: false, x: 836, y: 330, w: 760, h: 430,
+        style: 'glass', ink: 'white', accent: 'mint', radius: 'soft',
+        opacity: 100, size: 44, align: 'left', look: 'soft', title: 'on'
+      }
+    };
+  }
+
   var DEFAULT_DESIGN = {
-    v: 1, bg: 'preset:aurora', dim: 'off',
+    v: 2, bg: 'preset:aurora', dim: 'off',
     clock: 'on', clockX: 96, clockY: 62, clockScale: 1,
     time: '24', seconds: 'off', ink: 'white',
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
     tileSize: 'm', tileAlign: 'left', hideCode: false,
+    music: defaultMusic(),
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
       { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' }
@@ -37,8 +66,11 @@
 
   var state = {
     code: '', since: 'all', design: null, images: {}, paired: false,
-    focused: 0, welcome: false, hdmiOn: false, applying: false,
-    pollTimer: 0, polling: false, toastTimer: 0
+    focus: 'tile:0', welcome: false, hdmiOn: false, applying: false,
+    mx: null, my: null, pollTimer: 0, polling: false, toastTimer: 0,
+    musicBase: '', musicKey: '', music: null, musicFail: 0, musicPolling: false, musicTimer: 0,
+    psig: '', lsig: '', pcache: {}, pToggle: null, pIco: 24,
+    lpLines: null, lyrIdx: -2, lyrAccentRgb: '156,255,214'
   };
 
   function $(id) { return document.getElementById(id); }
@@ -80,6 +112,26 @@
     if (n < lo) n = lo;
     if (n > hi) n = hi;
     return n;
+  }
+
+  function fmtTime(sec) {
+    sec = Math.floor(sec || 0);
+    if (sec < 0) sec = 0;
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if (h > 0) return h + ':' + pad2(m) + ':' + pad2(s);
+    return m + ':' + pad2(s);
+  }
+
+  function iconSvg(name, px) {
+    var body = '';
+    if (name === 'prev') body = '<path d="M19 5.2v13.6L8.5 12z" fill="currentColor" stroke="none"/><path d="M5.5 5v14"/>';
+    else if (name === 'next') body = '<path d="M5 5.2v13.6L15.5 12z" fill="currentColor" stroke="none"/><path d="M18.5 5v14"/>';
+    else if (name === 'play') body = '<path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/>';
+    else if (name === 'pause') body = '<path d="M8 5v14M16 5v14" stroke-width="3.2"/>';
+    else if (name === 'stop') body = '<rect x="7" y="7" width="10" height="10" rx="1.6" fill="currentColor" stroke="none"/>';
+    else if (name === 'note') body = '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor" stroke="none"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor" stroke="none"/>';
+    return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
+      + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
   }
 
   function updateClock() {
@@ -142,15 +194,67 @@
   }
 
   // ------------------------------------------------------------------ design model
+  function musicOnVal(v) {
+    return v === true || v === 1 || v === 'on' || v === 'true';
+  }
+  function musicOnOff(v, dflt) {
+    if (v === 'on' || v === true || v === 1 || v === 'true') return 'on';
+    if (v === 'off' || v === false || v === 0 || v === 'false') return 'off';
+    return dflt;
+  }
+  function enumVal(v, list, dflt) {
+    var s = String(v == null ? '' : v);
+    return list.indexOf(s) >= 0 ? s : dflt;
+  }
+
+  function normalizeMusic(raw) {
+    var out = defaultMusic();
+    if (!raw || typeof raw !== 'object') return out;
+    var p = (raw.player && typeof raw.player === 'object') ? raw.player : {};
+    var l = (raw.lyrics && typeof raw.lyrics === 'object') ? raw.lyrics : {};
+    var o = out.player;
+    o.on = musicOnVal(p.on);
+    o.x = Math.round(clampNum(p.x, -300, 2200, 96));
+    o.y = Math.round(clampNum(p.y, -200, 1300, 330));
+    o.w = Math.round(clampNum(p.w, 360, 1400, 680));
+    o.h = Math.round(clampNum(p.h, 160, 520, 250));
+    o.style = enumVal(p.style, ['glass', 'dark', 'none'], 'glass');
+    o.ink = enumVal(p.ink, INKS, 'white');
+    o.accent = enumVal(p.accent, MUSIC_ACCENTS, 'mint');
+    o.radius = enumVal(p.radius, ['soft', 'round', 'sharp'], 'soft');
+    o.opacity = Math.round(clampNum(p.opacity, 40, 100, 100));
+    o.cover = musicOnOff(p.cover, 'on');
+    o.progress = musicOnOff(p.progress, 'on');
+    o.controls = enumVal(p.controls, ['full', 'min', 'off'], 'full');
+    o.align = enumVal(p.align, ['left', 'center'], 'left');
+    var q = out.lyrics;
+    q.on = musicOnVal(l.on);
+    q.x = Math.round(clampNum(l.x, -300, 2200, 836));
+    q.y = Math.round(clampNum(l.y, -200, 1300, 330));
+    q.w = Math.round(clampNum(l.w, 380, 1400, 760));
+    q.h = Math.round(clampNum(l.h, 240, 760, 430));
+    q.style = enumVal(l.style, ['glass', 'dark', 'none'], 'glass');
+    q.ink = enumVal(l.ink, INKS, 'white');
+    q.accent = enumVal(l.accent, MUSIC_ACCENTS, 'mint');
+    q.radius = enumVal(l.radius, ['soft', 'round', 'sharp'], 'soft');
+    q.opacity = Math.round(clampNum(l.opacity, 40, 100, 100));
+    q.size = Math.round(clampNum(l.size, 28, 72, 44));
+    q.align = enumVal(l.align, ['left', 'center'], 'left');
+    q.look = enumVal(l.look, ['soft', 'clear'], 'soft');
+    q.title = musicOnOff(l.title, 'on');
+    return out;
+  }
+
   function normalizeDesign(raw) {
     if (!raw || typeof raw !== 'object') return null;
     if (!raw.tiles || typeof raw.tiles.length !== 'number') return null;
     var d = {
-      v: 1, bg: 'preset:aurora', dim: 'off',
+      v: 2, bg: 'preset:aurora', dim: 'off',
       clock: 'on', clockX: 96, clockY: 62, clockScale: 1,
       time: '24', seconds: 'off', ink: 'white',
       date: 'short', dateX: 96, dateY: 240, dateScale: 1,
       tileSize: 'm', tileAlign: 'left', hideCode: false,
+      music: normalizeMusic(raw.music),
       tiles: []
     };
     var bg = String(raw.bg || '');
@@ -247,6 +351,460 @@
     return presetIcon(k || 'letter', t.label);
   }
 
+  // ------------------------------------------------------------------ music state
+  function musicPaired() {
+    return MUSIC_BASE_RE.test(state.musicBase) && MUSIC_KEY_RE.test(state.musicKey);
+  }
+
+  function musicView() {
+    if (!musicPaired()) return { mode: 'unpaired' };
+    if (state.musicFail >= 2) return { mode: 'offline' };
+    var m = state.music;
+    if (!m || !m.item) return { mode: 'idle', lyricsState: (m && m.lyricsState) || 'idle' };
+    return {
+      mode: 'track', item: m.item, playing: !!m.playing, lyricsState: m.lyricsState,
+      lyrics: m.lyrics, dur: m.dur, pos: m.pos, ts: m.ts
+    };
+  }
+
+  function musicPosSec(view) {
+    var m = state.music;
+    if (!m || view.mode !== 'track') return 0;
+    var pos = m.pos + (m.playing ? (new Date().getTime() - m.ts) / 1000 : 0);
+    if (pos < 0) pos = 0;
+    if (m.dur > 0 && pos > m.dur) pos = m.dur;
+    return pos;
+  }
+
+  function normalizeMusicState(o) {
+    var now = new Date().getTime();
+    var out = { playing: false, pos: 0, dur: 0, ts: now, item: null, lyricsState: 'idle', lyrics: null };
+    if (!o || typeof o !== 'object') return out;
+    out.playing = o.playing === true || o.playing === 1 || o.playing === 'true';
+    out.pos = clampNum(o.pos, 0, 86400, 0);
+    out.dur = clampNum(o.dur, 0, 86400, 0);
+    out.ts = clampNum(o.ts, 0, 9007199254740991, 0) || now;
+    if (o.item && typeof o.item === 'object') {
+      var it = o.item;
+      var title = trim(String(it.title == null ? '' : it.title).replace(/[\u0000-\u001f]/g, ' ')).slice(0, 140) || 'Unbekannter Titel';
+      var sub = trim(String(it.sub == null ? '' : it.sub).replace(/[\u0000-\u001f]/g, ' ')).slice(0, 160);
+      var thumb = String(it.thumb == null ? '' : it.thumb);
+      if (!/^https?:\/\//.test(thumb) || thumb.length > 600) thumb = '';
+      out.item = { videoId: String(it.videoId || '').slice(0, 64), title: title, sub: sub, thumb: thumb };
+    }
+    if (!out.item) { out.lyricsState = 'idle'; return out; }
+    var ls = enumVal(o.lyricsState, ['idle', 'loading', 'ready', 'none'], 'none');
+    if (ls === 'ready') {
+      var lines = [];
+      var raw = (o.lyrics && o.lyrics.lines && typeof o.lyrics.lines.length === 'number') ? o.lyrics.lines : [];
+      for (var i = 0; i < raw.length && lines.length < 400; i++) {
+        var l = raw[i] || {};
+        var t = trim(String(l.t == null ? '' : l.t).replace(/[\u0000-\u001f]/g, ' ')).slice(0, 320);
+        if (!t) continue;
+        var s = Math.round(clampNum(l.s, 0, 86400000, 0));
+        var e = Math.round(clampNum(l.e, 0, 86400000, s));
+        lines.push({ t: t === '♪' ? '♪' : t, s: s, e: e });
+      }
+      lines.sort(function (a, b) { return a.s - b.s; });
+      var merged = [];
+      for (i = 0; i < lines.length; i++) {
+        var prev = merged[merged.length - 1];
+        if (lines[i].t === '♪' && prev && prev.t === '♪') {
+          if (lines[i].e > prev.e) prev.e = lines[i].e;
+          continue;
+        }
+        merged.push(lines[i]);
+      }
+      if (merged.length) {
+        out.lyrics = {
+          source: trim(String((o.lyrics && o.lyrics.source) || '')).slice(0, 80),
+          lines: merged
+        };
+        out.lyricsState = 'ready';
+      } else {
+        out.lyricsState = 'none';
+      }
+    } else {
+      out.lyricsState = ls === 'loading' ? 'loading' : 'none';
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ music widgets
+  function applyPlayerRoot(m) {
+    var root = $('wPlayer');
+    if (!root) return;
+    root.className = 'w-music w-player sh-' + m.style + ' rd-' + m.radius + ' ink-' + m.ink
+      + (m.align === 'center' ? ' al-center' : '') + (m.on ? '' : ' off');
+    root.style.left = m.x + 'px';
+    root.style.top = m.y + 'px';
+    root.style.width = m.w + 'px';
+    root.style.height = m.h + 'px';
+    root.style.opacity = String(m.opacity / 100);
+    root.style.color = INK_HEX[m.ink] || '#ffffff';
+    root.style.textShadow = '0 4px 22px rgba(0,0,0,.35)';
+  }
+
+  function applyLyricsRoot(m) {
+    var root = $('wLyrics');
+    if (!root) return;
+    root.className = 'w-music w-lyrics look-' + m.look + ' sh-' + m.style + ' rd-' + m.radius + ' ink-' + m.ink
+      + (m.align === 'center' ? ' al-center' : '') + (m.on ? '' : ' off');
+    root.style.left = m.x + 'px';
+    root.style.top = m.y + 'px';
+    root.style.width = m.w + 'px';
+    root.style.height = m.h + 'px';
+    root.style.opacity = String(m.opacity / 100);
+    root.style.color = INK_HEX[m.ink] || '#ffffff';
+    root.style.textShadow = '0 4px 22px rgba(0,0,0,.35)';
+  }
+
+  function playerTexts(view) {
+    if (view.mode === 'unpaired') {
+      return { title: 'RoomDeck Music', sub: 'In RoomDeck Music unter TV verbinden (Code ' + state.code.toUpperCase() + ')' };
+    }
+    if (view.mode === 'offline') return { title: 'Handy nicht erreichbar', sub: 'RoomDeck Music öffnen (gleiches WLAN).' };
+    if (view.mode === 'idle') return { title: 'Nichts läuft', sub: 'Starte Musik in RoomDeck Music auf dem Handy.' };
+    return { title: view.item.title, sub: view.item.sub || '' };
+  }
+
+  function buildPlayer(m, view) {
+    var root = $('wPlayer');
+    if (!root) return;
+    var s = m.h / 250;
+    var pad = Math.round(26 * s), gap = Math.round(24 * s);
+    var cov = Math.round(m.h - 52 * s), rcov = Math.round(22 * s);
+    var titleSize = Math.max(15, Math.round(30 * s)), subSize = Math.max(11, Math.round(21 * s));
+    var barH = Math.max(3, Math.round(6 * s)), tSize = Math.max(10, Math.round(17 * s));
+    var btn = Math.round(52 * s), ico = Math.round(24 * s), btnGap = Math.round(12 * s);
+    var center = m.align === 'center';
+    var acc = ACCENT[m.accent] || ACCENT.mint;
+    var ink = INK_HEX[m.ink] || '#ffffff';
+    var tx = playerTexts(view);
+    var playing = view.mode === 'track' && !!view.playing;
+    var html = '<div class="mp-in" style="padding:' + pad + 'px;">';
+    if (m.cover === 'on') {
+      var inner;
+      if (view.mode === 'track' && view.item.thumb) {
+        inner = '<img src="' + escHtml(view.item.thumb) + '" alt="" style="width:100%;height:100%;display:block;object-fit:cover;">';
+      } else {
+        inner = '<div style="width:100%;height:100%;display:table;text-align:center;color:rgba(255,255,255,.88);">'
+          + '<div style="display:table-cell;vertical-align:middle;">' + iconSvg('note', Math.round(cov * 0.44)) + '</div></div>';
+      }
+      html += '<div class="mp-cover" style="width:' + cov + 'px;height:' + cov + 'px;border-radius:' + rcov + 'px;margin-right:' + gap
+        + 'px;background:linear-gradient(150deg, rgba(' + acc[1] + ',.42), rgba(' + acc[1] + ',.12));">' + inner + '</div>';
+    }
+    html += '<div class="mp-info" style="' + (center ? 'text-align:center;' : '') + '">';
+    html += '<div class="mp-title" style="font-size:' + titleSize + 'px;line-height:1.2;">' + escHtml(tx.title) + '</div>';
+    html += '<div class="mp-sub" style="font-size:' + subSize + 'px;line-height:1.25;margin-top:' + Math.round(3 * s) + 'px;">'
+      + escHtml(tx.sub || '\u00a0') + '</div>';
+    if (m.progress === 'on') {
+      html += '<div class="mp-prog" style="margin-top:' + Math.round(14 * s) + 'px;">'
+        + '<div class="mp-bar" style="height:' + barH + 'px;border-radius:' + barH + 'px;background:rgba(255,255,255,.18);">'
+        + '<i style="border-radius:' + barH + 'px;background:' + acc[0] + ';"></i></div>'
+        + '<div class="mp-times" style="font-size:' + tSize + 'px;line-height:1.1;margin-top:' + Math.round(7 * s) + 'px;">'
+        + '<span class="mp-cur">--:--</span><span class="mp-dur">--:--</span></div>'
+        + '</div>';
+    }
+    var acts = m.controls === 'full' ? ['prev', 'toggle', 'next', 'stop'] : (m.controls === 'min' ? ['next', 'stop'] : []);
+    if (acts.length) {
+      var labels = { prev: 'Zurück', toggle: 'Abspielen oder Pause', next: 'Weiter', stop: 'Stopp' };
+      var icons = { prev: 'prev', toggle: playing ? 'pause' : 'play', next: 'next', stop: 'stop' };
+      html += '<div class="mp-ctrls" style="margin-top:' + Math.round(14 * s) + 'px;">';
+      for (var i = 0; i < acts.length; i++) {
+        var a = acts[i];
+        html += '<button type="button" class="wbtn" data-mact="' + a + '" data-fid="mact:' + a + '" aria-label="' + labels[a] + '"'
+          + ' style="width:' + btn + 'px;height:' + btn + 'px;line-height:' + (btn - 4) + 'px;color:' + (a === 'toggle' ? acc[0] : ink) + ';'
+          + (i < acts.length - 1 ? 'margin-right:' + btnGap + 'px;' : '') + '">' + iconSvg(icons[a], ico) + '</button>';
+      }
+      html += '</div>';
+    }
+    html += '</div></div>';
+    root.innerHTML = html;
+    state.pcache = {};
+    state.pToggle = playing;
+    state.pIco = ico;
+    updatePlayerLive(view);
+  }
+
+  function updatePlayerLive(view) {
+    var root = $('wPlayer');
+    if (!root) return;
+    var playing = view.mode === 'track' && !!view.playing;
+    if (view.mode === 'track') {
+      var pos = musicPosSec(view);
+      var dur = state.music ? state.music.dur : 0;
+      var pctS = (dur > 0 ? Math.max(0, Math.min(100, pos / dur * 100)) : 0).toFixed(1) + '%';
+      var curS = fmtTime(pos), durS = dur > 0 ? fmtTime(dur) : '--:--';
+      if (!state.pcache) state.pcache = {};
+      if (state.pcache.pct !== pctS) {
+        var bar = root.querySelector('.mp-bar i');
+        if (bar) bar.style.width = pctS;
+        state.pcache.pct = pctS;
+      }
+      if (state.pcache.cur !== curS) {
+        var c = root.querySelector('.mp-cur');
+        if (c) c.textContent = curS;
+        state.pcache.cur = curS;
+      }
+      if (state.pcache.dur !== durS) {
+        var d = root.querySelector('.mp-dur');
+        if (d) d.textContent = durS;
+        state.pcache.dur = durS;
+      }
+    }
+    if (state.pToggle !== playing) {
+      var tb = root.querySelector('.wbtn[data-mact="toggle"]');
+      if (tb) tb.innerHTML = iconSvg(playing ? 'pause' : 'play', state.pIco || 24);
+      state.pToggle = playing;
+    }
+  }
+
+  function buildLyrics(m, view) {
+    var root = $('wLyrics');
+    if (!root) return;
+    var acc = ACCENT[m.accent] || ACCENT.mint;
+    state.lyrAccentRgb = acc[1];
+    var title = '', sub = '';
+    var lines = null, placeholder = '';
+    if (view.mode === 'unpaired') placeholder = 'Mit RoomDeck Music verbinden – Code ' + state.code.toUpperCase();
+    else if (view.mode === 'offline') placeholder = 'Handy nicht erreichbar';
+    else if (view.mode === 'idle') placeholder = 'Kein Titel läuft';
+    else if (view.mode === 'track') {
+      title = view.item.title;
+      sub = view.item.sub || '';
+      if (view.lyricsState === 'loading') placeholder = 'Songtext wird geladen …';
+      else if (view.lyricsState === 'ready' && view.lyrics && view.lyrics.lines && view.lyrics.lines.length) lines = view.lyrics.lines;
+      else placeholder = 'Kein synchroner Songtext für diesen Titel.';
+    }
+    var headSize = Math.max(19, Math.round(m.size * 0.46));
+    var html = '<div class="lp-in" style="padding:18px 38px;">';
+    if (m.title === 'on' && view.mode === 'track' && title) {
+      html += '<div class="lp-head" style="font-size:' + headSize + 'px;line-height:1.35;">'
+        + '<span class="lp-dot" style="background:' + acc[0] + ';"></span>'
+        + '<span class="lp-title">' + escHtml(title) + '</span>'
+        + (sub ? '<span class="lp-sub">' + escHtml(sub) + '</span>' : '')
+        + '</div>';
+    }
+    /* room for the scale(1.08) active line so the last word is never clipped at the view edge */
+    var linePad = m.align === 'center' ? '8px 4.5%' : '8px 8% 8px 0';
+    html += '<div class="lp-view"><div class="lp-track">';
+    if (lines) {
+      for (var i = 0; i < lines.length; i++) {
+        var instr = lines[i].t === '♪';
+        html += '<div class="lp-line' + (instr ? ' instr' : '') + '" data-i="' + i + '" style="font-size:' + m.size + 'px;padding:' + linePad + ';">'
+          + (instr ? '<span class="lp-dots"><i></i><i></i><i></i></span>' : escHtml(lines[i].t)) + '</div>';
+      }
+    } else {
+      html += '<div class="lp-line ph" data-i="0" style="font-size:' + Math.max(22, Math.round(m.size * 0.62)) + 'px;padding:' + linePad + ';">'
+        + escHtml(placeholder) + '</div>';
+    }
+    html += '</div></div></div>';
+    root.innerHTML = html;
+    state.lpLines = lines || null;
+    state.lyrIdx = -2;
+    var v = root.querySelector('.lp-view');
+    var track = root.querySelector('.lp-track');
+    var vh = (v && v.clientHeight) || Math.max(40, m.h - 80);
+    var padV = Math.round(vh * 0.42);
+    if (track) {
+      track.style.paddingTop = padV + 'px';
+      track.style.paddingBottom = padV + 'px';
+    }
+    if (lines) {
+      applyActiveLine(view, true);
+    } else {
+      state.lyrIdx = -1;
+      centerLyrics(-1, true);
+    }
+  }
+
+  function centerLyrics(idx, instant) {
+    var root = $('wLyrics');
+    if (!root) return;
+    var viewEl = root.querySelector('.lp-view');
+    var track = root.querySelector('.lp-track');
+    if (!viewEl || !track) return;
+    var line = track.children[idx >= 0 ? idx : 0];
+    if (!line) return;
+    var vh = viewEl.clientHeight;
+    if (!vh) return;
+    var ty = Math.round(vh / 2 - (line.offsetTop + line.offsetHeight / 2));
+    var tf = 'translateY(' + ty + 'px)';
+    if (instant) {
+      track.style.webkitTransition = 'none';
+      track.style.transition = 'none';
+      track.style.webkitTransform = tf;
+      track.style.transform = tf;
+      var flush = track.offsetHeight; /* force layout so the jump is not animated */
+      if (flush < 0) return;
+      track.style.webkitTransition = '';
+      track.style.transition = '';
+    } else {
+      track.style.webkitTransform = tf;
+      track.style.transform = tf;
+    }
+  }
+
+  function applyActiveLine(view, instant) {
+    var root = $('wLyrics');
+    if (!root) return;
+    var track = root.querySelector('.lp-track');
+    var lines = state.lpLines;
+    if (!track || !lines || !lines.length) return;
+    var posMs = (view.mode === 'track' ? musicPosSec(view) : 0) * 1000;
+    var idx = -1;
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].s <= posMs) idx = i; else break;
+    }
+    if (idx === state.lyrIdx && !instant) return;
+    var nodes = track.children;
+    var glow = '0 6px 28px rgba(0,0,0,.45), 0 0 30px rgba(' + state.lyrAccentRgb + ',.4)';
+    for (var j = 0; j < nodes.length; j++) {
+      if (nodes[j].nodeType !== 1) continue;
+      var cls = 'lp-line' + (lines[j].t === '♪' ? ' instr' : '') + (j === idx ? ' on' : (j < idx ? ' was' : ''));
+      if (nodes[j].className !== cls) nodes[j].className = cls;
+      var ts = (j === idx) ? glow : '';
+      if (nodes[j].style.textShadow !== ts) nodes[j].style.textShadow = ts;
+    }
+    state.lyrIdx = idx;
+    centerLyrics(idx, instant);
+  }
+
+  function renderMusic() {
+    if (!state.design) return false;
+    var mu = state.design.music || defaultMusic();
+    var view = musicView();
+    var base = JSON.stringify([view.mode, view.item || null, view.lyricsState || '', view.lyrics || null, state.code]);
+    var changed = false;
+    applyPlayerRoot(mu.player);
+    var psig = base + '|' + JSON.stringify([mu.player.on, mu.player.style, mu.player.ink, mu.player.accent, mu.player.radius,
+      mu.player.cover, mu.player.progress, mu.player.controls, mu.player.align, mu.player.w, mu.player.h]);
+    if (mu.player.on && psig !== state.psig) {
+      buildPlayer(mu.player, view);
+      state.psig = psig;
+      changed = true;
+    }
+    applyLyricsRoot(mu.lyrics);
+    var lsig = base + '|' + JSON.stringify([mu.lyrics.on, mu.lyrics.style, mu.lyrics.ink, mu.lyrics.accent, mu.lyrics.radius,
+      mu.lyrics.size, mu.lyrics.align, mu.lyrics.look, mu.lyrics.title, mu.lyrics.w, mu.lyrics.h]);
+    if (mu.lyrics.on && lsig !== state.lsig) {
+      buildLyrics(mu.lyrics, view);
+      state.lsig = lsig;
+      changed = true;
+    }
+    if (changed) ensureFocus();
+    return changed;
+  }
+
+  function musicTick() {
+    if (!state.design || state.hdmiOn || document.hidden) return;
+    var view = musicView();
+    if (state.design.music.player.on) updatePlayerLive(view);
+    if (state.design.music.lyrics.on && state.lpLines && state.lpLines.length && view.mode === 'track') {
+      applyActiveLine(view, false);
+    }
+  }
+
+  // ------------------------------------------------------------------ focus (tiles + widget buttons)
+  function isShown(el) {
+    if (!el || !el.getClientRects || !el.getClientRects().length) return false;
+    var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+    return !cs || (cs.visibility !== 'hidden' && cs.display !== 'none');
+  }
+
+  function focusables() {
+    var out = [], i;
+    var tiles = document.querySelectorAll('#tiles .tile');
+    for (i = 0; i < tiles.length; i++) if (isShown(tiles[i])) out.push(tiles[i]);
+    var btns = document.querySelectorAll('.w-music .wbtn');
+    for (i = 0; i < btns.length; i++) if (isShown(btns[i])) out.push(btns[i]);
+    return out;
+  }
+
+  function currentFocusEl() {
+    var list = focusables();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].getAttribute('data-fid') === state.focus) return list[i];
+    }
+    return null;
+  }
+
+  function setFocusEl(el) {
+    if (!el) return;
+    var fid = el.getAttribute('data-fid');
+    if (!fid) return;
+    if (state.focus === fid && (' ' + el.className + ' ').indexOf(' focused ') >= 0) return;
+    var all = document.querySelectorAll('.focused');
+    for (var i = 0; i < all.length; i++) all[i].className = trim(all[i].className.replace(/\bfocused\b/g, ''));
+    el.className = (' ' + el.className + ' ').indexOf(' focused ') >= 0 ? trim(el.className) : trim(el.className + ' focused');
+    state.focus = fid;
+  }
+
+  function restoreFocus() {
+    var list = focusables();
+    var cur = null, i;
+    if (state.focus) {
+      for (i = 0; i < list.length; i++) {
+        if (list[i].getAttribute('data-fid') === state.focus) { cur = list[i]; break; }
+      }
+    }
+    if (!cur && list.length) cur = list[0];
+    var all = document.querySelectorAll('.focused');
+    for (i = 0; i < all.length; i++) all[i].className = trim(all[i].className.replace(/\bfocused\b/g, ''));
+    state.focus = '';
+    if (cur) setFocusEl(cur);
+  }
+
+  function ensureFocus() {
+    var el = currentFocusEl();
+    if (!el || (' ' + el.className + ' ').indexOf(' focused ') < 0) restoreFocus();
+  }
+
+  function navMove(dir) {
+    var list = focusables();
+    if (!list.length) return;
+    var cur = currentFocusEl() || list[0];
+    var cr = cur.getBoundingClientRect();
+    var cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
+    var best = null, bestScore = Infinity;
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (el === cur) continue;
+      var r = el.getBoundingClientRect();
+      var ex = r.left + r.width / 2, ey = r.top + r.height / 2;
+      var dx = ex - cx, dy = ey - cy;
+      var pri, sec, overlap;
+      if (dir === 37 || dir === 39) {
+        /* left/right stay inside the row: the candidate must overlap vertically */
+        overlap = Math.min(cr.bottom, r.bottom) - Math.max(cr.top, r.top);
+        if (overlap <= 0) continue;
+        if (dir === 37) { if (dx > -8) continue; pri = -dx; sec = Math.abs(dy); }
+        else { if (dx < 8) continue; pri = dx; sec = Math.abs(dy); }
+      } else {
+        overlap = Math.min(cr.right, r.right) - Math.max(cr.left, r.left);
+        if (dir === 38) { if (dy > -8) continue; pri = -dy; sec = Math.abs(dx); }
+        else { if (dy < 8) continue; pri = dy; sec = Math.abs(dx); }
+      }
+      var score = pri + sec * 2.6 - (overlap > 0 ? overlap * 1.8 : 0);
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    if (best) setFocusEl(best);
+  }
+
+  function actionEl(target) {
+    var el = target;
+    while (el && el !== document && el.nodeType === 1) {
+      if (typeof el.className === 'string') {
+        var cn = ' ' + el.className + ' ';
+        if (cn.indexOf(' wbtn ') >= 0) return el;
+        if (cn.indexOf(' tile ') >= 0) return el;
+      }
+      el = el.parentNode;
+    }
+    return null;
+  }
+
   // ------------------------------------------------------------------ render
   function render() {
     var d = state.design || DEFAULT_DESIGN;
@@ -283,40 +841,23 @@
     var tiles = d.tiles || [];
     var html = '';
     for (var i = 0; i < tiles.length; i++) {
-      html += '<div class="tile' + (i === state.focused ? ' focused' : '') + '" data-i="' + i + '" role="button">'
+      html += '<div class="tile" data-i="' + i + '" data-fid="tile:' + i + '" role="button">'
         + iconHtml(tiles[i]) + '<div class="label">' + escHtml(tiles[i].label) + '</div></div>';
     }
     $('tiles').innerHTML = html;
+    renderMusic();
 
     var up = state.code.toUpperCase();
     $('codeChip').textContent = up;
     $('bigCode').textContent = up;
     $('welcome').className = 'overlay' + (state.welcome ? ' on' : '');
-    $('hint').textContent = tiles.length
-      ? 'OK = Öffnen  ·  ◀ ▶ = Kachel wählen  ·  Zurück = Beenden'
+    var mu = d.music || defaultMusic();
+    var hasBtns = mu.player.on && mu.player.controls !== 'off';
+    $('hint').textContent = (tiles.length || hasBtns)
+      ? 'OK = Auswahl  ·  Pfeile = Navigieren  ·  Zurück = Beenden'
       : 'Keine Kacheln – sende ein Design aus RoomDeck Studio.';
     updateClock();
-  }
-
-  function setFocus(i, fromPointer) {
-    var tiles = (state.design || DEFAULT_DESIGN).tiles || [];
-    if (!tiles.length) return;
-    i = ((i % tiles.length) + tiles.length) % tiles.length;
-    if (i === state.focused && fromPointer) return;
-    state.focused = i;
-    var nodes = $('tiles').childNodes;
-    for (var n = 0; n < nodes.length; n++) {
-      if (nodes[n].nodeType !== 1) continue;
-      var on = String(nodes[n].getAttribute('data-i')) === String(i);
-      nodes[n].className = 'tile' + (on ? ' focused' : '');
-    }
-  }
-
-  function moveVert(dir) {
-    var tiles = (state.design || DEFAULT_DESIGN).tiles || [];
-    var cols = Math.min(tiles.length, 4);
-    var t = state.focused + dir * cols;
-    if (t >= 0 && t < tiles.length) setFocus(t);
+    restoreFocus();
   }
 
   // ------------------------------------------------------------------ actions
@@ -333,12 +874,26 @@
     } catch (e) { /* not on a TV */ }
   }
 
-  function activate() {
+  function activateTile(i) {
     var d = state.design || DEFAULT_DESIGN;
-    var t = (d.tiles || [])[state.focused];
+    var t = (d.tiles || [])[i];
     if (!t) return;
     if (t.kind === 'hdmi') openHdmi(t.hdmi, t.label);
     else launchApp(t);
+  }
+
+  function activateFocused() {
+    var el = currentFocusEl();
+    if (!el) {
+      var list = focusables();
+      if (!list.length) return;
+      el = list[0];
+      setFocusEl(el);
+    }
+    var mact = el.getAttribute('data-mact');
+    if (mact) { sendMusicCmd(mact); return; }
+    var i = parseInt(el.getAttribute('data-i'), 10);
+    if (!isNaN(i)) activateTile(i);
   }
 
   function launchApp(t) {
@@ -399,6 +954,28 @@
     } catch (e) { /* already closed */ }
   }
 
+  function sendMusicCmd(cmd) {
+    if (cmd !== 'prev' && cmd !== 'toggle' && cmd !== 'next' && cmd !== 'stop') return;
+    if (!musicPaired()) {
+      showToast('Zuerst RoomDeck Music in der Handy-App unter TV mit diesem Code verbinden', 4000);
+      return;
+    }
+    var x = new XMLHttpRequest();
+    x.open('POST', state.musicBase + '/tvnowcmd?k=' + encodeURIComponent(state.musicKey), true);
+    x.timeout = 3000;
+    try { x.setRequestHeader('Content-Type', 'application/json'); } catch (e) { /* ignore */ }
+    x.onload = function () {
+      if (x.status === 200) scheduleMusicPoll(250);
+      else showToast('Handy nicht erreichbar – RoomDeck Music öffnen (gleiches WLAN).', 3500);
+    };
+    x.onerror = x.ontimeout = function () {
+      showToast('Handy nicht erreichbar – RoomDeck Music öffnen (gleiches WLAN).', 3500);
+    };
+    try { x.send(JSON.stringify({ cmd: cmd })); } catch (e) {
+      showToast('Handy nicht erreichbar – RoomDeck Music öffnen (gleiches WLAN).', 3500);
+    }
+  }
+
   // ------------------------------------------------------------------ keys
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode;
@@ -412,40 +989,31 @@
       if (k === 13 || k === 10009 || k === 415) { e.preventDefault(); closeWelcome(); }
       return;
     }
-    var n = ((state.design || DEFAULT_DESIGN).tiles || []).length;
-    if (!n) {
-      if (k === 10009) { e.preventDefault(); exitApp(); }
-      return;
-    }
-    if (k === 37) { e.preventDefault(); setFocus(state.focused - 1); }
-    else if (k === 39) { e.preventDefault(); setFocus(state.focused + 1); }
-    else if (k === 38) { e.preventDefault(); moveVert(-1); }
-    else if (k === 40) { e.preventDefault(); moveVert(1); }
-    else if (k === 13) { e.preventDefault(); activate(); }
+    if (k === 37 || k === 38 || k === 39 || k === 40) { e.preventDefault(); navMove(k); }
+    else if (k === 13) { e.preventDefault(); activateFocused(); }
     else if (k === 10009) { e.preventDefault(); exitApp(); }
   }, true);
 
-  function tileIndexFrom(target) {
-    var el = target;
-    while (el && el !== this && el.nodeType === 1) {
-      if (el.getAttribute && el.getAttribute('data-i') != null) return parseInt(el.getAttribute('data-i'), 10);
-      el = el.parentNode;
-    }
-    return -1;
-  }
-
   document.addEventListener('DOMContentLoaded', function () {
-    $('tiles').addEventListener('click', function (e) {
-      var i = tileIndexFrom.call(this, e.target);
-      if (i < 0) return;
-      setFocus(i, true);
-      activate();
-    });
-    $('tiles').addEventListener('mouseover', function (e) {
-      var i = tileIndexFrom.call(this, e.target);
-      if (i >= 0) setFocus(i, true);
-    });
     $('welcome').addEventListener('click', function () { closeWelcome(); });
+    document.addEventListener('click', function (e) {
+      if (state.welcome || state.hdmiOn) return;
+      var el = actionEl(e.target);
+      if (!el) return;
+      setFocusEl(el);
+      var mact = el.getAttribute('data-mact');
+      if (mact) sendMusicCmd(mact);
+      else activateTile(parseInt(el.getAttribute('data-i'), 10));
+    });
+    document.addEventListener('mouseover', function (e) {
+      if (state.welcome || state.hdmiOn) return;
+      /* Ignore the synthetic mouseover a browser fires when a rebuilt widget appears under a resting pointer. */
+      var px = e.clientX || 0, py = e.clientY || 0;
+      if (px === state.mx && py === state.my) return;
+      state.mx = px; state.my = py;
+      var el = actionEl(e.target);
+      if (el) setFocusEl(el);
+    });
   });
 
   document.addEventListener('visibilitychange', function () {
@@ -454,6 +1022,7 @@
     } else {
       updateClock();
       schedulePoll(200);
+      if (musicPaired()) scheduleMusicPoll(150);
     }
   });
 
@@ -484,7 +1053,7 @@
 
   function handleLines(body) {
     var lines = String(body || '').split('\n');
-    var latest = '', designUrl = '', cmd = '';
+    var latest = '', designUrl = '', cmd = '', musicMsg = '';
     var now = Math.floor(new Date().getTime() / 1000);
     for (var i = 0; i < lines.length; i++) {
       var line = trim(lines[i]);
@@ -498,11 +1067,14 @@
         designUrl = trim(msg.substring(8));
       } else if (msg.indexOf('RDCMD ') === 0) {
         if (!m.time || now - m.time <= 120) cmd = trim(msg.substring(6));
+      } else if (msg.indexOf('RDMUSIC ') === 0) {
+        if (!m.time || now - m.time <= 120) musicMsg = trim(msg.substring(8));
       }
     }
     if (latest && latest !== state.since) { state.since = latest; LS.set('since', latest); }
     if (designUrl) applyDesign(designUrl);
     if (cmd) handleCmd(cmd);
+    if (musicMsg) handleMusicMsg(musicMsg);
   }
 
   function handleCmd(text) {
@@ -510,6 +1082,23 @@
     if (!m) return;
     if (state.welcome) closeWelcome();
     openHdmi(parseInt(m[1], 10), 'HDMI ' + m[1]);
+  }
+
+  function handleMusicMsg(text) {
+    var parts = trim(text).split(/\s+/);
+    if (parts.length !== 2) return;
+    if (!MUSIC_BASE_RE.test(parts[0]) || !MUSIC_KEY_RE.test(parts[1])) return;
+    var same = state.musicBase === parts[0] && state.musicKey === parts[1];
+    state.musicBase = parts[0];
+    state.musicKey = parts[1];
+    LS.set('musicBase', parts[0]);
+    LS.set('musicKey', parts[1]);
+    if (same && state.musicFail < 2) { scheduleMusicPoll(50); return; }
+    state.musicFail = 0;
+    if (!same) state.music = null;
+    renderMusic();
+    showToast('RoomDeck Music verbunden', 3000);
+    scheduleMusicPoll(50);
   }
 
   function fetchImage(base, ref, cb) {
@@ -559,7 +1148,7 @@
         finished = true;
         state.applying = false;
         state.design = d; state.images = images; state.paired = true;
-        state.focused = 0; state.welcome = false;
+        state.focus = 'tile:0'; state.welcome = false;
         LS.set('design', JSON.stringify(d));
         LS.set('paired', '1');
         if (!LS.set('images', JSON.stringify(images))) {
@@ -585,6 +1174,48 @@
     try { x.send(); } catch (e) { state.applying = false; }
   }
 
+  // ------------------------------------------------------------------ music LAN polling
+  function scheduleMusicPoll(delay) {
+    clearTimeout(state.musicTimer);
+    state.musicTimer = setTimeout(musicPoll, delay);
+  }
+
+  function musicPoll() {
+    if (document.hidden || state.musicPolling || !musicPaired()) return;
+    state.musicPolling = true;
+    var x = new XMLHttpRequest();
+    x.open('GET', state.musicBase + '/tvnow?k=' + encodeURIComponent(state.musicKey) + '&_=' + (new Date().getTime()), true);
+    x.timeout = 2500;
+    x.onload = function () {
+      state.musicPolling = false;
+      if (x.status === 200) {
+        var obj = null;
+        try { obj = JSON.parse(x.responseText); } catch (e) { obj = null; }
+        if (obj && typeof obj === 'object') {
+          state.musicFail = 0;
+          state.music = normalizeMusicState(obj);
+        } else {
+          state.musicFail++;
+        }
+      } else {
+        state.musicFail++;
+      }
+      renderMusic();
+      scheduleMusicPoll(1000);
+    };
+    x.onerror = x.ontimeout = function () {
+      state.musicPolling = false;
+      state.musicFail++;
+      renderMusic();
+      scheduleMusicPoll(1000);
+    };
+    try { x.send(); } catch (e) {
+      state.musicPolling = false;
+      state.musicFail++;
+      scheduleMusicPoll(1000);
+    }
+  }
+
   // ------------------------------------------------------------------ start
   function init() {
     state.code = LS.get('code', '');
@@ -599,13 +1230,18 @@
     state.paired = LS.get('paired', '0') === '1';
     state.since = LS.get('since', '') || 'all';
     state.welcome = !state.paired;
+    state.musicBase = LS.get('musicBase', '') || '';
+    state.musicKey = LS.get('musicKey', '') || '';
+    if (!musicPaired()) { state.musicBase = ''; state.musicKey = ''; }
 
     fit();
     render();
     updateClock();
     setInterval(updateClock, 1000);
+    setInterval(musicTick, 250);
     window.addEventListener('resize', fit);
     schedulePoll(500);
+    if (musicPaired()) scheduleMusicPoll(300);
   }
 
   init();

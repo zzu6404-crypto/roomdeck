@@ -1,4 +1,4 @@
-/* RoomDeck Studio 3.0.0 – Glass UI. Deep night gradient, frosted cards, blue-violet accent. */
+/* RoomDeck Studio 4.0.0 – Glass UI. Deep night gradient, frosted cards, blue-violet accent. */
 @font-face {
   font-family: "Inter";
   src: url("../fonts/inter.woff2") format("woff2");
@@ -422,7 +422,7 @@ input[type="text"]:focus { border-color: rgba(157,183,255,.7); background: rgba(
 .pv-code.off { display: none; }
 .pv-code i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 14px; vertical-align: middle; background: #4ade80; }
 .pv-code b { margin-left: 14px; font-size: 30px; letter-spacing: 3px; color: #fff; font-weight: 700; }
-.pv-tiles { position: absolute; left: 96px; right: 96px; bottom: 126px; display: flex; flex-wrap: wrap; align-items: flex-end; padding-top: 30px; }
+.pv-tiles { position: absolute; left: 96px; right: 96px; bottom: 126px; display: flex; flex-wrap: wrap; align-items: flex-end; padding-top: 30px; pointer-events: none; }
 .pv-tiles.align-center { justify-content: center; }
 .pv-tile {
   width: 236px; margin: 0 30px 26px 0; padding: 30px 16px 24px; border-radius: 46px; text-align: center;
@@ -442,6 +442,71 @@ input[type="text"]:focus { border-color: rgba(157,183,255,.7); background: rgba(
 .pvrange input[type="range"] { width: 100%; height: 34px; margin: 0; accent-color: #9a8cff; cursor: pointer; }
 .pvnote { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .pvnote b { color: rgba(255,255,255,.92); font-weight: 600; }
+
+/* ---------- Studio 4.0: music-widget controls ---------- */
+.mblock { margin-top: 12px; padding: 13px 12px 12px; border-radius: 20px; background: rgba(255,255,255,.045); border: 1px solid var(--line); }
+.mblock .cardhead { margin-bottom: 8px; }
+.msliders { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
+.msliders .pvrange b { font-weight: 700; color: rgba(255,255,255,.9); }
+.seg.wrap { flex-wrap: wrap; }
+.seg.wrap button { flex: 1 1 17%; min-height: 38px; padding: 0 4px; }
+.pv-foot-hint { pointer-events: none; }
+
+/* ---------- music widgets in the preview (same look as RoomDeck TV 3.0) ---------- */
+.pv-music { overflow: hidden; z-index: 2; text-shadow: 0 4px 22px rgba(0,0,0,.35); }
+.pv-music.st-glass { background: linear-gradient(150deg, rgba(255,255,255,.24), rgba(255,255,255,.10) 48%, rgba(255,255,255,.05)); border: 2px solid rgba(255,255,255,.22); box-shadow: 0 26px 60px rgba(0,0,0,.32), inset 0 2px 0 rgba(255,255,255,.32); }
+.pv-music.st-dark { background: rgba(8,11,24,.74); border: 2px solid rgba(255,255,255,.14); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+.pv-music.st-none { background: transparent; border: 0; box-shadow: none; }
+.pv-music.rd-soft { border-radius: 42px; }
+.pv-music.rd-round { border-radius: 62px; }
+.pv-music.rd-sharp { border-radius: 18px; }
+.pv-music.ink-white { color: #ffffff; }
+.pv-music.ink-warm { color: #ffe6c7; }
+.pv-music.ink-ice { color: #bfe6ff; }
+.pv-music.ink-mint { color: #b8ffe0; }
+.pv-music.ink-rose { color: #ffc9de; }
+.pv-music.ink-gold { color: #ffe39a; }
+.pv-music .mp-in, .pv-music .lp-in { width: 100%; height: 100%; pointer-events: none; }
+/* player */
+.pv-music .mp-in { display: flex; align-items: center; gap: calc(24px * var(--s, 1)); padding: calc(26px * var(--s, 1)); }
+.pv-music .mp-cover { flex: none; width: var(--cov, 198px); height: var(--cov, 198px); border-radius: calc(22px * var(--s, 1)); overflow: hidden; display: flex; align-items: center; justify-content: center; background: linear-gradient(145deg, #5b6cff, #b06bff 55%, #ff7ab8); box-shadow: 0 14px 34px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.3); color: rgba(255,255,255,.92); }
+.pv-music .mp-cover svg { width: 46%; height: 46%; display: block; }
+.pv-music .mp-info { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.pv-music.align-center .mp-info { align-items: center; text-align: center; }
+.pv-music .mp-title { font-size: calc(30px * var(--s, 1)); font-weight: 750; line-height: 1.18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-music .mp-sub { font-size: calc(21px * var(--s, 1)); opacity: .72; margin-top: calc(4px * var(--s, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-music .mp-prog { margin-top: calc(14px * var(--s, 1)); width: 100%; }
+.pv-music .mp-bar { height: calc(6px * var(--s, 1)); border-radius: 999px; overflow: hidden; background: rgba(255,255,255,.18); }
+.pv-music .mp-bar i { display: block; height: 100%; border-radius: 999px; background: var(--acc, #9cffd6); }
+.pv-music .mp-times { display: flex; justify-content: space-between; margin-top: calc(6px * var(--s, 1)); font-size: calc(17px * var(--s, 1)); opacity: .7; line-height: 1.2; }
+.pv-music .mp-ctrls { display: flex; align-items: center; gap: calc(12px * var(--s, 1)); margin-top: calc(14px * var(--s, 1)); }
+.pv-music.align-center .mp-ctrls { justify-content: center; }
+.pv-music .wbtn { appearance: none; -webkit-appearance: none; width: calc(52px * var(--s, 1)); height: calc(52px * var(--s, 1)); padding: 0; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.26); background: rgba(255,255,255,.12); color: inherit; display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.22); font: inherit; }
+.pv-music .wbtn svg { width: calc(24px * var(--s, 1)); height: calc(24px * var(--s, 1)); display: block; }
+.pv-music .wbtn[data-mact="toggle"] { color: var(--acc, #9cffd6); }
+/* lyrics */
+.pv-music .lp-in { display: flex; flex-direction: column; padding: 30px 38px; }
+.pv-music .lp-head { display: flex; align-items: baseline; flex: none; min-width: 0; margin-bottom: 8px; }
+.pv-music.align-center .lp-head { justify-content: center; }
+.pv-music .lp-head .lp-title { font-size: var(--hs, 20px); font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.pv-music .lp-head .lp-title::before { content: ""; display: inline-block; width: .34em; height: .34em; border-radius: 50%; background: var(--acc, #9cffd6); margin-right: .42em; vertical-align: middle; }
+.pv-music .lp-head .lp-sub { font-size: var(--hs, 20px); opacity: .55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 12px; line-height: 1.2; }
+.pv-music .lp-view { position: relative; flex: 1; min-height: 0; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 88%, transparent 100%); }
+.pv-music .lp-track { position: relative; }
+.pv-music .lp-line { font-size: var(--sz, 44px); line-height: 1.28; padding: 8px 0; font-weight: 600; color: inherit; opacity: .34; -webkit-transform: scale(.96); transform: scale(.96); transform-origin: left center; -webkit-transform-origin: left center; transition: opacity .35s ease, transform .35s ease, filter .35s ease; -webkit-transition: opacity .35s ease, -webkit-transform .35s ease, -webkit-filter .35s ease; }
+.pv-music.align-center .lp-line { -webkit-transform-origin: center center; transform-origin: center center; text-align: center; }
+.pv-music.look-soft .lp-line { filter: blur(1.1px); -webkit-filter: blur(1.1px); }
+.pv-music.look-clear .lp-line { opacity: .42; -webkit-transform: scale(.97); transform: scale(.97); }
+.pv-music.look-soft .lp-line.was { opacity: .26; }
+.pv-music.look-clear .lp-line.was { opacity: .34; }
+.pv-music .lp-line.on { opacity: 1; font-weight: 800; -webkit-transform: scale(1.08); transform: scale(1.08); filter: none; -webkit-filter: none; text-shadow: 0 6px 28px rgba(0,0,0,.45), 0 0 30px var(--glow, rgba(156,255,214,.4)); }
+.pv-music.look-clear .lp-line.on { -webkit-transform: scale(1.04); transform: scale(1.04); }
+.pv-music .lp-dots { display: inline-flex; align-items: center; gap: calc(var(--sz, 44px) * .22); height: calc(var(--sz, 44px) * 1.28); vertical-align: middle; }
+.pv-music .lp-dots i { display: block; width: calc(var(--sz, 44px) * .34); height: calc(var(--sz, 44px) * .34); border-radius: 50%; background: currentColor; }
+.pv-music .lp-line.on .lp-dots i { animation: lpdots 1.1s ease-in-out infinite; }
+.pv-music .lp-line.on .lp-dots i:nth-child(2) { animation-delay: .18s; }
+.pv-music .lp-line.on .lp-dots i:nth-child(3) { animation-delay: .36s; }
+@keyframes lpdots { 0%, 100% { -webkit-transform: scale(.72); transform: scale(.72); opacity: .5; } 45% { -webkit-transform: scale(1.15); transform: scale(1.15); opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

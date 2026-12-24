@@ -1,6 +1,6 @@
 # Prüfung & Testliste
 
-Stand: Version 2.0.0 (24.12.2026), RoomDeck Studio 3.0.0, RoomDeck TV 2.0.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 3.0.0 (24.12.2026), RoomDeck Studio 4.0.0, RoomDeck TV 3.0.0, RoomDeck Music 1.3.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
 
 ## Was automatisch geprüft wurde
 
@@ -18,6 +18,28 @@ Stand: Version 2.0.0 (24.12.2026), RoomDeck Studio 3.0.0, RoomDeck TV 2.0.0. Die
 | Veröffentlichung | Release-APK heruntergeladen, SHA-256 mit lokalem Build verglichen | identisch |
 
 Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen. 1.1.0 ändert an RoomDeck nur die Versionsnummer; der Inhalt der Oberfläche ist der von 1.0.9.
+
+### RoomDeck Studio 4.0.0, RoomDeck TV 3.0.0 & RoomDeck Music 1.3.0 (Release 3.0.0)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Musik 1.3.0 Parser | `music/tests/test-core.js`: zeitgestempelter Songtext (`ANDROID_MUSIC`-Client, echte Antwort als Fixture mit 35 Zeilen), Instrumental-Erkennung (`♪`), Klartext-Fallback, bestehende Parser | 43 passed, 0 failed |
+| Musik 1.3.0 Oberfläche | `music/tests/test-ui.js` in Headless-Chromium: Hervorhebung, Auto-Zentrierung, Zeilensprung, Instrumental-Punkte, Klartext-Fallback, `/tvnow` + `/tvnowcmd` am Mock-Server, RoomDeck-TV-Kopplung über ntfy, Zertifikat-Hilfe im TV-Sheet, TV-Songtext 42 px; Screenshots `music/docs/screens/phone-lyrics.png`, `tv-lyrics.png` angesehen | 123 passed, 0 failed |
+| Studio 4.0.0 | Chromium (Playwright), 390 × 844 @2x: Karte Musik-Widgets, alle Regler/Schalter/Segmente, Ziehen beider Widgets im Vorschaubild, Demo-Titel, „Musik-Widgets zurücksetzen“, Senden; Regression der alten Funktionen | im Gesamtlauf enthalten |
+| RoomDeck TV 3.0.0 | Chromium (Playwright), 1920 × 1080, Tizen-Mocks: alte Designs ohne `music` (keine Widgets), neue Widgets mit Player/Songtext, alle Optionen (dunkel, transparent, Farben, Ecken, Steuerung, Ausrichtung, Schriftgröße, Stil), Junk-Werte werden geklemmt, 2D-Fokus mit Pfeiltasten, OK/Klick sendet Befehle, Offline + Erholung, echte ntfy-Kopplung `RDMUSIC`, Mock-Handy-Server; Screenshots `shots/tv-4-music-widgets.png`, `tv-4-music-options.png` angesehen | bestanden |
+| Gesamt | `scratch/test.js`: 126 Browser-Prüfungen (Studio + TV) | `126/126 PASS` |
+| Builds | `RoomDeck-Music-1.3.0.apk` (378 446 B), `RoomDeck-Music-TV-1.3.0.wgt` (154 135 B), `RoomDeck-Studio-4.0.0.apk` (280 216 B), `RoomDeck-TV-3.0.0.wgt` (116 613 B), `RoomDeck-3.0.0.apk` (493 456 B) | signiert (v2/v3, RoomDeck-Schlüssel `1ac986fe…`), Badging: Musik `de.roomdeck.music` 1.3.0 / versionCode 4, Studio `de.roomdeck.bridge` 4.0.0 / versionCode 8, RoomDeck `de.roomdeck.app` 3.0.0 / versionCode 5; WGTs ohne Signaturdateien, `config.xml` an der Wurzel |
+
+**Nicht geprüft (3.0.0):** echte Geräte (Handy, TV, Apps2Samsung-Dialog, Samsung-WebView/Tizen-WebKit), echte YouTube-Music-Antworten auf dem Gerät (nur Fixture + Live-Abruf aus der Sandbox), WLAN-Betrieb zwischen Handy und TV, Verhalten bei stark abweichender TV-Uhr, Fernbedienungstasten im 2D-Fokus am TV, Dauerbetrieb von Polling/Ticker. Die Kopplung zu RoomDeck TV und die Musik-TV-App wurden mit echtem ntfy und einem Mock-Handy-Server geprüft, nicht mit einem echten Gerät.
+
+**Zusatz-Testliste 3.0.0 am echten Gerät:**
+
+1. RoomDeck TV 3.0.0 per Apps2Samsung installieren; meldet Apps2Samsung „anderes Zertifikat“: **Entfernen und installieren** tippen, danach den oben rechts angezeigten TV-Code in Studio eintragen.
+2. In Studio unter **Musik-Widgets** beide Widgets einschalten, verschieben, Stil/Farben ändern → **An TV senden** → Widgets erscheinen an der richtigen Stelle.
+3. In RoomDeck Music 1.3.0 unter **TV → 3 · RoomDeck TV** den TV-Code eingeben → **Verbinden**; Song abspielen → Player und Songtext laufen mit, aktive Zeile hell und dick, Nachbarn gedimmt.
+4. Auf dem TV mit den Pfeiltasten zu den Player-Knöpfen wechseln und **OK** drücken: Weiter, Zurück, Play/Pause und Stopp müssen auf dem Handy wirken.
+5. Handy-App schließen oder WLAN trennen → TV zeigt „Handy nicht erreichbar“; zurück → verbindet sich wieder.
+6. RoomDeck Music auf dem Handy öffnen: Songtext-Taste antippen → aktive Zeile leuchtet, die Liste scrollt mit; Zeile antippen springt zur Zeitmarke; Titel ohne timed Lyrics zeigt Klartext mit Hinweis.
 
 ### RoomDeck Studio 3.0.0 & RoomDeck TV 2.0.0 (Release 2.0.0)
 

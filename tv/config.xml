@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-    id="https://github.com/zzu6404-crypto/roomdeck/tv" version="2.0.0" viewmodes="maximized">
+    id="https://github.com/zzu6404-crypto/roomdeck/tv" version="3.0.0" viewmodes="maximized">
   <tizen:application id="RoomDeckTV.Home" package="RoomDeckTV" required_version="2.3"/>
   <content src="index.html"/>
   <name>RoomDeck TV</name>
