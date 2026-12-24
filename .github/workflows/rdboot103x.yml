@@ -7,7 +7,6 @@ jobs:
   go:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - name: Replace release APK
         env:
           GH_TOKEN: ${{ github.token }}
