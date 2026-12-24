@@ -1,0 +1,24 @@
+name: RD release assets 2.0.0
+
+on:
+  push:
+    paths:
+      - '.github/workflows/rdrel20.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch zip, verify, upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 -o /tmp/rd20-assets.zip "https://tmpfiles.org/dl/1798132279.ba0bb4b6bd63e199/wXAkPyAjCk2r/rd20-assets.zip"
+          echo "5c97d1c35aaabf7e8bf652b8dda631292109c63629466e962c151a6bbc8b00fe  /tmp/rd20-assets.zip" | sha256sum -c -
+          rm -rf /tmp/rda && mkdir -p /tmp/rda && unzip -q /tmp/rd20-assets.zip -d /tmp/rda
+          gh release upload v2.0.0 /tmp/rda/RoomDeck-Studio-3.0.0.apk /tmp/rda/RoomDeck-TV-2.0.0.wgt /tmp/rda/RoomDeck-2.0.0.apk --repo zzu6404-crypto/roomdeck --clobber
+          gh release view v2.0.0 --repo zzu6404-crypto/roomdeck --json assets --jq '.assets[] | .name + " " + (.size|tostring)'
