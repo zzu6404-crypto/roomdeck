@@ -1,0 +1,29 @@
+name: RD release assets 1.3.0
+on:
+  push:
+    paths:
+      - .github/workflows/rdrel130.yml
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch signed build files
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rel
+          PAGE=$(curl -fsSL --retry 3 "https://tmpfiles.org/w6Acm2p7YJxS/roomdeck130-files.zip")
+          URL=$(printf '%s' "$PAGE" | grep -oE 'https://tmpfiles\.org/dl/[^"]+' | head -1)
+          test -n "$URL"
+          curl -fsSL --retry 3 "$URL" -o /tmp/files.zip
+          echo "ce665957cf844c1c98b7a44073705582c9bbdabb5dd06062f4504332072a9a7b  /tmp/files.zip" | sha256sum -c -
+          unzip -o -q /tmp/files.zip -d /tmp/rel
+          sha256sum /tmp/rel/*
+      - name: Upload to release v1.3.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v1.3.0 --repo zzu6404-crypto/roomdeck --clobber /tmp/rel/RoomDeck-Studio-2.1.0.apk /tmp/rel/RoomDeck-TV-1.1.0.wgt /tmp/rel/RoomDeck-1.3.0.apk
+          gh release view v1.3.0 --repo zzu6404-crypto/roomdeck --json assets --jq '.assets[] | "\(.name) \(.size)"'
