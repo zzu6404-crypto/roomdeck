@@ -34,11 +34,16 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
-            VERSION="1.1.0"
+            VERSION="1.2.0"
           fi
           echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "bridge=1.0.2" >> "$GITHUB_OUTPUT"
-          echo "RoomDeck ${VERSION} / Bridge 1.0.2"
+          echo "studio=2.0.0" >> "$GITHUB_OUTPUT"
+          echo "RoomDeck ${VERSION} / Studio 2.0.0 / TV 1.0.0"
+
+      - name: Generate glass icons (Pillow)
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/make-icons.py
 
       - name: Decode signing keystore (optional)
         env:
@@ -59,25 +64,32 @@ jobs:
           ROOMDECK_KEYSTORE_PASS: ${{ secrets.ROOMDECK_KEYSTORE_PASS }}
         run: bash scripts/build-apk.sh
 
-      - name: Build Bridge APK (RoomDeck Bridge)
+      - name: Build Studio APK (RoomDeck Studio)
         env:
-          VERSION_NAME: ${{ steps.ver.outputs.bridge }}
-          VERSION_CODE: 3
+          VERSION_NAME: ${{ steps.ver.outputs.studio }}
+          VERSION_CODE: 5
           ROOMDECK_KEYSTORE_PASS: ${{ secrets.ROOMDECK_KEYSTORE_PASS }}
         run: bash scripts/build-bridge-apk.sh
 
-      - name: Upload build artifact
+      - name: Build TV widget (RoomDeck TV for Tizen, .wgt)
+        run: bash scripts/build-tv-wgt.sh
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: RoomDeck-${{ steps.ver.outputs.name }}-apk
-          path: dist/*.apk
+          name: RoomDeck-${{ steps.ver.outputs.name }}-build
+          path: |
+            dist/*.apk
+            dist/*.wgt
           if-no-files-found: error
 
-      - name: Attach APK to the GitHub Release
+      - name: Attach APKs and TV widget to the GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          files: dist/*.apk
+          files: |
+            dist/*.apk
+            dist/*.wgt
           overwrite_files: true
           fail_on_unmatched_files: true
