@@ -35,6 +35,11 @@ public final class BridgeState {
     public static volatile String relaySince = "";
     public static volatile boolean relayOk = false;
     public static volatile String relayMode = "";
+    public static volatile String relayDetail = "";
+    public static volatile boolean cameraOn = false;
+    public static volatile String cameraMsg = "";
+    public static volatile String selftest = "";
+    public static volatile boolean testing = false;
     public static final List<String> LOG = new ArrayList<>();
 
     private BridgeState() { }

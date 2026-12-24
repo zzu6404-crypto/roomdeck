@@ -54,6 +54,38 @@ public final class Ntfy {
         }
     }
 
+    /** Posts a JPEG to the topic as an attachment. Returns the public file URL, or "" on failure. */
+    public static String publishImage(String base, String topic, byte[] jpg, String filename) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(base + "/" + topic).openConnection();
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(15000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "image/jpeg");
+            c.setRequestProperty("Filename", filename);
+            c.setFixedLengthStreamingMode(jpg.length);
+            OutputStream o = c.getOutputStream();
+            o.write(jpg);
+            o.flush();
+            o.close();
+            int code = c.getResponseCode();
+            InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+            String body = in == null ? "" : SamsungRest.readAll(in);
+            if (code >= 200 && code < 300) {
+                String u = Json.str(body, "url");
+                if (u != null && u.startsWith("http")) return u;
+                if (u != null && u.startsWith("/")) return base + u;
+            }
+            return "";
+        } catch (Exception e) {
+            return "";
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     /** One poll: returns the new messages after "since" (a message id or unix seconds). */
     public static List<Message> poll(String base, String topic, String since, int timeoutMs) throws Exception {
         String q	= (since == null || since.isEmpty()) ? "1m" : since;

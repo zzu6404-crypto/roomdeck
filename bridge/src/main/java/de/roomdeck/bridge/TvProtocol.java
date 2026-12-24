@@ -112,6 +112,19 @@ public final class TvProtocol {
         return "{\"method\":\"ms.remote.control\",\"params\":{\"TypeOfRemote\":\"SendInputEnd\"}}";
     }
 
+    /** On-screen mouse pointer on TVs that support it (Tizen "VirtualMouse"). x, y in TV pixels. */
+    public static String mouseMoveMessage(int x, int y) {
+        return "{\"method\":\"ms.remote.control\",\"params\":{\"Cmd\":\"Move\",\"Position\":{\"x\":" + x + ",\"y\":" + y
+                + ",\"Time\":\"0\"},\"TypeOfRemote\":\"ProcessMouseDevice\"}}";
+    }
+
+    /** Left mouse click; x < 0 sends the click without a position. */
+    public static String mouseClickMessage(int x, int y) {
+        String pos = x >= 0 && y >= 0 ? ",\"Position\":{\"x\":" + x + ",\"y\":" + y + ",\"Time\":\"0\"}" : "";
+        return "{\"method\":\"ms.remote.control\",\"params\":{\"Cmd\":\"LeftClick\"" + pos
+                + ",\"TypeOfRemote\":\"ProcessMouseDevice\"}}";
+    }
+
     public static String launchMessage(String appId) {
         return "{\"method\":\"ms.channel.emit\",\"params\":{\"event\":\"ed.apps.launch\",\"to\":\"host\",\"data\":{\"appId\":\""
                 + Json.esc(appId) + "\",\"action_type\":\"DEEP_LINK\",\"metaTag\":\"\"}}}";

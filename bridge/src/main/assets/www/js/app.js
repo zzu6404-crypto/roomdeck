@@ -16,7 +16,8 @@
       code: 'k7m2qx9w3t', topic: 'rdb-k7m2qx9w3t', tvIp: '192.168.1.50', tvName: 'Wohnzimmer-TV',
       tvModel: 'QE55Q60T', power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
-      relay: 1, relayMode: 'live', service: 1, version: '1.0.1', log: ['10:42:10  TV verbunden (192.168.1.50)']
+      relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '1.0.2', log: ['10:42:10  TV verbunden (192.168.1.50)']
     };
     window.__demoKeys = [];
     A = {
@@ -34,7 +35,16 @@
       },
       sendKey: function (k) { window.__demoKeys.push(k); demo.log.unshift('10:42:12  Taste ' + String(k).toUpperCase()); },
       newCode: function () { demo.code = 'p4x8nt2wq6'; demo.topic = 'rdb-' + demo.code; demo.log.unshift('10:42:13  Neuer Chat-Code erzeugt'); },
-      relayMode: 'live',
+      askBattery: function () { demo.battery = 1; demo.log.unshift('10:42:14  Akku: nicht eingeschränkt'); },
+      selfTest: function () {
+        demo.selftest = 'Läuft …';
+        setTimeout(function () { demo.selftest = 'Senden: OK (120 ms) | Abrufen: OK, 1 Nachricht(en) (140 ms) | Dienst: läuft | Kanal: live (Live verbunden) | Akku: frei'; }, 600);
+      },
+      mouseClick: function () { window.__demoKeys.push('mouse-click'); demo.log.unshift('10:42:15  Maus-Klick'); },
+      setCameraView: function (on) {
+        demo.cameraOn = on ? 1 : 0; demo.cameraPerm = 1;
+        demo.cameraMsg = on ? 'Kamera-Blick an: Fotos gehen in den Chat' : 'Kamera-Blick aus';
+      },
       copy: function (t) { try { if (navigator.clipboard) navigator.clipboard.writeText(t); } catch (e) {} },
       getVersion: function () { return demo.version; }
     };
@@ -124,7 +134,12 @@
     else if (s.relay === 1) rh.textContent = s.relayMode === 'poll'
       ? 'Chat-Kanal bereit (Abholung, Sofort-Kanal startet gleich). Schick den Code oben im Chat.'
       : 'Chat-Kanal ist bereit. Schick den Code oben im Chat.';
-    else rh.textContent = 'Chat-Kanal wird geprüft … (Internet nötig)';
+    else rh.textContent = 'Chat-Kanal wird geprüft … (Internet nötig)' + (s.relayDetail ? ' – ' + s.relayDetail : '');
+
+    // self test + camera view
+    $('selftest').textContent = s.selftest || '';
+    $('btn-cam').textContent = s.cameraOn ? 'Kamera-Blick aus' : 'Kamera-Blick an';
+    $('cam-hint').textContent = s.cameraMsg || (s.cameraPerm ? 'Kamera-Blick aus.' : 'Kamera-Blick braucht die Kamera-Erlaubnis.');
 
     // log
     var log = s.log || [];
@@ -229,6 +244,36 @@
   for (var i = 0; i < keyButtons.length; i++) {
     keyButtons[i].addEventListener('click', function () { keyPress(this); });
   }
+
+  $('btn-batt').addEventListener('click', function () {
+    A.askBattery();
+    $('selftest').textContent = 'Bitte im Dialog „Erlauben“ wählen.';
+    setTimeout(tick, 800);
+    setTimeout(tick, 2500);
+  });
+
+  $('btn-test').addEventListener('click', function () {
+    A.selfTest();
+    $('selftest').textContent = 'Läuft …';
+    setTimeout(tick, 600);
+    setTimeout(tick, 2500);
+    setTimeout(tick, 5000);
+  });
+
+  $('btn-mclick').addEventListener('click', function () {
+    var b = this;
+    A.mouseClick();
+    b.classList.add('pressed');
+    setTimeout(function () { b.classList.remove('pressed'); }, 120);
+    setTimeout(tick, 600);
+  });
+
+  $('btn-cam').addEventListener('click', function () {
+    var s = state();
+    A.setCameraView(!(s && s.cameraOn));
+    tick();
+    setTimeout(tick, 800);
+  });
 
   window.onNativeResume = function () { tick(); };
   tick();

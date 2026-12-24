@@ -6,12 +6,15 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -51,10 +54,11 @@ public class MainActivity extends Activity {
     private static final String TAG = "RoomDeckBridge";
     private static final String APP_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + APP_HOST + "/assets/index.html";
+    private static final int REQ_CAMERA = 9;
     private static long lastRendererRestart;
 
     private WebView webView;
-    private String appVersion = "1.0.1";
+    private String appVersion = "1.0.2";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -181,6 +185,13 @@ public class MainActivity extends Activity {
                     .append(",\"found\":").append(BridgeState.foundJson)
                     .append(",\"relay\":").append(BridgeState.relayOk ? 1 : 0)
                     .append(",\"relayMode\":\"").append(Json.esc(BridgeState.relayMode)).append("\"")
+                    .append(",\"relayDetail\":\"").append(Json.esc(BridgeState.relayDetail)).append("\"")
+                    .append(",\"battery\":").append(batteryFree() ? 1 : 0)
+                    .append(",\"cameraOn\":").append(BridgeState.cameraOn ? 1 : 0)
+                    .append(",\"cameraPerm\":").append(cameraPerm() ? 1 : 0)
+                    .append(",\"cameraMsg\":\"").append(Json.esc(BridgeState.cameraMsg)).append("\"")
+                    .append(",\"testing\":").append(BridgeState.testing ? 1 : 0)
+                    .append(",\"selftest\":\"").append(Json.esc(BridgeState.selftest)).append("\"")
                     .append(",\"service\":").append(BridgeService.isRunning() ? 1 : 0)
                     .append(",\"log\":").append(BridgeState.logJson())
                     .append(",\"version\":\"").append(Json.esc(appVersion)).append("\"}");
@@ -234,6 +245,77 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void askBattery() {
+            try {
+                if (!batteryFree()) {
+                    Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    i.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                }
+            } catch (Exception e) {
+                try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) { }
+            }
+        }
+
+        @JavascriptInterface
+        public void mouseClick() {
+            BridgeService.submit("local:mclick");
+        }
+
+        @JavascriptInterface
+        public void setCameraView(boolean on) {
+            if (!on) {
+                BridgeState.cameraOn = false;
+                BridgeState.cameraMsg = "Kamera-Blick aus";
+                return;
+            }
+            if (!cameraPerm()) {
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        try { requestPermissions(new String[]{"android.permission.CAMERA"}, REQ_CAMERA); } catch (Exception ignored) { }
+                    }
+                });
+                BridgeState.cameraMsg = "Bitte Kamera-Erlaubnis geben";
+                return;
+            }
+            BridgeState.cameraOn = true;
+            BridgeState.cameraMsg = "Kamera-Blick an: Fotos gehen in den Chat";
+            BridgeState.addLog("Kamera-Blick an");
+        }
+
+        @JavascriptInterface
+        public void selfTest() {
+            if (BridgeState.testing) return;
+            BridgeState.testing = true;
+            BridgeState.selftest = "Läuft …";
+            final String topic = BridgeState.topic();
+            new Thread(new Runnable() {
+                public void run() {
+                    StringBuilder r = new StringBuilder();
+                    try {
+                        long t0 = SystemClock.elapsedRealtime();
+                        boolean ok = Ntfy.publish(Ntfy.BASE, topic, "RDACK 0 OK selbsttest " + System.currentTimeMillis());
+                        r.append("Senden: ").append(ok ? "OK" : "fehlgeschlagen").append(" (").append(SystemClock.elapsedRealtime() - t0).append(" ms) | ");
+                    } catch (Exception e) {
+                        r.append("Senden: Fehler ").append(TvLink.shortErr(e)).append(" | ");
+                    }
+                    try {
+                        long t0 = SystemClock.elapsedRealtime();
+                        int n = Ntfy.poll(Ntfy.BASE, topic, "1m", 5000).size();
+                        r.append("Abrufen: OK, ").append(n).append(" Nachricht(en) (").append(SystemClock.elapsedRealtime() - t0).append(" ms) | ");
+                    } catch (Exception e) {
+                        r.append("Abrufen: Fehler ").append(TvLink.shortErr(e)).append(" | ");
+                    }
+                    r.append("Dienst: ").append(BridgeService.isRunning() ? "läuft" : "aus");
+                    r.append(" | Kanal: ").append(BridgeState.relayMode.isEmpty() ? "?" : BridgeState.relayMode).append(" (").append(BridgeState.relayDetail).append(")");
+                    r.append(" | Akku: ").append(batteryFree() ? "frei" : "eingeschränkt");
+                    BridgeState.selftest = r.toString();
+                    BridgeState.testing = false;
+                }
+            }, "Bridge-selftest").start();
+        }
+
+        @JavascriptInterface
         public void copy(String text) {
             try {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -246,6 +328,37 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getVersion() {
             return appVersion;
+        }
+    }
+
+    private boolean batteryFree() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private boolean cameraPerm() {
+        try {
+            return checkSelfPermission("android.permission.CAMERA") == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CAMERA) {
+            if (grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                BridgeState.cameraOn = true;
+                BridgeState.cameraMsg = "Kamera-Blick an: Fotos gehen in den Chat";
+                BridgeState.addLog("Kamera-Blick an");
+            } else {
+                BridgeState.cameraMsg = "Kamera-Erlaubnis nicht erteilt";
+            }
         }
     }
 

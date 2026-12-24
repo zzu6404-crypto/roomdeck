@@ -28,6 +28,7 @@ public class BridgeService extends Service {
     private final LinkedBlockingQueue<String> tasks = new LinkedBlockingQueue<>();
     private volatile boolean running = true;
     private volatile String activeTopic = null;
+    private Thread cameraThread;
     private volatile TvLink link;
     private Thread poller;
     private Thread worker;
@@ -53,6 +54,9 @@ public class BridgeService extends Service {
         poller = new Thread(new Runnable() { public void run() { relayLoop(); } }, "Bridge-poll");
         poller.setDaemon(true);
         poller.start();
+        cameraThread = new Thread(new Runnable() { public void run() { cameraLoop(); } }, "Bridge-camera");
+        cameraThread.setDaemon(true);
+        cameraThread.start();
         worker = new Thread(new Runnable() { public void run() { workLoop(); } }, "Bridge-work");
         worker.setDaemon(true);
         worker.start();
@@ -121,9 +125,11 @@ public class BridgeService extends Service {
                 String since = BridgeState.relaySince;
                 if (since == null || since.isEmpty()) since = "1m";
                 BridgeState.relayMode = "live";
+                BridgeState.relayDetail = "Stream wird verbunden";
                 NtfyStream.run(Ntfy.BASE, topic, since, 0, new NtfyStream.Handler() {
                     public void onMessage(Ntfy.Message m) {
                         BridgeState.relayOk = true;
+                        BridgeState.relayDetail = "Live verbunden";
                         fails[0] = 0;
                         BridgeState.saveSince(m.id);
                         if ("message".equals(m.event) && !m.message.isEmpty()) tasks.offer(m.message);
@@ -132,12 +138,14 @@ public class BridgeService extends Service {
                 });
             } catch (Exception e) {
                 BridgeState.relayOk = false;
+                BridgeState.relayDetail = "Stream: " + TvLink.shortErr(e);
                 fails[0]++;
             }
             if (!running) return;
             if (!topic.equals(activeTopic)) continue;   // new code: reconnect at once
             // Fallback while the live stream is not available: poll every couple of seconds.
             BridgeState.relayMode = "poll";
+            BridgeState.relayDetail = "Abfrage läuft";
             long end = System.currentTimeMillis() + (fails[0] < 5 ? 15000 : 45000);
             while (running && topic.equals(activeTopic) && System.currentTimeMillis() < end) {
                 try {
@@ -145,6 +153,7 @@ public class BridgeService extends Service {
                     if (since == null || since.isEmpty()) since = "1m";
                     List<Ntfy.Message> msgs = Ntfy.poll(Ntfy.BASE, topic, since, 3000);
                     BridgeState.relayOk = true;
+                    BridgeState.relayDetail = "Abfrage OK";
                     boolean got = false;
                     for (Ntfy.Message m : msgs) {
                         if (!m.id.isEmpty()) BridgeState.saveSince(m.id);
@@ -158,6 +167,7 @@ public class BridgeService extends Service {
                     return;
                 } catch (Exception e) {
                     BridgeState.relayOk = false;
+                    BridgeState.relayDetail = "Abfrage: " + TvLink.shortErr(e);
                     try { Thread.sleep(5000); } catch (InterruptedException ie) { return; }
                 }
             }
@@ -198,6 +208,16 @@ public class BridgeService extends Service {
             } else if (rest.equals("disconnect")) {
                 closeLink();
                 setWs(BridgeState.WS_OFF, "Getrennt");
+            } else if (rest.equals("mclick")) {
+                if (ensureLink(25000)) {
+                    try {
+                        link.send(TvProtocol.mouseClickMessage(-1, -1));
+                        BridgeState.addLog("Maus-Klick");
+                    } catch (Exception e) {
+                        closeLink();
+                        setWs(BridgeState.WS_ERROR, "Senden fehlgeschlagen");
+                    }
+                }
             } else if (rest.startsWith("key:")) {
                 String kc = TvProtocol.keyCode(rest.substring(4));
                 if (kc == null) return;
@@ -290,6 +310,52 @@ public class BridgeService extends Service {
                 ackKey(seq, "KEY_POWER");
                 break;
             }
+            case "mouse":
+            case "maus":
+            case "move":
+            case "zeiger": {
+                int[] xy = twoInts(arg);
+                if (xy == null) { ack(seq, false, "Maus: mouse x y, z. B. mouse 640 360"); break; }
+                if (!ensureLink(25000)) { ack(seq, false, "Keine Verbindung: " + BridgeState.wsDetail); break; }
+                try {
+                    link.send(TvProtocol.mouseMoveMessage(xy[0], xy[1]));
+                    ack(seq, true, "Maus " + xy[0] + "," + xy[1]);
+                } catch (Exception e) {
+                    closeLink();
+                    ack(seq, false, "Maus fehlgeschlagen: " + TvLink.shortErr(e));
+                }
+                break;
+            }
+            case "click":
+            case "klick": {
+                int[] xy = twoInts(arg);
+                if (!ensureLink(25000)) { ack(seq, false, "Keine Verbindung: " + BridgeState.wsDetail); break; }
+                try {
+                    if (xy != null) link.send(TvProtocol.mouseMoveMessage(xy[0], xy[1]));
+                    link.send(TvProtocol.mouseClickMessage(xy == null ? -1 : xy[0], xy == null ? -1 : xy[1]));
+                    ack(seq, true, xy == null ? "Klick" : "Klick " + xy[0] + "," + xy[1]);
+                } catch (Exception e) {
+                    closeLink();
+                    ack(seq, false, "Klick fehlgeschlagen: " + TvLink.shortErr(e));
+                }
+                break;
+            }
+            case "photo":
+            case "foto":
+            case "kamera":
+            case "view": {
+                byte[] jpg;
+                try {
+                    jpg = CameraView.grab();
+                } catch (Exception e) {
+                    ack(seq, false, "Kamera: " + TvLink.shortErr(e));
+                    break;
+                }
+                String url = Ntfy.publishImage(Ntfy.BASE, BridgeState.topic(), jpg, "tv.jpg");
+                if (url.isEmpty()) ack(seq, false, "Foto konnte nicht hochgeladen werden");
+                else ack(seq, true, "foto " + url);
+                break;
+            }
             case "reconnect": {
                 closeLink();
                 boolean ok = ensureLink(30000);
@@ -310,6 +376,44 @@ public class BridgeService extends Service {
                 String code = TvProtocol.keyCode(cmd);
                 if (code != null) ackKey(seq, code);
                 else ack(seq, false, "Unbekannter Befehl: " + cmd);
+            }
+        }
+    }
+
+    /** "x y" or "x,y" to two numbers, or null. */
+    private static int[] twoInts(String s) {
+        if (s == null) return null;
+        String[] p = s.trim().split("[\\s,;]+");
+        if (p.length < 2) return null;
+        try {
+            return new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1])};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Camera view: while switched on in the app, send a photo of the TV to the chat every ~5 s. */
+    private void cameraLoop() {
+        while (running) {
+            try {
+                if (!BridgeState.cameraOn) { Thread.sleep(700); continue; }
+                try {
+                    byte[] jpg = CameraView.grab();
+                    String url = Ntfy.publishImage(Ntfy.BASE, BridgeState.topic(), jpg, "tv.jpg");
+                    if (url.isEmpty()) {
+                        BridgeState.cameraMsg = "Hochladen fehlgeschlagen";
+                    } else {
+                        BridgeState.cameraMsg = "Kamera-Blick an: Fotos gehen in den Chat";
+                        Ntfy.publish(Ntfy.BASE, BridgeState.topic(), "RDACK 0 OK foto " + url);
+                    }
+                } catch (Exception e) {
+                    BridgeState.cameraMsg = "Kamera: " + TvLink.shortErr(e) + " (App offen lassen)";
+                    BridgeState.cameraOn = false;
+                    BridgeState.addLog(BridgeState.cameraMsg);
+                }
+                Thread.sleep(5000);
+            } catch (InterruptedException ie) {
+                return;
             }
         }
     }

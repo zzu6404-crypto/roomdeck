@@ -13,7 +13,7 @@
     <span class="logo" aria-hidden="true">RD</span>
     <div class="brandtext">
       <strong>RoomDeck Bridge</strong>
-      <span class="ver" id="ver">1.0.1</span>
+      <span class="ver" id="ver">1.0.2</span>
     </div>
   </div>
   <span class="chip" id="chip" role="status" aria-live="polite">Startet …</span>
@@ -56,6 +56,12 @@
       <button class="btn ghost" id="btn-new" type="button">Neuen Code erzeugen</button>
     </div>
     <p class="hint" id="relay-hint" aria-live="polite">Chat-Kanal wird geprüft …</p>
+    <div class="row">
+      <button class="btn ghost" id="btn-batt" type="button">Akku nicht einschränken</button>
+      <button class="btn ghost" id="btn-test" type="button">Selbsttest</button>
+    </div>
+    <p class="hint" id="selftest" aria-live="polite"></p>
+    <p class="note">Damit Android die App nicht beendet: „Akku nicht einschränken“ antippen und „Erlauben“ wählen. Der Selbsttest zeigt, ob der Chat-Kanal erreichbar ist.</p>
   </section>
 
   <section class="card" aria-labelledby="h-test">
@@ -78,6 +84,12 @@
       <button class="btn small" type="button" data-key="pause">Pause</button>
       <button class="btn small" type="button" data-key="power">Power</button>
     </div>
+    <div class="row">
+      <button class="btn" id="btn-mclick" type="button">Maus: Klick</button>
+      <button class="btn" id="btn-cam" type="button">Kamera-Blick an</button>
+    </div>
+    <p class="hint" id="cam-hint" aria-live="polite"></p>
+    <p class="note">Kamera-Blick: Handy auf den Fernseher richten. Dann geht alle ~5 Sekunden ein Foto in den Chat – so sieht der Assistent, was am TV läuft. Echte Bildübertragung vom TV geht bei Samsung nicht.</p>
   </section>
 
   <section class="card" aria-labelledby="h-say">
@@ -88,6 +100,8 @@
       <li>„Öffne YouTube“ · „Netflix“ · „Prime Video“ · „Disney+“ · „Apple TV“</li>
       <li>„Gib Hallo ein“ (wenn am TV ein Textfeld offen ist)</li>
       <li>„Mach den Fernseher aus“ · „Mach den Fernseher an“ (nur mit „Power On with Mobile“ am TV)</li>
+      <li>Maus: <code>mouse 640 360</code> (Zeiger setzen) · <code>click</code> oder <code>click 640 360</code> (klicken)</li>
+      <li>Foto: <code>photo</code> – die App schickt ein Kamerafoto vom TV in den Chat</li>
     </ul>
   </section>
 
@@ -96,7 +110,7 @@
     <ul class="log" id="log"></ul>
   </section>
 
-  <p class="foot">RoomDeck Bridge <span id="ver2">1.0.1</span> · Steuert Samsung-TVs (Tizen, 2016+) über das WLAN. Kein USB, kein Entwicklermodus. Befehle laufen über den öffentlichen Dienst ntfy.sh; der Code ist dein Schlüssel.</p>
+  <p class="foot">RoomDeck Bridge <span id="ver2">1.0.2</span> · Steuert Samsung-TVs (Tizen, 2016+) über das WLAN. Kein USB, kein Entwicklermodus. Befehle laufen über den öffentlichen Dienst ntfy.sh; der Code ist dein Schlüssel.</p>
 </main>
 
 <script src="js/app.js"></script>

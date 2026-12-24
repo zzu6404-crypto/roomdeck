@@ -1,6 +1,6 @@
 # RoomDeck Bridge – Fernbedienung aus dem Chat
 
-Stand: Version 1.0.1 (24.12.2026). Zweite App im selben Release wie RoomDeck.
+Stand: Version 1.0.2 (24.12.2026). Zweite App im selben Release wie RoomDeck.
 
 RoomDeck Bridge macht das Handy zur Fernbedienung für den Samsung-TV. Der Assistent im Chat schickt Befehle an die App, die App schickt sie über das WLAN an den Fernseher. Kein USB-Kabel, kein Entwicklermodus, kein PC.
 
@@ -53,7 +53,7 @@ Vor dem Bau wurden Apps und Projekte untersucht, die dasselbe tun:
 
 ## Technik
 
-- **Paket:** `de.roomdeck.bridge`, eigenes APK `RoomDeck-Bridge-1.0.1.apk`, gleicher Signaturschlüssel wie RoomDeck (Updates können nebeneinander installiert werden).
+- **Paket:** `de.roomdeck.bridge`, eigenes APK `RoomDeck-Bridge-1.0.2.apk`, gleicher Signaturschlüssel wie RoomDeck (Updates können nebeneinander installiert werden).
 - **Oberfläche:** WebView mit lokaler Seite (`https://appassets.androidplatform.net/assets/…`), wie bei RoomDeck. Alle Netz-Arbeit läuft nativ.
 - **Reines Java (ohne Android-Abhängigkeit, auf der JVM testbar):**
   - `TvLink.java` – eigener WebSocket-Client (RFC 6455, Textframes, Ping/Pong, Maskierung, TLS mit beliebigem Zertifikat – der TV nutzt ein selbstsigniertes Zertifikat; nur an private IP-Adressen).
@@ -71,10 +71,11 @@ Vor dem Bau wurden Apps und Projekte untersucht, die dasselbe tun:
 
 | Prüfung | Ergebnis |
 |---|---|
+| Kamera-Blick, Maus, Selbsttest (nur Code, kein Gerätetest) | `CameraView` (altes `android.hardware.Camera`, JPEG ~640 px), `mouse`/`click` als `ProcessMouseDevice`-Frames, `photo` und Kamera-Blick senden Fotos als ntfy-Anhang; `Selbsttest` in der App prüft Senden und Abrufen über ntfy.sh |
 | `bridge/tools/protocol_test.py` (JVM + lokale Mock-Server): Handshake, Token, Ping→Pong, Tasten-/Text-/App-Nachrichten, 4 Fehlerfälle (abgelehnt, Zeitüberschreitung ohne Ereignis, stiller Port, keine Verbindung), Live-Stream mit sofortiger Zustellung | bestanden: 44 Einzelprüfungen, Mocks haben genau 4 Textframes, 1 Pong, 2 REST-Startaufrufe, 5 ntfy-Nachrichten (2 davon über den Live-Stream) und das Wake-on-LAN-Paket gesehen |
 | Echter ntfy.sh (`POST`, dann `GET …/json?poll=1&since=all`) | HTTP 200, Nachricht mit Text und ID zurückgelesen |
 | Oberfläche in Chromium (Playwright, Demo-Zustand ohne Native-Schicht): 360 × 800, Aktionen Suche, IP prüfen, Verbinden, Kopieren, neuer Code (Rückfrage), Trennen, Tasten | keine Konsolenfehler, kein waagerechtes Überlaufen bei 320/360/412 px, alle Schaltflächen ≥ 44 px hoch (kleinste 44, Tastenfeld 54, Kopieren 48) |
-| APK-Build (`aapt2`, `javac`, `d8`, `zipalign`, `apksigner`) | Signatur v2/v3 mit dem RoomDeck-Schlüssel (CN=RoomDeck, SHA-256 `1ac986fe…f019b66`), Paket `de.roomdeck.bridge`, minSdk 26, targetSdk 35, 1.0.1 / versionCode 2 |
+| APK-Build (`aapt2`, `javac`, `d8`, `zipalign`, `apksigner`) | Signatur v2/v3 mit dem RoomDeck-Schlüssel (CN=RoomDeck, SHA-256 `1ac986fe…f019b66`), Paket `de.roomdeck.bridge`, minSdk 26, targetSdk 35, 1.0.2 / versionCode 3 |
 
 **Nicht geprüft (kein Handy, kein Emulator, kein Samsung-TV):** echter Start der App und des Vordergrunddienstes, SSDP-Suche im echten WLAN, TLS-Verbindung und Kopplung am TV („Zulassen“), tatsächliche Tastenwirkung, App-Start auf dem TV, Text-Eingabe, Wake-on-LAN, Verhalten bei Android-13+-Benachrichtigungen, Chats mit echtem Assistenten-Turn. Der WebSocket-Client ist gegen einen Mock getestet, nicht gegen ein echtes Tizen-Gerät.
 
@@ -83,5 +84,5 @@ Vor dem Bau wurden Apps und Projekte untersucht, die dasselbe tun:
 - `bridge/src/main/java/de/roomdeck/bridge/*.java` – Quellcode
 - `bridge/src/main/assets/www/` – Oberfläche (HTML, CSS, JS)
 - `bridge/src/main/AndroidManifest.xml`, `bridge/src/main/res/` – Manifest, Ressourcen, Icon
-- `scripts/build-bridge-apk.sh` – Build ohne Gradle: `VERSION_NAME=1.0.1 VERSION_CODE=2 bash scripts/build-bridge-apk.sh`
+- `scripts/build-bridge-apk.sh` – Build ohne Gradle: `VERSION_NAME=1.0.2 VERSION_CODE=3 bash scripts/build-bridge-apk.sh`
 - `bridge/tools/MockTest.java`, `bridge/tools/protocol_test.py` – Offline-Protokolltest gegen Mocks (nicht im APK)
