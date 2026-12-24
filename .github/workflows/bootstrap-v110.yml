@@ -1,0 +1,74 @@
+name: Bootstrap v1.1.0 (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download source archive and APKs
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/payload dist
+          UA="Mozilla/5.0 (X11; Linux x86_64)"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "$UA" -o /tmp/payload/roomdeck-v110.zip "https://tmpfiles.org/dl/1798107140.0c3456fd694ac1c6/wDAimnS6PNVg/roomdeck-v110.zip"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "$UA" -o dist/RoomDeck-1.1.0.apk "https://tmpfiles.org/dl/1798107142.56bcb1a19c773914/wdAemmSuPo0U/roomdeck-1.1.0.apk"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 6 -A "$UA" -o dist/RoomDeck-Bridge-1.0.0.apk "https://tmpfiles.org/dl/1798107144.c3d37d4fa61e34ab/wAAumcSvPRRT/roomdeck-bridge-1.0.0.apk"
+          echo "04149a77f6e520181c2a82a7c191553d41b3a79eff5671086e05e9930b96ed62  /tmp/payload/roomdeck-v110.zip" | sha256sum -c -
+          echo "c458a3ff4aab6d550a1c74d340763453a06e5f34419fb073fb510b3350f9e4d9  dist/RoomDeck-1.1.0.apk" | sha256sum -c -
+          echo "5a2ca2dd9b969776d241084880f613e1e40cb841bde3d0ccf288be5c7a10b6e5  dist/RoomDeck-Bridge-1.0.0.apk" | sha256sum -c -
+          unzip -q -o /tmp/payload/roomdeck-v110.zip -d .
+          chmod +x scripts/build-apk.sh scripts/build-bridge-apk.sh
+
+      - name: Commit source files
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Bot"
+          git config user.email "roomdeck-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "RoomDeck 1.1.0 mit RoomDeck Bridge 1.0.0" || echo "nothing to commit"
+          git push origin HEAD:main
+
+      - name: Publish release v1.1.0 with both APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+          RoomDeck 1.1.0 mit RoomDeck Bridge 1.0.0 – zwei APKs in einem Release.
+
+          **Neu: RoomDeck Bridge 1.0.0** (`RoomDeck-Bridge-1.0.0.apk`, ca. 126 KB)
+          - Macht das Handy zur Fernbedienung für deinen Samsung-TV (Tizen 2016+) über WLAN – kein USB-Kabel, kein Entwicklermodus.
+          - Chat-Code in der App erzeugen und im Chat schicken: dann führt die App Befehle aus dem Chat aus (Tasten, Apps öffnen wie YouTube, Netflix, Prime Video, Disney+, Text tippen, Power, Wake-on-LAN).
+          - Fernseher suchen per SSDP oder IP eintippen; beim ersten Verbinden am TV „Zulassen“ tippen. Läuft im Hintergrund weiter (Benachrichtigung „RoomDeck Bridge ist bereit“).
+          - Reverse Engineering und Protokoll in `docs/BRIDGE.md`: Couch-TV-Bridge (`samsung.py`), zapper-Protokollbericht, pkapteijn/samsungtv-rc; Chat-Kanal über ntfy.sh.
+
+          **RoomDeck 1.1.0** (`RoomDeck-1.1.0.apk`, ca. 482 KB)
+          - Inhalt unverändert zu 1.0.9 (Gamers Room, 10 Schritte, Hilfe, Design-Export, Apps2Samsung-Helfer); nur Versionsnummer und Doku aktualisiert.
+
+          **Geprüft**
+          - Bridge-Protokoll offline: 42 JVM-Prüfungen gegen Mock-Server (WebSocket mit Token, Ping/Pong, Tasten-/Text-/App-Frames, abgelehnt/Timeout/stiller Port, REST, ntfy, Wake-on-LAN) – bestanden.
+          - Echter ntfy.sh: Veröffentlichen und Abholen getestet.
+          - Bridge-Oberfläche in Chromium (Playwright): keine Fehler, kein Überlauf bei 320–1024 px, Schaltflächen ≥ 44 px.
+          - Beide APKs mit demselben RoomDeck-Schlüssel signiert (v2/v3); Release-Dateien per SHA-256 mit den lokalen Builds verglichen.
+
+          **Grenzen**
+          - Kein echtes Handy, kein Emulator, kein Samsung-TV: Kopplung, Tastenwirkung, App-Start, Text, Wake-on-LAN und Hintergrundbetrieb sind nicht auf Gerät getestet.
+          - Text tippen klappt nur bei Samsungs Bildschirmtastatur; „An“ braucht „Power On with Mobile“ am TV.
+          - Befehle laufen über den öffentlichen Dienst ntfy.sh; der zufällige Code ist der Schlüssel.
+
+          SHA-256 RoomDeck-1.1.0.apk: `c458a3ff4aab6d550a1c74d340763453a06e5f34419fb073fb510b3350f9e4d9`
+          SHA-256 RoomDeck-Bridge-1.0.0.apk: `5a2ca2dd9b969776d241084880f613e1e40cb841bde3d0ccf288be5c7a10b6e5`
+          EOF
+          gh release create v1.1.0 dist/RoomDeck-1.1.0.apk dist/RoomDeck-Bridge-1.0.0.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target main \
+            --title "RoomDeck 1.1.0 + RoomDeck Bridge 1.0.0" \
+            --latest \
+            --notes-file /tmp/notes.md
