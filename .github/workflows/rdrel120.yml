@@ -1,0 +1,29 @@
+name: RD release assets 1.2.0
+on:
+  push:
+    paths:
+      - .github/workflows/rdrel120.yml
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch signed APKs
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rel
+          PAGE=$(curl -fsSL --retry 3 "https://tmpfiles.org/w2A3mDEI8prc/roomdeck120-apks.zip")
+          URL=$(printf '%s' "$PAGE" | grep -oE 'https://tmpfiles\.org/dl/[^"]+' | head -1)
+          test -n "$URL"
+          curl -fsSL --retry 3 "$URL" -o /tmp/apks.zip
+          echo "cc12633a69ad191e92bfc6644515de786d8af406e6f2e29c5d3717bf8967a21f  /tmp/apks.zip" | sha256sum -c -
+          unzip -o -q /tmp/apks.zip -d /tmp/rel
+          sha256sum /tmp/rel/*.apk
+      - name: Upload to release v1.2.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v1.2.0 --clobber /tmp/rel/RoomDeck-Studio-2.0.0.apk /tmp/rel/RoomDeck-1.2.0.apk
+          gh release view v1.2.0 --json assets --jq '.assets[] | "\(.name) \(.size)"'
