@@ -42,11 +42,11 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
-            VERSION="1.2.0"
+            VERSION="1.3.0"
           fi
           echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "studio=2.0.0" >> "$GITHUB_OUTPUT"
-          echo "RoomDeck ${VERSION} / Studio 2.0.0 / TV 1.0.0"
+          echo "studio=2.1.0" >> "$GITHUB_OUTPUT"
+          echo "RoomDeck ${VERSION} / Studio 2.1.0 / TV 1.1.0"
 
       - name: Generate glass icons (Pillow)
         run: |
@@ -75,7 +75,7 @@ jobs:
       - name: Build Studio APK (RoomDeck Studio)
         env:
           VERSION_NAME: ${{ steps.ver.outputs.studio }}
-          VERSION_CODE: 5
+          VERSION_CODE: 6
           ROOMDECK_KEYSTORE_PASS: ${{ secrets.ROOMDECK_KEYSTORE_PASS }}
         run: bash scripts/build-bridge-apk.sh
 
