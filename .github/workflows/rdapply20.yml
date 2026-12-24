@@ -1,0 +1,39 @@
+name: RD apply 2.0.0
+
+on:
+  push:
+    paths:
+      - '.github/workflows/rdapply20.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Fetch zip, verify, unzip into workspace
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 -o /tmp/rd20.zip "https://tmpfiles.org/dl/1798132139.f837e47cc2ec84b3/wGAgPeA6z4RZ/rd20.zip"
+          echo "8f55c5cb163f0f466dc5a0672264c521a4aa5ce5743058bacb8913e4d401d360  /tmp/rd20.zip" | sha256sum -c -
+          rm -rf /tmp/rdx && mkdir -p /tmp/rdx && unzip -q /tmp/rd20.zip -d /tmp/rdx
+          cd /tmp/rdx
+          find . -type f ! -path './.github/workflows/*' -print0 | while IFS= read -r -d '' f; do
+            mkdir -p "$GITHUB_WORKSPACE/$(dirname "$f")"
+            cp "$f" "$GITHUB_WORKSPACE/$f"
+          done
+          cd "$GITHUB_WORKSPACE"
+          chmod +x scripts/build-bridge-apk.sh
+          git status --short | head -40
+      - name: Commit and push main
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nichts zu committen"; exit 0; fi
+          git commit -m "Release 2.0.0: freie Uhr/Datum, Live-Vorschau, TV-Menues, Apps vom TV (Studio 3.0.0, TV 2.0.0)"
+          git push origin HEAD:main
