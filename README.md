@@ -64,7 +64,7 @@ Diese Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium
 
 ## Download
 
-Die APKs liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.1.0.apk`** (etwa 482 KB) und **`RoomDeck-Bridge-1.0.0.apk`** (etwa 130 KB, siehe [RoomDeck Bridge](#roomdeck-bridge--fernbedienung-aus-dem-chat)). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die APKs liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.1.0.apk`** (etwa 482 KB) und **`RoomDeck-Bridge-1.0.1.apk`** (etwa 130 KB, siehe [RoomDeck Bridge](#roomdeck-bridge--fernbedienung-aus-dem-chat)). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
@@ -89,7 +89,7 @@ Die APKs liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.1
 
 ## RoomDeck Bridge – Fernbedienung aus dem Chat
 
-Seit 1.1.0 liegt im selben Release eine zweite APK: **RoomDeck Bridge** (`RoomDeck-Bridge-1.0.0.apk`). Sie macht das Handy zur Fernbedienung für deinen Samsung-TV und verknüpft es mit dem Chat:
+Seit 1.1.0 liegt im selben Release eine zweite APK: **RoomDeck Bridge** (`RoomDeck-Bridge-1.0.1.apk`). Sie macht das Handy zur Fernbedienung für deinen Samsung-TV und verknüpft es mit dem Chat:
 
 1. Bridge installieren und öffnen. Handy und TV müssen im gleichen WLAN sein.
 2. „Fernseher suchen“ tippen (oder die IP des TVs eintippen) und verbinden. Beim ersten Mal fragt der TV nach **Zulassen** – mit der Fernbedienung bestätigen.
@@ -102,7 +102,9 @@ Kein USB-Kabel, kein Entwicklermodus: Die App nutzt denselben Netzwerk-Remote-Ka
 
 ### Änderungen
 
-**1.1.0**
+**1.1.0** (Bridge 1.0.1)
+- RoomDeck Bridge 1.0.1: Der Chat-Kanal läuft jetzt als **offene Live-Verbindung** (ntfy-Stream) statt als Abfrage im Sekundentakt: Befehle kommen in unter einer Sekunde an, und stündlich werden deutlich weniger Anfragen gemacht. Fällt der Stream aus, holt die App Nachrichten weiter per Abfrage. Neustart nach Handy-Neustart oder App-Update startet den Dienst wieder. Eigene Antworten (`RDACK …`) werden nie als Befehl ausgeführt.
+- Protokolltest um den Live-Stream erweitert (44 Prüfungen, Mocks).
 - Neue App **RoomDeck Bridge** als zweites APK im selben Release: Samsung-TV über WLAN fernbedienen, Befehle aus dem Chat ausführen (Tasten, Apps öffnen, Text tippen, Power, Wake-on-LAN). Kein USB-Kabel, kein Entwicklermodus.
 - RoomDeck selbst: nur die Versionsnummer ist neu, der Inhalt ist der von 1.0.9.
 - Bridge-Protokoll offline gegen Mock-Server getestet, Oberfläche im Browser geprüft; auf echtem Handy/TV noch nicht getestet. Details: [docs/BRIDGE.md](docs/BRIDGE.md).
@@ -189,8 +191,8 @@ export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
 # ergibt dist/RoomDeck-1.1.0.apk (signiert, geprüft)
-VERSION_NAME=1.0.0 VERSION_CODE=1 bash scripts/build-bridge-apk.sh
-# ergibt dist/RoomDeck-Bridge-1.0.0.apk
+VERSION_NAME=1.0.1 VERSION_CODE=2 bash scripts/build-bridge-apk.sh
+# ergibt dist/RoomDeck-Bridge-1.0.1.apk
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).

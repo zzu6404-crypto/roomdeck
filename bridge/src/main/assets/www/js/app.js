@@ -16,7 +16,7 @@
       code: 'k7m2qx9w3t', topic: 'rdb-k7m2qx9w3t', tvIp: '192.168.1.50', tvName: 'Wohnzimmer-TV',
       tvModel: 'QE55Q60T', power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
-      relay: 1, service: 1, version: '1.0.0', log: ['10:42:10  TV verbunden (192.168.1.50)']
+      relay: 1, relayMode: 'live', service: 1, version: '1.0.1', log: ['10:42:10  TV verbunden (192.168.1.50)']
     };
     window.__demoKeys = [];
     A = {
@@ -34,6 +34,7 @@
       },
       sendKey: function (k) { window.__demoKeys.push(k); demo.log.unshift('10:42:12  Taste ' + String(k).toUpperCase()); },
       newCode: function () { demo.code = 'p4x8nt2wq6'; demo.topic = 'rdb-' + demo.code; demo.log.unshift('10:42:13  Neuer Chat-Code erzeugt'); },
+      relayMode: 'live',
       copy: function (t) { try { if (navigator.clipboard) navigator.clipboard.writeText(t); } catch (e) {} },
       getVersion: function () { return demo.version; }
     };
@@ -120,7 +121,9 @@
     // relay hint
     var rh = $('relay-hint');
     if (!s.service) rh.textContent = 'Hintergrunddienst startet …';
-    else if (s.relay === 1) rh.textContent = 'Chat-Kanal ist bereit. Schick den Code oben im Chat.';
+    else if (s.relay === 1) rh.textContent = s.relayMode === 'poll'
+      ? 'Chat-Kanal bereit (Abholung, Sofort-Kanal startet gleich). Schick den Code oben im Chat.'
+      : 'Chat-Kanal ist bereit. Schick den Code oben im Chat.';
     else rh.textContent = 'Chat-Kanal wird geprüft … (Internet nötig)';
 
     // log

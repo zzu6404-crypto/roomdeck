@@ -56,7 +56,8 @@ public final class Ntfy {
 
     /** One poll: returns the new messages after "since" (a message id or unix seconds). */
     public static List<Message> poll(String base, String topic, String since, int timeoutMs) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(base + "/" + topic + "/json?poll=1&since=" + since).openConnection();
+        String q	= (since == null || since.isEmpty()) ? "1m" : since;
+        HttpURLConnection c = (HttpURLConnection) new URL(base + "/" + topic + "/json?poll=1&since=" + q).openConnection();
         c.setConnectTimeout(timeoutMs);
         c.setReadTimeout(timeoutMs + 4000);
         c.setRequestMethod("GET");

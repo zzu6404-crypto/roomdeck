@@ -27,6 +27,7 @@ public class BridgeService extends Service {
 
     private final LinkedBlockingQueue<String> tasks = new LinkedBlockingQueue<>();
     private volatile boolean running = true;
+    private volatile String activeTopic = null;
     private volatile TvLink link;
     private Thread poller;
     private Thread worker;
@@ -49,7 +50,7 @@ public class BridgeService extends Service {
         startForeground(NOTIF_ID, buildNotification());
         running = true;
         if (!BridgeState.tvIp.isEmpty()) tasks.offer("local:connect");
-        poller = new Thread(new Runnable() { public void run() { pollLoop(); } }, "Bridge-poll");
+        poller = new Thread(new Runnable() { public void run() { relayLoop(); } }, "Bridge-poll");
         poller.setDaemon(true);
         poller.start();
         worker = new Thread(new Runnable() { public void run() { workLoop(); } }, "Bridge-work");
@@ -110,30 +111,55 @@ public class BridgeService extends Service {
     // ------------------------------------------------------------------
     // Chat link (ntfy)
     // ------------------------------------------------------------------
-    private void pollLoop() {
+    /** One thread: live stream first, polling as fallback. Survives network drops and topic changes. */
+    private void relayLoop() {
         while (running) {
+            String topic = BridgeState.topic();
+            activeTopic = topic;
+            final int[] fails = {0};
             try {
                 String since = BridgeState.relaySince;
-                if (since == null || since.isEmpty()) {
-                    since = String.valueOf(System.currentTimeMillis() / 1000L - 3);
-                    BridgeState.saveSince(since);
-                }
-                List<Ntfy.Message> msgs = Ntfy.poll(Ntfy.BASE, BridgeState.topic(), since, 3000);
-                BridgeState.relayOk = true;
-                boolean got = false;
-                for (Ntfy.Message m : msgs) {
-                    if (!m.id.isEmpty()) BridgeState.saveSince(m.id);
-                    if ("message".equals(m.event) && !m.message.isEmpty()) {
-                        tasks.offer(m.message);
-                        got = true;
+                if (since == null || since.isEmpty()) since = "1m";
+                BridgeState.relayMode = "live";
+                NtfyStream.run(Ntfy.BASE, topic, since, 0, new NtfyStream.Handler() {
+                    public void onMessage(Ntfy.Message m) {
+                        BridgeState.relayOk = true;
+                        fails[0] = 0;
+                        BridgeState.saveSince(m.id);
+                        if ("message".equals(m.event) && !m.message.isEmpty()) tasks.offer(m.message);
                     }
-                }
-                if (!got) Thread.sleep(1200);
-            } catch (InterruptedException e) {
-                return;
+                    public boolean keepGoing() { return running && topic.equals(activeTopic); }
+                });
             } catch (Exception e) {
                 BridgeState.relayOk = false;
-                try { Thread.sleep(4000); } catch (InterruptedException ie) { return; }
+                fails[0]++;
+            }
+            if (!running) return;
+            if (!topic.equals(activeTopic)) continue;   // new code: reconnect at once
+            // Fallback while the live stream is not available: poll every couple of seconds.
+            BridgeState.relayMode = "poll";
+            long end = System.currentTimeMillis() + (fails[0] < 5 ? 15000 : 45000);
+            while (running && topic.equals(activeTopic) && System.currentTimeMillis() < end) {
+                try {
+                    String since = BridgeState.relaySince;
+                    if (since == null || since.isEmpty()) since = "1m";
+                    List<Ntfy.Message> msgs = Ntfy.poll(Ntfy.BASE, topic, since, 3000);
+                    BridgeState.relayOk = true;
+                    boolean got = false;
+                    for (Ntfy.Message m : msgs) {
+                        if (!m.id.isEmpty()) BridgeState.saveSince(m.id);
+                        if ("message".equals(m.event) && !m.message.isEmpty()) {
+                            tasks.offer(m.message);
+                            got = true;
+                        }
+                    }
+                    if (!got) Thread.sleep(2000);
+                } catch (InterruptedException e) {
+                    return;
+                } catch (Exception e) {
+                    BridgeState.relayOk = false;
+                    try { Thread.sleep(5000); } catch (InterruptedException ie) { return; }
+                }
             }
         }
     }
@@ -164,6 +190,9 @@ public class BridgeService extends Service {
 
         if (task.startsWith("local:")) {
             String rest = task.substring(6);
+            if (rest.equals("reconnect")) {
+                return;
+            }
             if (rest.equals("connect")) {
                 ensureLink(60000);
             } else if (rest.equals("disconnect")) {
@@ -194,10 +223,11 @@ public class BridgeService extends Service {
         } catch (Exception e) {
             return;
         }
+        String line = task.substring(sp + 1).trim();
+        if (line.startsWith("RDACK")) return;   // our own answer or a test ping: never a command
         if (seq <= BridgeState.lastSeq) return;   // replay guard: every command runs at most once
         BridgeState.saveSeq(seq);
 
-        String line = task.substring(sp + 1).trim();
         if (line.isEmpty()) {
             ack(seq, false, "Leerer Befehl");
             return;

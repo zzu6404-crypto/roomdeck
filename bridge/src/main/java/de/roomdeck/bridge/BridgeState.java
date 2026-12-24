@@ -34,6 +34,7 @@ public final class BridgeState {
     public static volatile long lastSeq = 0;
     public static volatile String relaySince = "";
     public static volatile boolean relayOk = false;
+    public static volatile String relayMode = "";
     public static final List<String> LOG = new ArrayList<>();
 
     private BridgeState() { }

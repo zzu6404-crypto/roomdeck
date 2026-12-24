@@ -26,7 +26,7 @@ JAVA_HOME = os.path.join(ROOT, "..", ".toolchain", "jdk")
 JAVAC = os.path.join(JAVA_HOME, "bin", "javac")
 JAVA = os.path.join(JAVA_HOME, "bin", "java")
 OUT = "/tmp/rdproto"
-PURE = ["Json.java", "TvProtocol.java", "TvLink.java", "SamsungRest.java", "Ntfy.java"]
+PURE = ["Json.java", "TvProtocol.java", "TvLink.java", "SamsungRest.java", "Ntfy.java", "NtfyStream.java"]
 
 WS_LOG = os.path.join(OUT, "ws.log")
 UDP_LOG = os.path.join(OUT, "udp.log")
@@ -185,6 +185,25 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 2 and parts[1] == "json":
             q = parse_qs(u.query)
             since = q.get("since", ["0"])[0]
+            if "poll" not in q:
+                # Live stream like ntfy: keep the response open and send new lines as they come.
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.end_headers()
+                self.wfile.write(b'{"id":"open1","event":"open"}\n')
+                self.wfile.flush()
+                n0 = Mock.n
+                end = time.time() + 6
+                while time.time() < end:
+                    with Mock.lock:
+                        new = [m for m in Mock.messages if m["n"] > n0 and m["topic"] == parts[0]]
+                    for m in new:
+                        self.wfile.write((json.dumps({"id": m["id"], "time": 123, "event": "message",
+                                                      "topic": m["topic"], "message": m["message"]}) + "\n").encode())
+                        self.wfile.flush()
+                        n0 = m["n"]
+                    time.sleep(0.1)
+                return
             since_n = None
             if since.isdigit():
                 since_n = int(since)
@@ -297,7 +316,7 @@ def main():
     with Mock.lock:
         if Mock.apps != ["111299001912", "000000"]:
             problems.append("REST app launches: %r" % (Mock.apps,))
-        if len(Mock.messages) != 3:
+        if len(Mock.messages) != 5:
             problems.append("ntfy mock messages: %r" % (Mock.messages,))
     if problems:
         print("PROBLEMS:")
@@ -305,7 +324,7 @@ def main():
             print(" -", pr)
         print("--- ws.log ---\n" + wslog)
         return 1
-    print("MOCK CHECKS OK (4 WS text frames, pong, 2 REST launches, 3 ntfy messages, WoL packet, 3 WS failure modes)")
+    print("MOCK CHECKS OK (4 WS text frames, pong, 2 REST launches, 5 ntfy messages incl. live stream, WoL packet, 3 WS failure modes)")
     return 0
 
 

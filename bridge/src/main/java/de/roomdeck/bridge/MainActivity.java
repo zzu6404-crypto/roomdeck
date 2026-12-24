@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
     private static long lastRendererRestart;
 
     private WebView webView;
-    private String appVersion = "1.0.0";
+    private String appVersion = "1.0.1";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -180,6 +180,7 @@ public class MainActivity extends Activity {
                     .append("\",\"discovering\":").append(BridgeState.discovering)
                     .append(",\"found\":").append(BridgeState.foundJson)
                     .append(",\"relay\":").append(BridgeState.relayOk ? 1 : 0)
+                    .append(",\"relayMode\":\"").append(Json.esc(BridgeState.relayMode)).append("\"")
                     .append(",\"service\":").append(BridgeService.isRunning() ? 1 : 0)
                     .append(",\"log\":").append(BridgeState.logJson())
                     .append(",\"version\":\"").append(Json.esc(appVersion)).append("\"}");
@@ -229,6 +230,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void newCode() {
             BridgeState.resetCode();
+            BridgeService.submit("local:reconnect");
         }
 
         @JavascriptInterface

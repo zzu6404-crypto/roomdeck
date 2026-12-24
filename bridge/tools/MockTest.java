@@ -1,5 +1,6 @@
 import de.roomdeck.bridge.Json;
 import de.roomdeck.bridge.Ntfy;
+import de.roomdeck.bridge.NtfyStream;
 import de.roomdeck.bridge.SamsungRest;
 import de.roomdeck.bridge.TvLink;
 import de.roomdeck.bridge.TvProtocol;
@@ -108,6 +109,29 @@ public final class MockTest {
         check("ntfy poll since id gets the 2 new", two.size() == 2 && "#101 app youtube".equals(two.get(0).message)
                 && "RDACK 101 OK App geöffnet".equals(two.get(1).message));
         check("ntfy poll since latest is empty", Ntfy.poll(ntfyBase, topic, two.get(1).id, 2000).isEmpty());
+
+        // ---- live stream (one long request, no poll=1) ----
+        final java.util.List<String> streamed = new java.util.ArrayList<>();
+        final Thread st = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    NtfyStream.run(ntfyBase, topic, "1m", 6000, new NtfyStream.Handler() {
+                        public void onMessage(Ntfy.Message m) {
+                            if ("message".equals(m.event)) streamed.add(m.message);
+                        }
+                        public boolean keepGoing() { return true; }
+                    });
+                } catch (Exception ignored) { }
+            }
+        });
+        st.start();
+        Thread.sleep(600);
+        Ntfy.publish(ntfyBase, topic, "#200 key home");
+        Ntfy.publish(ntfyBase, topic, "#201 app youtube");
+        Thread.sleep(1500);
+        check("stream got 2 live messages without polling", streamed.size() == 2 && "#200 key home".equals(streamed.get(0))
+                && "#201 app youtube".equals(streamed.get(1)));
+        check("stream ignores nothing extra (0 extra)", streamed.size() == 2);
 
         // ---- REST + Wake-on-LAN ----
         String info = SamsungRest.get(restBase + "/api/v2/", 3000);
