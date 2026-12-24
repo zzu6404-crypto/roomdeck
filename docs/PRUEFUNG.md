@@ -1,6 +1,6 @@
 # Prüfung & Testliste
 
-Stand: Version 3.0.0 (24.12.2026), RoomDeck Studio 4.0.0, RoomDeck TV 3.0.0, RoomDeck Music 1.3.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 3.0.1 (24.12.2026), RoomDeck Studio 4.1.0, RoomDeck TV 3.0.1, RoomDeck Music 1.3.1. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
 
 ## Was automatisch geprüft wurde
 
@@ -18,6 +18,27 @@ Stand: Version 3.0.0 (24.12.2026), RoomDeck Studio 4.0.0, RoomDeck TV 3.0.0, Roo
 | Veröffentlichung | Release-APK heruntergeladen, SHA-256 mit lokalem Build verglichen | identisch |
 
 Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen. 1.1.0 ändert an RoomDeck nur die Versionsnummer; der Inhalt der Oberfläche ist der von 1.0.9.
+
+### RoomDeck Studio 4.1.0, RoomDeck TV 3.0.1 & RoomDeck Music 1.3.1 (Release 3.0.1)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Musik 1.3.1 Parser | `music/tests/test-core.js` (unverändert, Parser nicht angefasst) | 43 passed, 0 failed |
+| Musik 1.3.1 Oberfläche | `music/tests/test-ui.js` in Headless-Chromium: Songtext, `/tvnow` + `/tvnowcmd` am Mock-Server, TV-Kopplung, Zertifikat-Hilfe; Push-Intervall 0,7 s und `playing` aus dem Audio-Zustand | 123 passed, 0 failed |
+| Studio 4.1.0 | `scratch/test.js` (Playwright, 390 × 844 @2x): Zieh-Ecke `.pv-rsz` vergrößert den Player (Design + Vorschau + Reglerwert), Segment **Größter Bereich** (`info` / `controls` / `progress`) in Vorschau und Design-JSON, Rückkehr auf `info`; alte Widget-Prüfungen weiter grün | im Gesamtlauf enthalten |
+| RoomDeck TV 3.0.1 | `scratch/test.js` (Playwright, 1920 × 1080): Songtext + Fortschritt laufen weiter, wenn die Handy-Uhr eine Stunde hinter der TV-Uhr liegt (`ts = Date.now() − 3600000`); Player mit `main: controls` (Knöpfe ≥ 110 px bei 1200 × 520), `main: progress` (große Zeit ≥ 90 px, dicker Balken); Junk-Werte werden auf die neuen Grenzen geklemmt (300 × 1080); Offline/Erholung, Fokus, Befehle, alte Designs | im Gesamtlauf enthalten |
+| Gesamt | `scratch/test.js`: 133 Browser-Prüfungen (Studio + TV) | `133/133 PASS` |
+| Builds | `RoomDeck-Music-1.3.1.apk` (378 446 B, `bcf36b1a…`), `RoomDeck-Music-TV-1.3.1.wgt` (154 143 B, `973e55b2…`), `RoomDeck-Studio-4.1.0.apk` (284 312 B, `e01eefe9…`), `RoomDeck-TV-3.0.1.wgt` (118 683 B, `9affeba6…`), `RoomDeck-3.0.0.apk` (unverändert) | signiert (v2/v3, RoomDeck-Schlüssel `1ac986fe…`), Badging: Musik `de.roomdeck.music` 1.3.1 / versionCode 5, Studio `de.roomdeck.bridge` 4.1.0 / versionCode 9; WGTs `config.xml` 1.3.1 bzw. 3.0.1 an der Wurzel |
+| Angesehen | Screenshots `shots/fix-tv-controls.png`, `fix-tv-progress.png`, `fix-studio-controls.png`, `fix-studio-progress.png`, `fix-studio-card.png` (Chromium, Demo-Daten) | Varianten und Karte wie erwartet; Ecke-Griff sichtbar |
+
+**Nicht geprüft (3.0.1):** echte Geräte. Die TV-Songtext-Korrektur ist nur mit verschobener Handy-Uhrzeit im Mock geprüft, nicht auf einem echten Tizen-Fernseher mit falsch gehender Uhr. Die Navigationsleisten-Korrektur der Handy-App (Insets-Padding in `MainActivity` ab Android 15) ist nur gebaut und per Code-Abgleich mit RoomDeck Studio geprüft – nicht auf einem Android-15-Gerät angesehen.
+
+**Zusatz-Testliste 3.0.1 am echten Gerät:**
+
+1. RoomDeck Music 1.3.1 auf dem Handy installieren und öffnen: Tabs unten, Mini-Player und Sheets müssen vollständig über der System-Navigationsleiste stehen.
+2. RoomDeck TV 3.0.1 und Studio 4.1.0 installieren; in Studio unter **Musik-Widgets** beim Player **Größter Bereich** auf „Steuerung“, dann „Fortschritt“ stellen und jeweils Widgets an der Ecke unten rechts größer ziehen → Vorschau und TV zeigen große Knöpfe bzw. große Zeit.
+3. Song abspielen, RoomDeck TV verbinden: Der Songtext muss durch alle Zeilen mitlaufen (nicht auf der ersten Zeile stehen bleiben), auch wenn die TV-Uhr falsch geht; Fortschritt und Zeit laufen flüssig.
+4. Player-Knöpfe (Weiter, Zurück, Play/Pause, Stopp) mit der Fernbedienung testen; Fokusring bleibt nach Design-Wechsel erhalten.
 
 ### RoomDeck Studio 4.0.0, RoomDeck TV 3.0.0 & RoomDeck Music 1.3.0 (Release 3.0.0)
 

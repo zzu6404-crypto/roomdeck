@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
-    private String appVersion = "4.0.0";
+    private String appVersion = "4.1.0";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override

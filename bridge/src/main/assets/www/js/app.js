@@ -1,4 +1,4 @@
-/* RoomDeck Studio 4.0.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+/* RoomDeck Studio 4.1.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
  * Three tabs: Start (connect + remote), TV-App (pair, live preview, free clock/date, music widgets, tiles, TV menus, TV apps, send), Chat (assistant code). */
 (function () {
   'use strict';
@@ -25,7 +25,7 @@
   };
   // Music widgets (RoomDeck Music): shared with RoomDeck TV 3.0 – same keys, values and clamps.
   var DEFAULT_MUSIC = {
-    player: { on: false, x: 96, y: 330, w: 680, h: 250, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, cover: 'on', progress: 'on', controls: 'full', align: 'left' },
+    player: { on: false, x: 96, y: 330, w: 680, h: 250, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, cover: 'on', progress: 'on', controls: 'full', align: 'left', main: 'info' },
     lyrics: { on: false, x: 836, y: 330, w: 760, h: 430, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, size: 44, align: 'left', look: 'soft', title: 'on' }
   };
   var DEFAULT_QUICK_HINT = 'PS5 öffnet die RoomDeck-TV-App direkt im HDMI-Bild. Ohne TV-App geht die Quellenliste auf.';
@@ -97,7 +97,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '4.0.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '4.1.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {},
@@ -292,8 +292,8 @@
     m.player.on = (p.on === true || p.on === 1 || p.on === 'on');
     m.player.x = Math.round(clampNum(p.x, -300, 2200, 96));
     m.player.y = Math.round(clampNum(p.y, -200, 1300, 330));
-    m.player.w = Math.round(clampNum(p.w, 360, 1400, 680));
-    m.player.h = Math.round(clampNum(p.h, 160, 520, 250));
+    m.player.w = Math.round(clampNum(p.w, 300, 1920, 680));
+    m.player.h = Math.round(clampNum(p.h, 120, 1080, 250));
     if (M_STYLES.indexOf(p.style) >= 0) m.player.style = p.style;
     if (INKS.indexOf(p.ink) >= 0) m.player.ink = p.ink;
     if (ACCENTS.indexOf(p.accent) >= 0) m.player.accent = p.accent;
@@ -303,11 +303,12 @@
     if (p.progress === 'off') m.player.progress = 'off';
     if (p.controls === 'min' || p.controls === 'off') m.player.controls = p.controls;
     if (p.align === 'center') m.player.align = 'center';
+    if (p.main === 'controls' || p.main === 'progress') m.player.main = p.main;
     m.lyrics.on = (l.on === true || l.on === 1 || l.on === 'on');
     m.lyrics.x = Math.round(clampNum(l.x, -300, 2200, 836));
     m.lyrics.y = Math.round(clampNum(l.y, -200, 1300, 330));
-    m.lyrics.w = Math.round(clampNum(l.w, 380, 1400, 760));
-    m.lyrics.h = Math.round(clampNum(l.h, 240, 760, 430));
+    m.lyrics.w = Math.round(clampNum(l.w, 300, 1920, 760));
+    m.lyrics.h = Math.round(clampNum(l.h, 200, 1080, 430));
     if (M_STYLES.indexOf(l.style) >= 0) m.lyrics.style = l.style;
     if (INKS.indexOf(l.ink) >= 0) m.lyrics.ink = l.ink;
     if (ACCENTS.indexOf(l.accent) >= 0) m.lyrics.accent = l.accent;
@@ -500,20 +501,97 @@
   function musicPlayerHtml(p) {
     var btns = p.controls === 'off' ? [] : (p.controls === 'min' ? ['next', 'stop'] : ['prev', 'toggle', 'next', 'stop']);
     var labels = { prev: 'Zurück', toggle: 'Abspielen oder Pause', next: 'Weiter', stop: 'Stopp' };
-    var html = '<div class="mp-in">';
-    if (p.cover !== 'off') html += '<div class="mp-cover">' + MIC.note + '</div>';
-    html += '<div class="mp-info"><div class="mp-title">Mitternachtslicht</div><div class="mp-sub">RoomDeck Demo · Album</div>';
-    if (p.progress !== 'off') html += '<div class="mp-prog"><div class="mp-bar"><i style="width:34%"></i></div><div class="mp-times"><span class="mp-cur">1:12</span><span class="mp-dur">3:30</span></div></div>';
-    if (btns.length) {
-      html += '<div class="mp-ctrls">';
-      for (var i = 0; i < btns.length; i++) {
-        var k = btns[i];
-        html += '<button type="button" class="wbtn" data-mact="' + k + '" tabindex="-1" aria-label="' + labels[k] + '">' + (k === 'toggle' ? MIC.pause : MIC[k]) + '</button>';
+    var main = (p.main === 'controls' || p.main === 'progress') ? p.main : 'info';
+    if (main === 'controls' && !btns.length) main = 'info';
+    if (main === 'progress' && p.progress === 'off') main = 'info';
+    var center = p.align === 'center';
+    var html = '', i, k;
+    var handle = '<span class="pv-rsz" data-rsz="player" aria-hidden="true"></span>';
+    if (main === 'info') {
+      html = '<div class="mp-in">';
+      if (p.cover !== 'off') html += '<div class="mp-cover">' + MIC.note + '</div>';
+      html += '<div class="mp-info"><div class="mp-title">Mitternachtslicht</div><div class="mp-sub">RoomDeck Demo · Album</div>';
+      if (p.progress !== 'off') html += '<div class="mp-prog"><div class="mp-bar"><i style="width:34%"></i></div><div class="mp-times"><span class="mp-cur">1:12</span><span class="mp-dur">3:30</span></div></div>';
+      if (btns.length) {
+        html += '<div class="mp-ctrls">';
+        for (i = 0; i < btns.length; i++) {
+          k = btns[i];
+          html += '<button type="button" class="wbtn" data-mact="' + k + '" tabindex="-1" aria-label="' + labels[k] + '">' + (k === 'toggle' ? MIC.pause : MIC[k]) + '</button>';
+        }
+        html += '</div>';
       }
-      html += '</div>';
+      html += '</div></div>';
+      return html + handle;
     }
-    html += '</div></div>';
-    return html;
+    /* Same formulas as RoomDeck TV: compact header + one dominant area (big controls or big progress). */
+    function icoSvg(name, sz) {
+      var svg = name === 'toggle' ? MIC.pause : MIC[name];
+      return svg.replace('<svg ', '<svg width="' + sz + '" height="' + sz + '" style="width:' + sz + 'px;height:' + sz + 'px;" ');
+    }
+    function coverTag(sz, rad, mr) {
+      return '<div class="mp-cover" style="width:' + sz + 'px;height:' + sz + 'px;border-radius:' + rad + 'px;margin-right:' + mr + 'px;">' + MIC.note + '</div>';
+    }
+    function ctrlsTag(bs, ic, gap, mt, flex) {
+      var h = '<div class="mp-ctrls" style="margin-top:' + mt + 'px;' + (flex ? 'flex:1;display:flex;align-items:center;' : '') + (center ? 'justify-content:center;' : 'justify-content:flex-start;') + '">';
+      for (var n = 0; n < btns.length; n++) {
+        var b = btns[n];
+        h += '<button type="button" class="wbtn" data-mact="' + b + '" tabindex="-1" aria-label="' + labels[b] + '" style="width:' + bs + 'px;height:' + bs + 'px;margin-right:' + (n < btns.length - 1 ? gap : 0) + 'px;display:inline-flex;align-items:center;justify-content:center;">' + icoSvg(b, ic) + '</button>';
+      }
+      return h + '</div>';
+    }
+    function progTag(mt, bh, ts, tm) {
+      return '<div class="mp-prog" style="margin-top:' + mt + 'px;width:100%;">'
+        + '<div class="mp-bar" style="height:' + bh + 'px;"><i style="width:34%"></i></div>'
+        + '<div class="mp-times" style="font-size:' + ts + 'px;margin-top:' + tm + 'px;"><span class="mp-cur">1:12</span><span class="mp-dur">3:30</span></div></div>';
+    }
+    var s0 = p.h / 250;
+    var barH = Math.max(3, Math.round(6 * s0)), tSize = Math.max(10, Math.round(17 * s0));
+    var hpad = Math.min(56, Math.round(24 * s0));
+    var innerW = p.w - 2 * hpad;
+    var hd = p.cover !== 'off' ? Math.round(Math.min(p.h * (main === 'controls' ? 0.3 : 0.2), innerW * (main === 'controls' ? 0.26 : 0.18))) : 0;
+    var hgap = hd ? Math.round(Math.max(8, Math.min(20 * s0, hd * 0.26))) : 0;
+    var headTitle = Math.max(12, Math.round(Math.min(p.h * (main === 'controls' ? 0.095 : 0.075), innerW * 0.055)));
+    var headSub = Math.max(10, Math.round(headTitle * 0.68));
+    var head = '<div class="mp-head" style="display:flex;align-items:center;width:100%;' + (center ? 'justify-content:center;text-align:center;' : '') + '">'
+      + (hd ? coverTag(hd, Math.round(Math.min(22 * s0, hd * 0.22)), hgap) : '')
+      + '<div class="mp-info" style="display:block;height:auto;flex:1;min-width:0;' + (center ? 'text-align:center;' : '') + '">'
+      + '<div class="mp-title" style="font-size:' + headTitle + 'px;line-height:1.18;">Mitternachtslicht</div>'
+      + '<div class="mp-sub" style="font-size:' + headSub + 'px;line-height:1.22;margin-top:2px;">RoomDeck Demo · Album</div></div></div>';
+    if (main === 'controls') {
+      var pgrH = p.progress !== 'off' ? (barH + tSize + 2 * Math.round(6 * s0)) : 0;
+      var headH = Math.max(hd, headTitle + headSub + 6);
+      var ctrlSpace = p.h - 2 * hpad - headH - pgrH - Math.round(8 * s0);
+      var gapMin = Math.max(8, Math.round(8 * s0));
+      var btnFit = Math.floor(((innerW - (btns.length - 1) * gapMin) / btns.length) * 0.9);
+      var b2 = Math.max(22, Math.round(Math.min(p.h * 0.46, ctrlSpace * 0.94, btnFit)));
+      var g2 = Math.round(Math.max(8, Math.min(b2 * 0.16, innerW * 0.03)));
+      var btnFit2 = Math.floor(((innerW - (btns.length - 1) * g2) / btns.length) * 0.92);
+      if (btnFit2 < b2) b2 = Math.max(22, btnFit2);
+      html = '<div class="mp-in mp-main-controls" style="padding:' + hpad + 'px;display:flex;flex-direction:column;align-items:' + (center ? 'center' : 'stretch') + ';justify-content:space-between;' + (center ? '' : 'text-align:left;') + '">'
+        + head
+        + ctrlsTag(b2, Math.round(b2 * 0.5), g2, Math.round(6 * s0), true)
+        + (p.progress !== 'off' ? progTag(Math.round(6 * s0), barH, tSize, Math.round(6 * s0)) : '')
+        + '</div>';
+      return html + handle;
+    }
+    var big = Math.max(24, Math.round(Math.min(p.h * 0.27, innerW * 0.17)));
+    var durSz = Math.max(14, Math.round(big * 0.42));
+    var b3 = Math.max(22, Math.round(Math.min(p.h * 0.18, 70 * s0)));
+    var gap3 = Math.max(8, Math.round(8 * s0));
+    var fitH = Math.floor(((innerW - Math.max(0, btns.length - 1) * gap3) / Math.max(1, btns.length)) * 0.8);
+    if (btns.length && fitH < b3) b3 = Math.max(22, fitH);
+    var g3 = Math.round(Math.max(8, b3 * 0.24));
+    var bh3 = Math.max(barH, Math.round(p.h * 0.04));
+    html = '<div class="mp-in mp-main-progress" style="padding:' + hpad + 'px;display:flex;flex-direction:column;align-items:stretch;' + (center ? '' : 'text-align:left;') + '">'
+      + head
+      + '<div class="mp-bigtimes" style="display:flex;align-items:baseline;justify-content:' + (center ? 'center' : 'space-between') + ';margin-top:' + Math.round(10 * s0) + 'px;">'
+      + '<span class="mp-cur" style="font-size:' + big + 'px;font-weight:800;line-height:1;letter-spacing:-1px;">1:12</span>'
+      + '<span class="mp-dur" style="font-size:' + durSz + 'px;opacity:.62;line-height:1;' + (center ? 'margin-left:' + Math.round(12 * s0) + 'px;' : '') + '">3:30</span></div>'
+      + '<div class="mp-prog" style="margin-top:' + Math.round(10 * s0) + 'px;width:100%;">'
+      + '<div class="mp-bar" style="height:' + bh3 + 'px;"><i style="width:34%"></i></div></div>'
+      + (btns.length ? ctrlsTag(b3, Math.round(b3 * 0.5), g3, Math.round(10 * s0), true) : '')
+      + '</div>';
+    return html + handle;
   }
   function musicLyricsHtml(l) {
     var html = '<div class="lp-in">';
@@ -525,7 +603,7 @@
       var cls = 'lp-line' + (instr ? ' instr' : '') + (i === DEMO_LYRIC_ACTIVE ? ' on' : '') + (i < DEMO_LYRIC_ACTIVE ? ' was' : '');
       html += '<div class="' + cls + '" data-i="' + i + '">' + (instr ? '<span class="lp-dots"><i></i><i></i><i></i></span>' : esc(t)) + '</div>';
     }
-    html += '</div></div></div>';
+    html += '</div></div><span class="pv-rsz" data-rsz="lyrics" aria-hidden="true"></span></div>';
     return html;
   }
   var lastMusicSig = '';
@@ -629,6 +707,8 @@
     player: 'Das Player-Widget ist aus – schalte es oben ein.',
     lyrics: 'Das Songtext-Widget ist aus – schalte es oben ein.'
   };
+  var PV_MUSIC_MIN = { player: { w: 300, h: 120 }, lyrics: { w: 300, h: 200 } };
+  var PV_MUSIC_MAX = { player: { w: 1920, h: 1080 }, lyrics: { w: 1920, h: 1080 } };
   function pvStart(el, x, y) {
     var kind = el.getAttribute('data-drag');
     if (!kind || !design) return;
@@ -641,10 +721,36 @@
     pvDrag = { kind: kind, el: el, sx: x, sy: y, ox: ox, oy: oy, s: s, moved: false };
     el.classList.add('drag');
   }
+  /* Corner grip (bottom right) of the music widgets: drag to resize. */
+  function pvDown(el, e) {
+    var t = e && e.target;
+    var rz = (t && t.closest) ? t.closest('.pv-rsz') : null;
+    if (rz && design && el.classList.contains('pv-music')) {
+      var kind = rz.getAttribute('data-rsz');
+      if (!kind || !design.music[kind]) return;
+      if (el.classList.contains('off')) { toast(PV_OFF_MSG[kind] || 'Dieses Element ist aus.'); return; }
+      var s = pvScale();
+      if (!(s > 0)) s = 1;
+      pvDrag = { size: true, kind: kind, el: el, sx: e.clientX, sy: e.clientY, ow: design.music[kind].w, oh: design.music[kind].h, s: s, moved: false };
+      el.classList.add('drag');
+      return;
+    }
+    pvStart(el, e.clientX, e.clientY);
+  }
   function pvMove(x, y) {
     if (!pvDrag) return;
     var dx = (x - pvDrag.sx) / pvDrag.s, dy = (y - pvDrag.sy) / pvDrag.s;
     if (Math.abs(dx) + Math.abs(dy) > 2) pvDrag.moved = true;
+    if (pvDrag.size) {
+      var k = pvDrag.kind, lim = PV_MUSIC_MIN[k], mx = PV_MUSIC_MAX[k];
+      var nw = Math.round(clampNum(pvDrag.ow + dx, lim.w, mx.w, pvDrag.ow));
+      var nh = Math.round(clampNum(pvDrag.oh + dy, lim.h, mx.h, pvDrag.oh));
+      design.music[k].w = nw; design.music[k].h = nh;
+      pvDrag.el.style.width = nw + 'px';
+      pvDrag.el.style.height = nh + 'px';
+      renderPreviewMusic();
+      return;
+    }
     var nx = Math.round(clampNum(pvDrag.ox + dx, -300, 2200, pvDrag.ox));
     var ny = Math.round(clampNum(pvDrag.oy + dy, -200, 1300, pvDrag.oy));
     if (pvDrag.kind === 'player' || pvDrag.kind === 'lyrics') {
@@ -671,16 +777,16 @@
         if (window.PointerEvent) {
           el.addEventListener('pointerdown', function (e) {
             if (e.pointerType === 'mouse' && e.button !== 0) return;
-            pvStart(el, e.clientX, e.clientY);
-            try { el.setPointerCapture(e.pointerId); } catch (er) {}
+            pvDown(el, e);
+            if (pvDrag) { try { el.setPointerCapture(e.pointerId); } catch (er) {} }
             e.preventDefault();
           });
           el.addEventListener('pointermove', function (e) { if (pvDrag && pvDrag.el === el) pvMove(e.clientX, e.clientY); });
           el.addEventListener('pointerup', function () { pvEnd(); });
           el.addEventListener('pointercancel', function () { pvEnd(); });
         } else {
-          el.addEventListener('mousedown', function (e) { pvStart(el, e.clientX, e.clientY); e.preventDefault(); });
-          el.addEventListener('touchstart', function (e) { var t = e.touches[0]; if (t) { pvStart(el, t.clientX, t.clientY); e.preventDefault(); } }, { passive: false });
+          el.addEventListener('mousedown', function (e) { pvDown(el, e); e.preventDefault(); });
+          el.addEventListener('touchstart', function (e) { var t = e.touches[0]; if (t) { pvDown(el, { target: e.target, clientX: t.clientX, clientY: t.clientY }); e.preventDefault(); } }, { passive: false });
         }
       })(els[i]);
     }
@@ -752,6 +858,7 @@
     markSeg('mp-progress', 'data-mp-progress', mp.progress);
     markSeg('mp-controls', 'data-mp-controls', mp.controls);
     markSeg('mp-align', 'data-mp-align', mp.align);
+    markSeg('mp-main', 'data-mp-main', mp.main);
     markSeg('ml-onseg', 'data-ml-on', ml.on ? 'on' : 'off');
     markSeg('ml-look', 'data-ml-look', ml.look);
     markSeg('ml-style', 'data-ml-style', ml.style);
@@ -1085,6 +1192,7 @@
   bindMusicSeg('mp-progress', 'data-mp-progress', function (v) { design.music.player.progress = v; });
   bindMusicSeg('mp-controls', 'data-mp-controls', function (v) { design.music.player.controls = v; });
   bindMusicSeg('mp-align', 'data-mp-align', function (v) { design.music.player.align = v; });
+  bindMusicSeg('mp-main', 'data-mp-main', function (v) { design.music.player.main = v; });
   bindMusicSeg('ml-onseg', 'data-ml-on', function (v) { design.music.lyrics.on = v === 'on'; });
   bindMusicSeg('ml-look', 'data-ml-look', function (v) { design.music.lyrics.look = v; });
   bindMusicSeg('ml-style', 'data-ml-style', function (v) { design.music.lyrics.style = v; });

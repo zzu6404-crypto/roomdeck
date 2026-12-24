@@ -15,7 +15,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo">RD</span>
-      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">4.0.0</span></div>
+      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">4.1.0</span></div>
     </div>
     <span class="chip" id="chip" role="status" aria-live="polite"><i></i><span id="chipText">Startet …</span></span>
   </header>
@@ -190,8 +190,8 @@
 
       <section class="glass card" id="musicCard">
         <div class="cardhead"><h2>Musik-Widgets</h2><span class="pill">RoomDeck Music</span></div>
-        <p class="lead">Zwei Widgets für <b>RoomDeck Music</b>: der <b>Player</b> mit Weiter, Play/Pause und Stopp und der <b>Songtext</b>, bei dem die aktuelle Zeile hell und dick hervorgehoben wird – wie bei Apple Music oder Spotify. Schalte sie hier ein und <b>zieh sie im Vorschau-Bild mit dem Finger</b> an ihren Platz.</p>
-        <p class="hint">Danach <b>„An TV senden“</b> antippen und in RoomDeck Music auf dem Handy unter <b>TV</b> den TV-Code von RoomDeck TV eingeben. Der Fernseher holt den Spielstand direkt vom Handy im gleichen WLAN.</p>
+        <p class="lead">Zwei Widgets für <b>RoomDeck Music</b>: der <b>Player</b> mit Weiter, Play/Pause und Stopp und der <b>Songtext</b>, bei dem die aktuelle Zeile hell und dick hervorgehoben wird – wie bei Apple Music oder Spotify. Schalte sie hier ein und <b>zieh sie im Vorschau-Bild mit dem Finger</b> an ihren Platz. An der <b>Ecke unten rechts</b> ziehst du jedes Widget größer oder kleiner.</p>
+        <p class="hint">Beim Player wählst du unter <b>Größter Bereich</b>, was am meisten Platz bekommt: <b>Titel &amp; Cover</b>, die <b>Steuerung</b> (Weiter/Stopp) oder der <b>Fortschritt</b> (wo im Song du bist). Danach <b>„An TV senden“</b> antippen und in RoomDeck Music auf dem Handy unter <b>TV</b> den TV-Code von RoomDeck TV eingeben. Der Fernseher holt den Spielstand direkt vom Handy im gleichen WLAN.</p>
 
         <div class="mblock">
           <div class="cardhead"><h2>Player</h2><span class="pill" id="mpState">Aus</span></div>
@@ -199,9 +199,15 @@
             <button data-mp-on="on" type="button">An</button>
             <button data-mp-on="off" type="button">Aus</button>
           </div>
+          <div class="fieldlabel mtl">Größter Bereich</div>
+          <div class="seg" id="mp-main">
+            <button data-mp-main="info" type="button">Titel &amp; Cover</button>
+            <button data-mp-main="controls" type="button">Steuerung (Weiter/Stopp)</button>
+            <button data-mp-main="progress" type="button">Fortschritt (wo im Song)</button>
+          </div>
           <div class="msliders">
-            <label class="pvrange"><span>Breite <b id="mp-w-val">680</b> px</span><input type="range" id="mp-w" min="360" max="1400" step="20" value="680" aria-label="Player Breite"></label>
-            <label class="pvrange"><span>Höhe <b id="mp-h-val">250</b> px</span><input type="range" id="mp-h" min="160" max="520" step="10" value="250" aria-label="Player Höhe"></label>
+            <label class="pvrange"><span>Breite <b id="mp-w-val">680</b> px</span><input type="range" id="mp-w" min="300" max="1920" step="20" value="680" aria-label="Player Breite"></label>
+            <label class="pvrange"><span>Höhe <b id="mp-h-val">250</b> px</span><input type="range" id="mp-h" min="120" max="1080" step="10" value="250" aria-label="Player Höhe"></label>
             <label class="pvrange"><span>Deckkraft <b id="mp-opacity-val">100</b> %</span><input type="range" id="mp-opacity" min="40" max="100" step="5" value="100" aria-label="Player Deckkraft"></label>
           </div>
           <div class="fieldlabel mtl">Hintergrund</div>
@@ -268,8 +274,8 @@
             <button data-ml-on="off" type="button">Aus</button>
           </div>
           <div class="msliders">
-            <label class="pvrange"><span>Breite <b id="ml-w-val">760</b> px</span><input type="range" id="ml-w" min="380" max="1400" step="20" value="760" aria-label="Songtext Breite"></label>
-            <label class="pvrange"><span>Höhe <b id="ml-h-val">430</b> px</span><input type="range" id="ml-h" min="240" max="760" step="10" value="430" aria-label="Songtext Höhe"></label>
+            <label class="pvrange"><span>Breite <b id="ml-w-val">760</b> px</span><input type="range" id="ml-w" min="300" max="1920" step="20" value="760" aria-label="Songtext Breite"></label>
+            <label class="pvrange"><span>Höhe <b id="ml-h-val">430</b> px</span><input type="range" id="ml-h" min="200" max="1080" step="10" value="430" aria-label="Songtext Höhe"></label>
             <label class="pvrange"><span>Schriftgröße <b id="ml-size-val">44</b> px</span><input type="range" id="ml-size" min="28" max="72" step="2" value="44" aria-label="Songtext Schriftgröße"></label>
             <label class="pvrange"><span>Deckkraft <b id="ml-opacity-val">100</b> %</span><input type="range" id="ml-opacity" min="40" max="100" step="5" value="100" aria-label="Songtext Deckkraft"></label>
           </div>

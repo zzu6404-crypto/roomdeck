@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.0.0 – Glass start screen for Samsung TVs (Tizen, old WebKit friendly).
+/* RoomDeck TV 3.0.1 – Glass start screen for Samsung TVs (Tizen, old WebKit friendly).
    No backdrop-filter, no gap, no grid: glass is built from translucent gradients and borders. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {

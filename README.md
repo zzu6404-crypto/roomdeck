@@ -64,7 +64,7 @@ Diese Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium
 
 ## Download
 
-Die Dateien liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-Studio-4.0.0.apk`** (Glas-Fernbedienung und TV-App-Designer mit Live-Vorschau und Musik-Widgets, etwa 274 KB), **`RoomDeck-TV-3.0.0.wgt`** (TV-App für Samsung-TVs mit Musik-Widgets, etwa 114 KB), **`RoomDeck-3.0.0.apk`** (Einrichtungs-App, Inhalt wie 1.3.0) sowie im Release 1.1.0 weiterhin `RoomDeck-Bridge-1.0.3.apk`. Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die Dateien liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-Studio-4.1.0.apk`** (Glas-Fernbedienung und TV-App-Designer mit Live-Vorschau und Musik-Widgets, etwa 278 KB), **`RoomDeck-TV-3.0.1.wgt`** (TV-App für Samsung-TVs mit Musik-Widgets, etwa 116 KB), **`RoomDeck-3.0.0.apk`** (Einrichtungs-App, Inhalt wie 1.3.0) sowie im Release 1.1.0 weiterhin `RoomDeck-Bridge-1.0.3.apk`. Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
@@ -106,11 +106,15 @@ Seit 1.2.0 gibt es die eigene Glas-Version: **RoomDeck Studio** auf dem Handy (e
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="docs/musik-widgets-tv.jpg" width="100%" alt="RoomDeck TV mit Uhr, Datum, Kacheln, Musik-Player-Widget und Songtext-Widget mit heller aktiver Zeile"><br><sub>RoomDeck TV 3.0.0: Player- und Songtext-Widget (Mock-Handy, echte Uhrzeit)</sub></td>
+    <td align="center" width="50%"><img src="docs/musik-widgets-tv.jpg" width="100%" alt="RoomDeck TV mit Uhr, Datum, Kacheln, Musik-Player-Widget und Songtext-Widget mit heller aktiver Zeile"><br><sub>RoomDeck TV 3.0.1: Player- und Songtext-Widget (Mock-Handy, echte Uhrzeit)</sub></td>
     <td align="center" width="50%"><img src="docs/musik-widgets-tv-optionen.jpg" width="100%" alt="RoomDeck TV mit dunklem Player ohne Cover und Fortschritt, zwei Knöpfen und Songtext in Gold mit klarem Stil"><br><sub>Andere Widget-Optionen: dunkel, Gold, ohne Cover/Fortschritt, nur Weiter &amp; Stopp, klarer Songtext-Stil</sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%"><img src="docs/musik-widgets-studio.jpg" width="380" alt="RoomDeck Studio: Live-Vorschau mit Uhr, Player-Widget, Songtext-Widget und Kacheln"><br><sub>Studio 4.0.0: Live-Vorschau mit beiden Musik-Widgets</sub></td>
+    <td align="center" width="50%"><img src="docs/musik-widget-steuerung.jpg" width="100%" alt="Player-Widget mit großem Bereich Steuerung: große runde Knöpfe für Zurück, Play/Pause, Weiter und Stopp"><br><sub>3.0.1 „Größter Bereich: Steuerung“ – die Knöpfe werden groß</sub></td>
+    <td align="center" width="50%"><img src="docs/musik-widget-fortschritt.jpg" width="100%" alt="Player-Widget mit großem Bereich Fortschritt: große Zeit 0:11, dicker Balken, kleine Knöpfe"><br><sub>3.0.1 „Größter Bereich: Fortschritt“ – große Zeit und dicker Balken</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/musik-widgets-studio.jpg" width="380" alt="RoomDeck Studio: Live-Vorschau mit Uhr, Player-Widget, Songtext-Widget und Kacheln"><br><sub>Studio 4.1.0: Live-Vorschau mit beiden Musik-Widgets</sub></td>
     <td align="center" width="50%"><img src="docs/musik-widgets-studio-karte.jpg" width="380" alt="RoomDeck Studio: Karte Musik-Widgets mit Reglern und Stil-Schaltern"><br><sub>Karte „Musik-Widgets“ mit Reglern für Größe, Deckkraft und Schriftgröße</sub></td>
   </tr>
 </table>
@@ -132,7 +136,7 @@ Diese Bilder sind echte Screenshots der Web-Oberflächen in Chromium; der Player
 
 - Glas-Startbildschirm mit **frei platzierbarer und skalierbarer Uhr und Datum** (Position und Größe kommen aus dem Design), Farben Weiß/Warm/Eis/Mint/Rosé/Gold, Sekunden, Datum auch als Zahlen; Steuerung mit der TV-Fernbedienung (Pfeile, OK, Zurück).
 - **Musik-Widgets für RoomDeck Music:** Player- und Songtext-Widget frei platzierbar, mit allen Optionen aus Studio. Der Player zeigt Cover, Titel, Interpret, Fortschrittsbalken in der Akzentfarbe, Zeiten und die Knöpfe Zurück, Play/Pause, Weiter, Stopp; der Songtext zeigt die zeitgestempelten Zeilen, hebt die aktuelle Zeile hell und fett hervor, dimmt und blurrt die anderen (Stil „Sanft“) bzw. lässt sie klar (Stil „Klar“), zentriert sie automatisch und zeigt für Instrumental-Pausen drei pulsierende Punkte. Fehlt ein synchroner Songtext, steht dort „Kein synchroner Songtext für diesen Titel.“
-- **RoomDeck-Music-Kopplung:** In der Handy-App **RoomDeck Music 1.3.0** unter **TV → 3 · RoomDeck TV** den TV-Code eingeben. Die Handy-App schickt Spielstand und Songtextzeilen an ihren lokalen Server (`/tvnow`), RoomDeck TV fragt jede Sekunde ab und schickt Knopfdrücke als Befehle zurück (`/tvnowcmd`: Weiter, Zurück, Play/Pause, Stopp). Ohne Kopplung steht in den Widgets, welchen Code du wo eingibst; ist das Handy nicht erreichbar, erscheint „Handy nicht erreichbar“ und die Widgets versuchen es weiter.
+- **RoomDeck-Music-Kopplung:** In der Handy-App **RoomDeck Music 1.3.1** unter **TV → 3 · RoomDeck TV** den TV-Code eingeben. Die App schickt den Spielstand alle 0,7 s; RoomDeck TV rechnet die Position ab dem eigenen Empfangszeitpunkt hoch und gleicht den Unterschied zwischen Handy- und TV-Uhr aus, damit der Songtext auch bei falsch gehender TV-Uhr weiterläuft. Die Handy-App schickt Spielstand und Songtextzeilen an ihren lokalen Server (`/tvnow`), RoomDeck TV fragt jede Sekunde ab und schickt Knopfdrücke als Befehle zurück (`/tvnowcmd`: Weiter, Zurück, Play/Pause, Stopp). Ohne Kopplung steht in den Widgets, welchen Code du wo eingibst; ist das Handy nicht erreichbar, erscheint „Handy nicht erreichbar“ und die Widgets versuchen es weiter.
 - **Fernbedienung mit 2D-Fokus:** Die Pfeiltasten wechseln frei zwischen Kacheln und den Player-Knöpfen (links/rechts innerhalb der Knopfreihe, hoch/runter zwischen Widget und Kacheln), **OK** aktiviert, der Fokus-Ring bleibt auch erhalten, wenn die Widgets neu aufgebaut werden.
 - Kacheln in drei Größen, linksbündig oder mittig; TV-Code oben rechts lässt sich ausblenden. Ältere Designs (Uhr „big/small/off“) werden automatisch umgerechnet; Designs ohne `music` zeigen keine Musik-Widgets.
 - Kacheln starten Tizen-Apps; HDMI-Kacheln zeigen den Eingang direkt im Vollbild (Zurück schließt).
@@ -142,12 +146,12 @@ Die Auswertung der fünf Vorbilder (CleanFrame, Couch TV, TizenBrew, samsungtvws
 
 **Installieren**
 
-1. `RoomDeck-Studio-4.0.0.apk` auf dem Handy installieren (über RoomDeck Studio 2.x/3.x oder Bridge installieren – gleicher Schlüssel, Daten bleiben).
-2. `RoomDeck-TV-3.0.0.wgt` herunterladen (die Datei bleibt in „Downloads“).
+1. `RoomDeck-Studio-4.1.0.apk` auf dem Handy installieren (über RoomDeck Studio 2.x/3.x oder Bridge installieren – gleicher Schlüssel, Daten bleiben).
+2. `RoomDeck-TV-3.0.1.wgt` herunterladen (die Datei bleibt in „Downloads“).
 3. In **Apps2Samsung** „Install a file…“ wählen und die `.wgt` auswählen; Apps2Samsung signiert und installiert sie. Alternativ die Quell-URL in Apps2Samsung eintragen.
 4. RoomDeck TV auf dem TV öffnen → Code oben rechts. In Studio unten auf **TV-App**, Code eingeben, Design wählen, **An TV senden**.
 5. **Meldet der TV beim Aktualisieren „Die installierte Kopie wurde mit einem anderen Zertifikat signiert“** (Dialog „RoomDeck-TV ersetzen?“): Apps2Samsung signiert die `.wgt` für jeden Fernseher neu – tippe auf **„Entfernen und installieren“** (die alte Kopie und ihre Daten auf dem TV werden gelöscht) und trage den neuen TV-Code in Studio ein. In Apps2Samsung unter **Einstellungen → Installieren** die Option **„Immer neues Zertifikat“** ausschalten, dann bleiben spätere Updates ohne Nachfrage.
-6. **Musik-Widgets:** In Studio unter **TV-App → Musik-Widgets** Player und/oder Songtext einschalten, im Vorschau-Bild verschieben und anpassen, **An TV senden**. In **RoomDeck Music 1.3.0** auf dem Handy unter **TV → 3 · RoomDeck TV** den TV-Code eingeben und verbinden; RoomDeck Music dabei geöffnet lassen.
+6. **Musik-Widgets:** In Studio unter **TV-App → Musik-Widgets** Player und/oder Songtext einschalten, im Vorschau-Bild verschieben und an der **Ecke unten rechts** größer oder kleiner ziehen. Beim Player wählst du unter **Größter Bereich**, was am meisten Platz bekommt: Titel & Cover, Steuerung (Weiter/Stopp) oder Fortschritt (wo im Song). Dann **An TV senden**. In **RoomDeck Music 1.3.1** auf dem Handy unter **TV → 3 · RoomDeck TV** den TV-Code eingeben und verbinden; RoomDeck Music dabei geöffnet lassen.
 7. Damit RoomDeck TV nach dem Einschalten von selbst kommt: in Apps2Samsung bzw. am TV „Autorun Last App“ einsetzen (wie bei Couch TV).
 
 **Ehrlich gesagt:** Studio und RoomDeck TV sind gebaut und im Browser getestet; auf einem echten Handy und einem echten Samsung-TV liefen sie noch nicht. Was genau geprüft wurde, steht in [docs/STUDIO.md](docs/STUDIO.md) und [docs/PRUEFUNG.md](docs/PRUEFUNG.md).
@@ -155,6 +159,13 @@ Die Auswertung der fünf Vorbilder (CleanFrame, Couch TV, TizenBrew, samsungtvws
 ---
 
 ### Änderungen
+
+**3.0.1** (Studio 4.1.0, RoomDeck TV 3.0.1, dazu RoomDeck Music 1.3.1)
+
+- **Songtext auf dem TV bleibt synchron:** RoomDeck TV rechnet die Spielposition jetzt ab dem eigenen Empfangszeitpunkt hoch und gleicht den Uhren-Unterschied zwischen Handy und TV aus (vorher konnte eine falsch gehende TV-Uhr den Songtext auf der ersten Zeile festhalten). Die Handy-App schickt den Spielstand alle 0,7 s und meldet „spielt“ direkt über den Audio-Zustand.
+- **Musik-Widgets frei gestalten:** Beide Widgets lassen sich in der Studio-Vorschau an der **Ecke unten rechts** größer oder kleiner ziehen (Breite 300–1920 px, Höhe 120/200–1080 px, auch per Regler). Beim Player wählst du unter **Größter Bereich**, was dominiert: **Titel & Cover**, **Steuerung (Weiter/Stopp)** mit großen runden Knöpfen oder **Fortschritt (wo im Song)** mit großer Zeit und dickem Balken.
+- **Handy-App (RoomDeck Music 1.3.1):** Auf Android 15+ liegt die Oberfläche jetzt zwischen Status- und Navigationsleiste, statt halb darunter zu verschwinden.
+- RoomDeck Studio 4.1.0 (versionCode 9), RoomDeck TV 3.0.1; RoomDeck-3.0.0.apk unverändert im Release.
 
 **3.0.0** (Studio 4.0.0, RoomDeck TV 3.0.0)
 - **Zwei Musik-Widgets für RoomDeck Music:** Der **Player** zeigt Cover, Titel, Interpret, Fortschritt und die Knöpfe Zurück, Play/Pause, Weiter und Stopp; der **Songtext** zeigt zeitgestempelte Zeilen, hebt die aktuelle Zeile hell, fett und etwas größer hervor, dimmt und blurrt die anderen (Stil „Sanft“, wie Apple Music) oder lässt sie klar (Stil „Klar“, wie Spotify), zentriert die aktive Zeile automatisch, fasst Instrumental-Pausen zu drei pulsierenden Punkten zusammen und lässt sich antippen bzw. mit **OK** zur Zeitmarke springen. Analysiert nach Apple Music, Spotify und OpenTune.
@@ -282,10 +293,10 @@ export ANDROID_HOME=/pfad/zu/android-sdk
 VERSION_NAME=3.0.0 VERSION_CODE=5 bash scripts/build-apk.sh
 # ergibt dist/RoomDeck-3.0.0.apk (signiert, geprüft)
 python3 -m pip install pillow && python3 scripts/make-icons.py   # Glas-Icons (TV + Studio)
-VERSION_NAME=4.0.0 VERSION_CODE=8 bash scripts/build-bridge-apk.sh
-# ergibt dist/RoomDeck-Studio-4.0.0.apk
+VERSION_NAME=4.1.0 VERSION_CODE=9 bash scripts/build-bridge-apk.sh
+# ergibt dist/RoomDeck-Studio-4.1.0.apk
 bash scripts/build-tv-wgt.sh
-# ergibt dist/RoomDeck-TV-3.0.0.wgt
+# ergibt dist/RoomDeck-TV-3.0.1.wgt
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).
@@ -331,7 +342,7 @@ Der vollständige Reverse-Engineering-Bericht mit Belegen, Messwerten und Grenze
 **Ehrliche Grenzen**
 
 - **Kein Gerätetest:** Die APK wurde gebaut, signiert und statisch geprüft (Manifest, Badging, DEX-Klassen, Assets, Signatur). Die Oberfläche wurde im Browser und mit einer nachgebildeten Native-Brücke getestet. Auf einem echten Android-Handy lief die App ebenso wenig wie auf einem echten Samsung-TV. Der Installer-Dialog, der Apps2Samsung-Download und der Samsung-Anmeldefluss sind daher ungeprüft.
-- **Musik-Widgets nur mit Mocks getestet:** Player und Songtext auf RoomDeck TV liefen in Headless-Chromium gegen einen nachgebauten Handy-Server (`/tvnow`, `/tvnowcmd`), die Kopplung über echtes ntfy. Auf einem echten Tizen-Fernseher mit RoomDeck Music 1.3.0 ist das noch nicht ausprobiert; die Widgets brauchen die geöffnete Handy-App im gleichen WLAN und einen Titel, für den YouTube Music zeitgestempelte Zeilen liefert.
+- **Musik-Widgets nur mit Mocks getestet:** Player und Songtext auf RoomDeck TV (auch „Größter Bereich“, freie Größe und der Uhren-Ausgleich für den Songtext) liefen in Headless-Chromium gegen einen nachgebauten Handy-Server (`/tvnow`, `/tvnowcmd`), die Kopplung über echtes ntfy. Auf einem echten Tizen-Fernseher mit RoomDeck Music 1.3.1 ist das noch nicht ausprobiert; die Widgets brauchen die geöffnete Handy-App im gleichen WLAN und einen Titel, für den YouTube Music zeitgestempelte Zeilen liefert. Die Navigationsleisten-Korrektur der Handy-App ist nur per Code-Abgleich mit der bereits gebauten Studio-App (gleiches Insets-Muster) geprüft, nicht auf einem echten Android-15-Gerät.
 - **Apps2Samsung nötig:** Ohne PC übernimmt die Helfer-App die TV-Installation. RoomDeck kann Couch TV nicht direkt auf den TV bringen.
 - **Kein Autostart bei jedem Einschalten:** Ohne Computer zu Hause funktioniert nur Samsungs „Autorun Last App“. Die Home-Taste bleibt Samsungs Home-Taste.
 - **Fernbedienung nur Vorschau:** Sie sendet keine Tasten an den TV.

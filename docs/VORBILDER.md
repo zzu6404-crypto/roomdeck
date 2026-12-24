@@ -53,3 +53,12 @@ Stand: 24.12.2026. Fuer Release 3.0.0 wurden zusaetzlich die Songtext-Darstellun
 - **OpenTune:** holt zeitgestempelte Zeilen ueber den `ANDROID_MUSIC`-Client von YouTube Music (`next` → `MPLYt...`-Browse-ID → `timedLyricsModel.lyricsData.timedLyricsData[]`), Klartext-Fallback ueber `WEB_REMIX`. Uebernommen in RoomDeck Music 1.3.0 (`core.js`), kein zusaetzlicher Songtext-Dienst.
 
 RoomDeck TV 3.0.0 / Studio 4.0.0 setzen zusaetzlich das RoomDeck-eigene Player-/Songtext-Widget um (Player mit Zurueck/Play-Pause/Weiter/Stopp, Songtext mit aktiver Zeile), frei platzierbar und im Design-JSON `music` einstellbar.
+
+
+## Nachtrag 3.0.1: Robuster Songtext-Sync und Widget-Größen
+
+Stand: 24.12.2026. Kein neues Vorbild; die Korrekturen folgen dem üblichen Player-Verhalten:
+
+- **Songtext-Sync:** Player-Anzeigen rechnen die Position aus der zuletzt empfangenen Meldung und der lokal vergangenen Zeit hoch, nicht aus der Uhr des Absenders. RoomDeck TV schätzt zusätzlich den Versatz Handy-Uhr↔TV-Uhr (bester Messwert, alle 60 s erneuert) – so bleibt die aktive Zeile auch bei falsch gehender TV-Uhr richtig.
+- **Widget-Größen und Hauptbereich:** Wie bei Widgets auf Smartphones wählbar, welcher Bereich dominiert (Kopf mit Cover/Titel, Steuerung oder Fortschritt) und wie groß das Widget ist; Größe per Ziehen an der Ecke oder Regler.
+- **Systemleisten:** Android 15 zeichnet Apps randlos (Edge-to-Edge); Inhalte müssen zwischen Status- und Navigationsleiste liegen (Insets). RoomDeck Studio machte das schon, RoomDeck Music 1.3.1 zieht nach.

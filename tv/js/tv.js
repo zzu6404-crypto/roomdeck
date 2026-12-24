@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.0.0 – Glass start screen for Samsung TVs (Tizen).
+/* RoomDeck TV 3.0.1 – Glass start screen for Samsung TVs (Tizen).
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -6,6 +6,8 @@
  * - receives designs and commands from RoomDeck Studio over ntfy + the phone's WLAN server
  * - 3.0.0: two free music widgets (RoomDeck Music player + time-synced lyrics), rect-based 2D remote focus,
  *   RoomDeck Music pairing over ntfy (RDMUSIC <base> <key>) and LAN polling (/tvnow, /tvnowcmd)
+ * - 3.0.1: player widget "main" area (title/controls/progress) + free size; lyrics stay in sync even when the
+ *   TV clock is off (extrapolation starts at the local receive time), poll loop self-heals
  */
 (function () {
   'use strict';
@@ -39,7 +41,7 @@
       player: {
         on: false, x: 96, y: 330, w: 680, h: 250,
         style: 'glass', ink: 'white', accent: 'mint', radius: 'soft',
-        opacity: 100, cover: 'on', progress: 'on', controls: 'full', align: 'left'
+        opacity: 100, cover: 'on', progress: 'on', controls: 'full', align: 'left', main: 'info'
       },
       lyrics: {
         on: false, x: 836, y: 330, w: 760, h: 430,
@@ -69,6 +71,7 @@
     focus: 'tile:0', welcome: false, hdmiOn: false, applying: false,
     mx: null, my: null, pollTimer: 0, polling: false, toastTimer: 0,
     musicBase: '', musicKey: '', music: null, musicFail: 0, musicPolling: false, musicTimer: 0,
+    musicRx: 0, musicLastOk: 0, musicSkew: null, musicSkewAt: 0,
     psig: '', lsig: '', pcache: {}, pToggle: null, pIco: 24,
     lpLines: null, lyrIdx: -2, lyrAccentRgb: '156,255,214'
   };
@@ -216,8 +219,8 @@
     o.on = musicOnVal(p.on);
     o.x = Math.round(clampNum(p.x, -300, 2200, 96));
     o.y = Math.round(clampNum(p.y, -200, 1300, 330));
-    o.w = Math.round(clampNum(p.w, 360, 1400, 680));
-    o.h = Math.round(clampNum(p.h, 160, 520, 250));
+    o.w = Math.round(clampNum(p.w, 300, 1920, 680));
+    o.h = Math.round(clampNum(p.h, 120, 1080, 250));
     o.style = enumVal(p.style, ['glass', 'dark', 'none'], 'glass');
     o.ink = enumVal(p.ink, INKS, 'white');
     o.accent = enumVal(p.accent, MUSIC_ACCENTS, 'mint');
@@ -227,12 +230,13 @@
     o.progress = musicOnOff(p.progress, 'on');
     o.controls = enumVal(p.controls, ['full', 'min', 'off'], 'full');
     o.align = enumVal(p.align, ['left', 'center'], 'left');
+    o.main = enumVal(p.main, ['info', 'controls', 'progress'], 'info');
     var q = out.lyrics;
     q.on = musicOnVal(l.on);
     q.x = Math.round(clampNum(l.x, -300, 2200, 836));
     q.y = Math.round(clampNum(l.y, -200, 1300, 330));
-    q.w = Math.round(clampNum(l.w, 380, 1400, 760));
-    q.h = Math.round(clampNum(l.h, 240, 760, 430));
+    q.w = Math.round(clampNum(l.w, 300, 1920, 760));
+    q.h = Math.round(clampNum(l.h, 200, 1080, 430));
     q.style = enumVal(l.style, ['glass', 'dark', 'none'], 'glass');
     q.ink = enumVal(l.ink, INKS, 'white');
     q.accent = enumVal(l.accent, MUSIC_ACCENTS, 'mint');
@@ -370,7 +374,18 @@
   function musicPosSec(view) {
     var m = state.music;
     if (!m || view.mode !== 'track') return 0;
-    var pos = m.pos + (m.playing ? (new Date().getTime() - m.ts) / 1000 : 0);
+    /* The phone stamps the payload with its own clock. A TV clock that runs behind would make
+       (now - ts) negative and freeze the position at 0:00 (lyrics stuck on the first line), a TV
+       clock ahead would jump to the end. So measure the phone-minus-TV clock offset (best sample,
+       refreshed every minute) and count the age of the payload from the local receive time. */
+    var now = new Date().getTime();
+    var rx = state.musicRx || now;
+    var age = now - rx;
+    if (state.musicSkew !== null && state.musicSkew !== undefined && m.ts) {
+      var lag = state.musicSkew - (m.ts - rx);
+      if (lag > 0) age += lag;
+    }
+    var pos = m.pos + (m.playing ? age / 1000 : 0);
     if (pos < 0) pos = 0;
     if (m.dur > 0 && pos > m.dur) pos = m.dur;
     return pos;
@@ -476,54 +491,123 @@
     var cov = Math.round(m.h - 52 * s), rcov = Math.round(22 * s);
     var titleSize = Math.max(15, Math.round(30 * s)), subSize = Math.max(11, Math.round(21 * s));
     var barH = Math.max(3, Math.round(6 * s)), tSize = Math.max(10, Math.round(17 * s));
-    var btn = Math.round(52 * s), ico = Math.round(24 * s), btnGap = Math.round(12 * s);
-    var center = m.align === 'center';
     var acc = ACCENT[m.accent] || ACCENT.mint;
     var ink = INK_HEX[m.ink] || '#ffffff';
     var tx = playerTexts(view);
     var playing = view.mode === 'track' && !!view.playing;
-    var html = '<div class="mp-in" style="padding:' + pad + 'px;">';
-    if (m.cover === 'on') {
+    var acts = m.controls === 'full' ? ['prev', 'toggle', 'next', 'stop'] : (m.controls === 'min' ? ['next', 'stop'] : []);
+    var labels = { prev: 'Zurück', toggle: 'Abspielen oder Pause', next: 'Weiter', stop: 'Stopp' };
+    var icons = { prev: 'prev', toggle: playing ? 'pause' : 'play', next: 'next', stop: 'stop' };
+    var center = m.align === 'center';
+    var main = (m.main === 'controls' || m.main === 'progress') ? m.main : 'info';
+    if (main === 'controls' && !acts.length) main = 'info';
+    if (main === 'progress' && m.progress === 'off') main = 'info';
+    var html = '';
+    var toggleIco = Math.round(24 * s);
+
+    function coverHtml(sz, rad, mr) {
       var inner;
       if (view.mode === 'track' && view.item.thumb) {
         inner = '<img src="' + escHtml(view.item.thumb) + '" alt="" style="width:100%;height:100%;display:block;object-fit:cover;">';
       } else {
         inner = '<div style="width:100%;height:100%;display:table;text-align:center;color:rgba(255,255,255,.88);">'
-          + '<div style="display:table-cell;vertical-align:middle;">' + iconSvg('note', Math.round(cov * 0.44)) + '</div></div>';
+          + '<div style="display:table-cell;vertical-align:middle;">' + iconSvg('note', Math.round(sz * 0.44)) + '</div></div>';
       }
-      html += '<div class="mp-cover" style="width:' + cov + 'px;height:' + cov + 'px;border-radius:' + rcov + 'px;margin-right:' + gap
+      return '<div class="mp-cover" style="width:' + sz + 'px;height:' + sz + 'px;border-radius:' + rad + 'px;margin-right:' + mr
         + 'px;background:linear-gradient(150deg, rgba(' + acc[1] + ',.42), rgba(' + acc[1] + ',.12));">' + inner + '</div>';
     }
-    html += '<div class="mp-info" style="' + (center ? 'text-align:center;' : '') + '">';
-    html += '<div class="mp-title" style="font-size:' + titleSize + 'px;line-height:1.2;">' + escHtml(tx.title) + '</div>';
-    html += '<div class="mp-sub" style="font-size:' + subSize + 'px;line-height:1.25;margin-top:' + Math.round(3 * s) + 'px;">'
-      + escHtml(tx.sub || '\u00a0') + '</div>';
-    if (m.progress === 'on') {
-      html += '<div class="mp-prog" style="margin-top:' + Math.round(14 * s) + 'px;">'
-        + '<div class="mp-bar" style="height:' + barH + 'px;border-radius:' + barH + 'px;background:rgba(255,255,255,.18);">'
-        + '<i style="border-radius:' + barH + 'px;background:' + acc[0] + ';"></i></div>'
-        + '<div class="mp-times" style="font-size:' + tSize + 'px;line-height:1.1;margin-top:' + Math.round(7 * s) + 'px;">'
+    function ctrlsHtml(b, ic, bg, mt, flex, left) {
+      var h = '<div class="mp-ctrls" style="margin-top:' + mt + 'px;'
+        + (flex ? '-webkit-flex:1;flex:1;-webkit-align-items:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:flex;' : '')
+        + (left ? '-webkit-justify-content:flex-start;justify-content:flex-start;' : '-webkit-justify-content:center;justify-content:center;') + '">';
+      for (var k = 0; k < acts.length; k++) {
+        var act = acts[k];
+        h += '<button type="button" class="wbtn" data-mact="' + act + '" data-fid="mact:' + act + '" aria-label="' + labels[act] + '"'
+          + ' style="width:' + b + 'px;height:' + b + 'px;line-height:' + Math.max(0, b - 4) + 'px;color:' + (act === 'toggle' ? acc[0] : ink) + ';'
+          + (k < acts.length - 1 ? 'margin-right:' + bg + 'px;' : '') + '">' + iconSvg(icons[act], ic) + '</button>';
+      }
+      return h + '</div>';
+    }
+    function progHtml(mt, bh, ts, tm) {
+      return '<div class="mp-prog" style="margin-top:' + mt + 'px;">'
+        + '<div class="mp-bar" style="height:' + bh + 'px;border-radius:' + bh + 'px;background:rgba(255,255,255,.18);">'
+        + '<i style="border-radius:' + bh + 'px;background:' + acc[0] + ';"></i></div>'
+        + '<div class="mp-times" style="font-size:' + ts + 'px;line-height:1.1;margin-top:' + tm + 'px;">'
         + '<span class="mp-cur">--:--</span><span class="mp-dur">--:--</span></div>'
         + '</div>';
     }
-    var acts = m.controls === 'full' ? ['prev', 'toggle', 'next', 'stop'] : (m.controls === 'min' ? ['next', 'stop'] : []);
-    if (acts.length) {
-      var labels = { prev: 'Zurück', toggle: 'Abspielen oder Pause', next: 'Weiter', stop: 'Stopp' };
-      var icons = { prev: 'prev', toggle: playing ? 'pause' : 'play', next: 'next', stop: 'stop' };
-      html += '<div class="mp-ctrls" style="margin-top:' + Math.round(14 * s) + 'px;">';
-      for (var i = 0; i < acts.length; i++) {
-        var a = acts[i];
-        html += '<button type="button" class="wbtn" data-mact="' + a + '" data-fid="mact:' + a + '" aria-label="' + labels[a] + '"'
-          + ' style="width:' + btn + 'px;height:' + btn + 'px;line-height:' + (btn - 4) + 'px;color:' + (a === 'toggle' ? acc[0] : ink) + ';'
-          + (i < acts.length - 1 ? 'margin-right:' + btnGap + 'px;' : '') + '">' + iconSvg(icons[a], ico) + '</button>';
+
+    if (main === 'info') {
+      var btn = Math.round(52 * s), btnGap = Math.round(12 * s);
+      html = '<div class="mp-in" style="padding:' + pad + 'px;">';
+      if (m.cover === 'on') html += coverHtml(cov, rcov, gap);
+      html += '<div class="mp-info" style="' + (center ? 'text-align:center;' : '') + '">';
+      html += '<div class="mp-title" style="font-size:' + titleSize + 'px;line-height:1.2;">' + escHtml(tx.title) + '</div>';
+      html += '<div class="mp-sub" style="font-size:' + subSize + 'px;line-height:1.25;margin-top:' + Math.round(3 * s) + 'px;">'
+        + escHtml(tx.sub || '\u00a0') + '</div>';
+      if (m.progress === 'on') html += progHtml(Math.round(14 * s), barH, tSize, Math.round(7 * s));
+      if (acts.length) html += ctrlsHtml(btn, toggleIco, btnGap, Math.round(14 * s), false, !center);
+      html += '</div></div>';
+    } else {
+      /* Compact header (small cover + title) and one dominant area: big controls or big progress. */
+      var hpad = Math.min(56, Math.round(24 * s));
+      var innerW = m.w - 2 * hpad;
+      var hd = m.cover === 'on' ? Math.round(Math.min(m.h * (main === 'controls' ? 0.3 : 0.2), innerW * (main === 'controls' ? 0.26 : 0.18))) : 0;
+      var hgap = hd ? Math.round(Math.max(8, Math.min(20 * s, hd * 0.26))) : 0;
+      var headTitle = Math.max(12, Math.round(Math.min(m.h * (main === 'controls' ? 0.095 : 0.075), innerW * 0.055)));
+      var headSub = Math.max(10, Math.round(headTitle * 0.68));
+      var head = '<div class="mp-head" style="display:-webkit-box;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;'
+        + (center ? '-webkit-justify-content:center;justify-content:center;text-align:center;' : '') + '">';
+      if (hd) head += coverHtml(hd, Math.round(Math.min(22 * s, hd * 0.22)), hgap);
+      head += '<div class="mp-info" style="' + (center ? 'text-align:center;' : '') + '">'
+        + '<div class="mp-title" style="font-size:' + headTitle + 'px;line-height:1.18;">' + escHtml(tx.title) + '</div>'
+        + '<div class="mp-sub" style="font-size:' + headSub + 'px;line-height:1.22;margin-top:2px;">' + escHtml(tx.sub || '\u00a0') + '</div>'
+        + '</div></div>';
+      if (main === 'controls') {
+        var pgrH = m.progress === 'on' ? (barH + tSize + Math.round(6 * s) + Math.round(6 * s)) : 0;
+        var headH = Math.max(hd, headTitle + headSub + 6);
+        var ctrlSpace = m.h - 2 * hpad - headH - pgrH - Math.round(8 * s);
+        var gapMin = Math.max(8, Math.round(8 * s));
+        var btnFit = Math.floor(((innerW - (acts.length - 1) * gapMin) / acts.length) * 0.9);
+        var b2 = Math.max(22, Math.round(Math.min(m.h * 0.46, ctrlSpace * 0.94, btnFit)));
+        var g2 = Math.round(Math.max(8, Math.min(b2 * 0.16, innerW * 0.03)));
+        var btnFit2 = Math.floor(((innerW - (acts.length - 1) * g2) / acts.length) * 0.92);
+        if (btnFit2 < b2) b2 = Math.max(22, btnFit2);
+        toggleIco = Math.round(b2 * 0.5);
+        html = '<div class="mp-in mp-main-controls" style="padding:' + hpad + 'px;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;'
+          + '-webkit-align-items:' + (center ? 'center' : 'stretch') + ';align-items:' + (center ? 'center' : 'stretch') + ';-webkit-justify-content:space-between;justify-content:space-between;">'
+          + head
+          + ctrlsHtml(b2, toggleIco, g2, Math.round(6 * s), true, !center)
+          + (m.progress === 'on' ? progHtml(Math.round(6 * s), barH, tSize, Math.round(6 * s)) : '')
+          + '</div>';
+      } else {
+        var big = Math.max(24, Math.round(Math.min(m.h * 0.27, innerW * 0.17)));
+        var durSz = Math.max(14, Math.round(big * 0.42));
+        var b3 = Math.max(22, Math.round(Math.min(m.h * 0.18, 70 * s)));
+        var gap3 = Math.max(8, Math.round(8 * s));
+        var fitH = Math.floor(((innerW - Math.max(0, acts.length - 1) * gap3) / Math.max(1, acts.length)) * 0.8);
+        if (acts.length && fitH < b3) b3 = Math.max(22, fitH);
+        var g3 = Math.round(Math.max(8, b3 * 0.24));
+        toggleIco = Math.round(b3 * 0.5);
+        var bh3 = Math.max(barH, Math.round(m.h * 0.04));
+        html = '<div class="mp-in mp-main-progress" style="padding:' + hpad + 'px;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;align-items:stretch;">'
+          + head
+          + '<div class="mp-bigtimes" style="display:-webkit-box;display:-webkit-flex;display:flex;-webkit-align-items:baseline;align-items:baseline;-webkit-justify-content:'
+          + (center ? 'center' : 'space-between') + ';justify-content:' + (center ? 'center' : 'space-between') + ';margin-top:' + Math.round(10 * s) + 'px;">'
+          + '<span class="mp-cur" style="font-size:' + big + 'px;font-weight:800;line-height:1;letter-spacing:-1px;">--:--</span>'
+          + '<span class="mp-dur" style="font-size:' + durSz + 'px;opacity:.62;line-height:1;' + (center ? 'margin-left:' + Math.round(12 * s) + 'px;' : '') + '">--:--</span>'
+          + '</div>'
+          + '<div class="mp-prog" style="margin-top:' + Math.round(10 * s) + 'px;">'
+          + '<div class="mp-bar" style="height:' + bh3 + 'px;border-radius:' + bh3 + 'px;background:rgba(255,255,255,.18);">'
+          + '<i style="border-radius:' + bh3 + 'px;background:' + acc[0] + ';"></i></div></div>'
+          + (acts.length ? ctrlsHtml(b3, toggleIco, g3, Math.round(10 * s), true, !center) : '')
+          + '</div>';
       }
-      html += '</div>';
     }
-    html += '</div></div>';
     root.innerHTML = html;
     state.pcache = {};
     state.pToggle = playing;
-    state.pIco = ico;
+    state.pIco = toggleIco;
     updatePlayerLive(view);
   }
 
@@ -679,7 +763,7 @@
     var changed = false;
     applyPlayerRoot(mu.player);
     var psig = base + '|' + JSON.stringify([mu.player.on, mu.player.style, mu.player.ink, mu.player.accent, mu.player.radius,
-      mu.player.cover, mu.player.progress, mu.player.controls, mu.player.align, mu.player.w, mu.player.h]);
+      mu.player.cover, mu.player.progress, mu.player.controls, mu.player.align, mu.player.main, mu.player.w, mu.player.h]);
     if (mu.player.on && psig !== state.psig) {
       buildPlayer(mu.player, view);
       state.psig = psig;
@@ -699,6 +783,11 @@
 
   function musicTick() {
     if (!state.design || state.hdmiOn || document.hidden) return;
+    /* Watchdog: if the poll loop ever stalls (dropped timer, one failed render), start it again. */
+    if (musicPaired() && !state.musicPolling) {
+      var now = new Date().getTime();
+      if (now - (state.musicLastOk || 0) > 4500) { state.musicLastOk = now; scheduleMusicPoll(30); }
+    }
     var view = musicView();
     if (state.design.music.player.on) updatePlayerLive(view);
     if (state.design.music.lyrics.on && state.lpLines && state.lpLines.length && view.mode === 'track') {
@@ -1095,7 +1184,7 @@
     LS.set('musicKey', parts[1]);
     if (same && state.musicFail < 2) { scheduleMusicPoll(50); return; }
     state.musicFail = 0;
-    if (!same) state.music = null;
+    if (!same) { state.music = null; state.musicRx = 0; state.musicLastOk = 0; }
     renderMusic();
     showToast('RoomDeck Music verbunden', 3000);
     scheduleMusicPoll(50);
@@ -1184,36 +1273,37 @@
     if (document.hidden || state.musicPolling || !musicPaired()) return;
     state.musicPolling = true;
     var x = new XMLHttpRequest();
-    x.open('GET', state.musicBase + '/tvnow?k=' + encodeURIComponent(state.musicKey) + '&_=' + (new Date().getTime()), true);
-    x.timeout = 2500;
-    x.onload = function () {
+    function done(ok, obj) {
       state.musicPolling = false;
-      if (x.status === 200) {
-        var obj = null;
-        try { obj = JSON.parse(x.responseText); } catch (e) { obj = null; }
-        if (obj && typeof obj === 'object') {
-          state.musicFail = 0;
-          state.music = normalizeMusicState(obj);
-        } else {
-          state.musicFail++;
+      state.musicLastOk = new Date().getTime();
+      if (ok && obj && typeof obj === 'object') {
+        state.musicFail = 0;
+        var rx = new Date().getTime();
+        if (rx - (state.musicSkewAt || 0) > 60000) { state.musicSkew = null; state.musicSkewAt = rx; }
+        var rawTs = (obj.ts === null || obj.ts === undefined) ? 0 : Number(obj.ts);
+        if (isFinite(rawTs) && rawTs > 1000000000000) {
+          var rawOffset = rawTs - rx;
+          if (state.musicSkew === null || rawOffset > state.musicSkew) state.musicSkew = rawOffset;
         }
+        state.music = normalizeMusicState(obj);
+        state.musicRx = rx;
       } else {
         state.musicFail++;
       }
-      renderMusic();
+      /* Schedule the next poll before rendering: a render error must never stop the sync. */
       scheduleMusicPoll(1000);
-    };
-    x.onerror = x.ontimeout = function () {
-      state.musicPolling = false;
-      state.musicFail++;
-      renderMusic();
-      scheduleMusicPoll(1000);
-    };
-    try { x.send(); } catch (e) {
-      state.musicPolling = false;
-      state.musicFail++;
-      scheduleMusicPoll(1000);
+      try { renderMusic(); } catch (e) { /* keep polling */ }
+      try { musicTick(); } catch (e2) { /* ignore one bad tick */ }
     }
+    x.open('GET', state.musicBase + '/tvnow?k=' + encodeURIComponent(state.musicKey) + '&_=' + (new Date().getTime()), true);
+    x.timeout = 2500;
+    x.onload = function () {
+      var obj = null;
+      if (x.status === 200) { try { obj = JSON.parse(x.responseText); } catch (e) { obj = null; } }
+      done(x.status === 200, obj);
+    };
+    x.onerror = x.ontimeout = function () { done(false, null); };
+    try { x.send(); } catch (e) { done(false, null); }
   }
 
   // ------------------------------------------------------------------ start

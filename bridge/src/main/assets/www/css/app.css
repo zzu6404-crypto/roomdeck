@@ -467,6 +467,12 @@ input[type="text"]:focus { border-color: rgba(157,183,255,.7); background: rgba(
 .pv-music.ink-rose { color: #ffc9de; }
 .pv-music.ink-gold { color: #ffe39a; }
 .pv-music .mp-in, .pv-music .lp-in { width: 100%; height: 100%; pointer-events: none; }
+/* 4.1.0: corner grip for resizing + player main-area variants */
+.pv-rsz { position: absolute; right: 0; bottom: 0; width: 170px; height: 170px; z-index: 4; pointer-events: auto; cursor: nwse-resize; touch-action: none; }
+.pv-rsz::after { content: ""; position: absolute; right: 22px; bottom: 22px; width: 54px; height: 54px; border-right: 10px solid rgba(255,255,255,.82); border-bottom: 10px solid rgba(255,255,255,.82); border-radius: 0 0 12px 0; opacity: .9; filter: drop-shadow(0 2px 6px rgba(0,0,0,.45)); }
+.pv-music .mp-head { min-width: 0; }
+.pv-music .mp-head .mp-info { height: auto; }
+.pv-music .mp-ctrls-big .wbtn svg, .pv-music .mp-ctrls .wbtn svg { flex: none; }
 /* player */
 .pv-music .mp-in { display: flex; align-items: center; gap: calc(24px * var(--s, 1)); padding: calc(26px * var(--s, 1)); }
 .pv-music .mp-cover { flex: none; width: var(--cov, 198px); height: var(--cov, 198px); border-radius: calc(22px * var(--s, 1)); overflow: hidden; display: flex; align-items: center; justify-content: center; background: linear-gradient(145deg, #5b6cff, #b06bff 55%, #ff7ab8); box-shadow: 0 14px 34px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.3); color: rgba(255,255,255,.92); }
