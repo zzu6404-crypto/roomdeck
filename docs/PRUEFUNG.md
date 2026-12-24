@@ -1,6 +1,6 @@
 # Prüfung & Testliste
 
-Stand: Version 1.0.9 (23.12.2026). Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 1.1.0 (24.12.2026), RoomDeck Bridge 1.0.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
 
 ## Was automatisch geprüft wurde
 
@@ -12,14 +12,26 @@ Stand: Version 1.0.9 (23.12.2026). Diese Datei sagt ehrlich, was geprüft wurde 
 | Einrichtung | 10 Schritte vor/zurück, „Erledigt & weiter“, Fortschritt, „Alle 10 Schritte“, Abschluss-Dialog, Fortschritt zurücksetzen (2-Tap) | bestanden |
 | Hilfe & Extras | Hilfe-Sheet (6 Abschnitte), „Bildschirm anlassen“ (inkl. Native-Mock `setKeepScreenOn`), Tab-Wiederaufnahme beim Neustart | bestanden |
 | Fernbedienung | Steuerkreuz, OK, Home, Zurück, Tastatur (Pfeile, Enter, 1–5, Escape), Widget-Details | bestanden |
-| Export | 4 Akzente an den öffentlichen Couch-TV-Konverter (`POST /api/publish`, `op: "convert"`) | HTTP 200, `ok: true`, „It passes every couch-tv check.“, `unmapped: []`, `dropped: []` |
+| Export | 4 Akzente an den öffentlichen Couch-TV-Konverter (`POST /api/publish`, `op: \"convert\"`) | HTTP 200, `ok: true`, „It passes every couch-tv check.“, `unmapped: []`, `dropped: []` |
 | Native-Brücke | Mock-Tests: IP, Kopieren, Links, Helfer-Phasen (`progress`, `ready`, `permission`, `installer`, `error`), MB-Anzeige, Deep-Link-Fallback, Speichern/Teilen, JSON kopieren | bestanden |
 | APK | `aapt2`-Build, `apksigner verify` (v2/v3, gleicher Signer je Version), Badging (Paket, minSdk 26, targetSdk 35, Version/versionCode), Assets und DEX-Inhalt | bestanden |
 | Veröffentlichung | Release-APK heruntergeladen, SHA-256 mit lokalem Build verglichen | identisch |
 
-Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen.
+Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen. 1.1.0 ändert an RoomDeck nur die Versionsnummer; der Inhalt der Oberfläche ist der von 1.0.9.
 
-## Was nicht geprüft wurde
+### RoomDeck Bridge 1.0.0 (zweites APK im Release 1.1.0)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Protokoll (JVM) | `bridge/tools/protocol_test.py`: reine Java-Klassen gegen lokale Mock-Server (WebSocket-TVs in 4 Modi, REST, ntfy-Attrappe, UDP-Empfänger) | 42 Prüfungen bestanden: Handshake, Token, Ping→Pong, Tasten-/Text-/App-Frames, abgelehnt/Zeitüberschreitung/stiller Port, ntfy veröffentlichen + abholen (auch `since=<id>`), `/api/v2/`, App-Start, Magic-Paket (102 Bytes) |
+| Chat-Kanal | echter ntfy.sh: `POST /<thema>`, dann `GET /<thema>/json?poll=1&since=all` | HTTP 200, Nachricht mit ID und Text zurückgelesen |
+| Oberfläche | Chromium (Playwright) im Demo-Zustand (ohne Native-Schicht), 320/360/412/1024 px; Suche, IP-Prüfung, Verbinden, Kopieren, neuer Code mit Rückfrage, Trennen, Tastenfeld | keine Konsolenfehler, kein Überlauf, Schaltflächen ≥ 44 px (Tastenfeld 54, Kopieren 48, Trennen 44) |
+| APK | `scripts/build-bridge-apk.sh`, Signatur, Badging | v2/v3 mit RoomDeck-Schlüssel, `de.roomdeck.bridge`, minSdk 26, targetSdk 35, 1.0.0 / versionCode 1 |
+| Release | Bridge-APK und RoomDeck-APK heruntergeladen und per SHA-256 verglichen | identisch |
+
+**Bridge nicht geprüft:** Start auf echtem Android, Vordergrunddienst, SSDP-Suche im echten WLAN, TLS-Kopplung und „Zulassen“ am TV, Wirkung der Tasten am TV, App-Start, Text-Eingabe, Wake-on-LAN, Berechtigungsdialog für Benachrichtigungen, kompletter Ablauf mit einem echten Assistenten-Turn.
+
+## Was nicht geprüft wurde (RoomDeck)
 
 Es gab **kein echtes Android-Handy, keinen Emulator und keinen Samsung-TV**. Deshalb sind diese Punkte nur gebaut, statisch geprüft oder mit Native-Mock getestet – nicht auf Gerät:
 
@@ -31,11 +43,11 @@ Es gab **kein echtes Android-Handy, keinen Emulator und keinen Samsung-TV**. Des
 - „Design speichern“ (MediaStore/Downloads), „Design teilen“ (Teilen-Menü), Zwischenablage, Vibration
 - „Bildschirm anlassen“ (`FLAG_KEEP_SCREEN_ON`), Schnellverknüpfungen (App-Symbol lange drücken), WebView-Neustart nach Absturz, Fehlerseite „Neu laden“
 
-## Testliste für das echte Handy
+## Testliste für das echte Handy – RoomDeck
 
 Wenn du die APK installiert hast, sind das die schnellsten Proben (ca. 5 Minuten):
 
-1. **Info-Tab öffnen** → bei „Version“ muss `1.0.9` stehen, Modus „Android-App“.
+1. **Info-Tab öffnen** → bei „Version“ muss `1.1.0` stehen, Modus „Android-App“.
 2. **Schritt 1** → IP wird angezeigt (nicht leer, keine `127.…`), „IP kopieren“ zeigt eine Meldung.
 3. **Schritt 2** → „Laden & installieren“: Fortschritt in Prozent und MB, danach SHA-256-Prüfung und Android-Installer. Falls „Unbekannte Apps installieren“ fehlt: erlauben, zurück zu RoomDeck – der Installer öffnet sich von selbst.
 4. **Schritt 5** → „Couch TV in Apps2Samsung öffnen“ → Apps2Samsung startet mit der Couch-TV-Quelle. Kommt nur „Link nicht angenommen“, ist die App offen und der WGT-Link kopiert.
@@ -45,3 +57,13 @@ Wenn du die APK installiert hast, sind das die schnellsten Proben (ca. 5 Minuten
 8. **Einrichten, App schließen, neu öffnen** → die App landet wieder bei deinem Schritt.
 
 Wenn etwas nicht klappt: In der Einrichtung unten auf „Hilfe & Fehlersuche“ tippen oder die Beobachtung notieren (Schritt, Meldung auf dem Bildschirm).
+
+## Testliste für RoomDeck Bridge
+
+1. **App öffnen** → Benachrichtigung „RoomDeck Bridge ist bereit“ erscheint (bei Android 13+ Benachrichtigungen erlauben). Oben steht ein 10-stelliger Code.
+2. **„Fernseher suchen“** → der eigene Samsung-TV erscheint in der Liste (TV an, gleiches WLAN). Sonst IP von Hand eintippen.
+3. **TV antippen** → am TV erscheint die Frage nach der Fernbedienungsfreigabe; mit der TV-Fernbedienung **Zulassen** wählen. Danach zeigt die App „TV verbunden“ und den TV-Namen.
+4. **Tasten testen** → Lauter/Leiser und OK reagieren am TV.
+5. **Chat** → Code in den Chat schicken und z. B. „Mach lauter“ sagen. Wenn die Antwort „OK“ meldet, die Lautstärke am TV aber gleich bleibt, notieren was in der App unter „Zuletzt“ steht.
+6. **Hintergrund** → Home drücken, 1 Minute warten, dann einen Chat-Befehl senden. Klappt es nicht, in den Android-Einstellungen die Akku-Optimierung für RoomDeck Bridge auf „Nicht einschränken“ stellen.
+7. **Power an** → „Mach den Fernseher an“ testen; am TV muss Einstellungen → Allgemein → Netzwerk → Expert Settings → „Power On with Mobile“ an sein.

@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private volatile boolean helperDownloadRunning = false;
     private volatile File pendingInstallApk = null;
-    private String appVersion = "1.0.9";
+    private String appVersion = "1.1.0";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override

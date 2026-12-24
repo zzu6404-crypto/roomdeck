@@ -27,6 +27,12 @@ RoomDeck ist ein unabhängiges Projekt und steht in keiner Verbindung zu Couch T
 - Die drei Szenenbilder `scene-lake.jpg`, `scene-clouds.jpg` und `scene-coast.jpg` sowie das App-Icon sind eigene, für dieses Projekt erzeugte Motive.
 - Die Symbole im TV-Design (Spiele-Kacheln, Batterie-Ringe, App-Kacheln) und die Schritt-Illustrationen sind eigene, vereinfachte Zeichnungen. Markennamen wie Xbox Cloud, GeForce NOW, Steam Link, Twitch, YouTube, Crunchyroll, Netflix, Spotify und Stremio werden nur beschreibend genannt, um das nachgebaute Design wiederzugeben.
 
+## RoomDeck Bridge – Vorbilder und Dienste
+
+- **Couch TV Bridge** (`Seagey/couch-tv`, MIT, Copyright (c) 2026 Seagey): Die Datei `bridge/samsung.py` diente als Vorlage für die Tastenliste, den Kopplungsablauf mit Token, App-Start, Text-Eingabe und Wake-on-LAN. Es wurde kein Code kopiert; RoomDeck Bridge ist eine eigene Java-Implementierung.
+- **ThroughTheWind/zapper** (`docs/research/tv-remote-protocols.md`) und **pkapteijn/samsungtv-rc**: öffentliche Protokollbeschreibungen als Gegenprüfung (Ports, Nachrichtenformat). Kein Code übernommen.
+- **ntfy.sh** (binwiederhier/ntfy): öffentlicher Nachrichtendienst, nur als Dienst genutzt (Veröffentlichen und Abholen per HTTP), kein Code und kein SDK eingebaut.
+
 ## Android / Android SDK
 
 RoomDeck nutzt ausschließlich die Android-Standard-APIs. Das APK enthält keine Bibliotheken von Drittanbietern außer den genannten Schriftdateien und eigenen Bildern.

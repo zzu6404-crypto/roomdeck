@@ -1,0 +1,425 @@
+package de.roomdeck.bridge;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.os.Build;
+import android.os.IBinder;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.LinkedBlockingQueue;
+
+/**
+ * Foreground service: keeps the bridge alive while the app is not on screen.
+ * Two threads:
+ *  - poller: polls the ntfy topic for chat commands from the assistant
+ *  - worker: executes commands on the TV (WebSocket keys, REST app launch, Wake-on-LAN)
+ *    and publishes a short RDACK back to the topic.
+ */
+public class BridgeService extends Service {
+    private static final String CHANNEL = "bridge";
+    private static final int NOTIF_ID = 1;
+    private static volatile BridgeService instance;
+
+    private final LinkedBlockingQueue<String> tasks = new LinkedBlockingQueue<>();
+    private volatile boolean running = true;
+    private volatile TvLink link;
+    private Thread poller;
+    private Thread worker;
+
+    public static void submit(String task) {
+        BridgeService s = instance;
+        if (s != null) s.tasks.offer(task);
+    }
+
+    public static boolean isRunning() {
+        return instance != null;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        instance = this;
+        BridgeState.load(this);
+        createChannel();
+        startForeground(NOTIF_ID, buildNotification());
+        running = true;
+        if (!BridgeState.tvIp.isEmpty()) tasks.offer("local:connect");
+        poller = new Thread(new Runnable() { public void run() { pollLoop(); } }, "Bridge-poll");
+        poller.setDaemon(true);
+        poller.start();
+        worker = new Thread(new Runnable() { public void run() { workLoop(); } }, "Bridge-work");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && "STOP".equals(intent.getAction())) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        running = false;
+        instance = null;
+        closeLink();
+        if (poller != null) poller.interrupt();
+        if (worker != null) worker.interrupt();
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    // Notification
+    // ------------------------------------------------------------------
+    private void createChannel() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "RoomDeck Bridge", NotificationManager.IMPORTANCE_LOW);
+        ch.setDescription("Zeigt an, dass RoomDeck Bridge Chat-Befehle empfängt.");
+        ch.setShowBadge(false);
+        nm.createNotificationChannel(ch);
+    }
+
+    private Notification buildNotification() {
+        Intent open = new Intent(this, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_bridge)
+                .setContentTitle("RoomDeck Bridge ist bereit")
+                .setContentText("Wartet auf Befehle aus dem Chat")
+                .setContentIntent(pi)
+                .setOngoing(true)
+                .setShowWhen(false)
+                .build();
+    }
+
+    // ------------------------------------------------------------------
+    // Chat link (ntfy)
+    // ------------------------------------------------------------------
+    private void pollLoop() {
+        while (running) {
+            try {
+                String since = BridgeState.relaySince;
+                if (since == null || since.isEmpty()) {
+                    since = String.valueOf(System.currentTimeMillis() / 1000L - 3);
+                    BridgeState.saveSince(since);
+                }
+                List<Ntfy.Message> msgs = Ntfy.poll(Ntfy.BASE, BridgeState.topic(), since, 3000);
+                BridgeState.relayOk = true;
+                boolean got = false;
+                for (Ntfy.Message m : msgs) {
+                    if (!m.id.isEmpty()) BridgeState.saveSince(m.id);
+                    if ("message".equals(m.event) && !m.message.isEmpty()) {
+                        tasks.offer(m.message);
+                        got = true;
+                    }
+                }
+                if (!got) Thread.sleep(1200);
+            } catch (InterruptedException e) {
+                return;
+            } catch (Exception e) {
+                BridgeState.relayOk = false;
+                try { Thread.sleep(4000); } catch (InterruptedException ie) { return; }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Worker
+    // ------------------------------------------------------------------
+    private void workLoop() {
+        while (running) {
+            String task;
+            try {
+                task = tasks.take();
+            } catch (InterruptedException e) {
+                return;
+            }
+            try {
+                handle(task);
+            } catch (Exception e) {
+                BridgeState.addLog("Fehler: " + TvLink.shortErr(e));
+            }
+        }
+    }
+
+    private void handle(String task) {
+        if (task == null) return;
+        task = task.trim();
+        if (task.isEmpty()) return;
+
+        if (task.startsWith("local:")) {
+            String rest = task.substring(6);
+            if (rest.equals("connect")) {
+                ensureLink(60000);
+            } else if (rest.equals("disconnect")) {
+                closeLink();
+                setWs(BridgeState.WS_OFF, "Getrennt");
+            } else if (rest.startsWith("key:")) {
+                String kc = TvProtocol.keyCode(rest.substring(4));
+                if (kc == null) return;
+                if (ensureLink(25000)) {
+                    try {
+                        link.send(TvProtocol.keyMessage(kc));
+                        BridgeState.addLog("Taste " + kc);
+                    } catch (Exception e) {
+                        closeLink();
+                        setWs(BridgeState.WS_ERROR, "Senden fehlgeschlagen");
+                    }
+                }
+            }
+            return;
+        }
+
+        if (!task.startsWith("#")) return;
+        int sp = task.indexOf(' ');
+        if (sp < 2) return;
+        long seq;
+        try {
+            seq = Long.parseLong(task.substring(1, sp));
+        } catch (Exception e) {
+            return;
+        }
+        if (seq <= BridgeState.lastSeq) return;   // replay guard: every command runs at most once
+        BridgeState.saveSeq(seq);
+
+        String line = task.substring(sp + 1).trim();
+        if (line.isEmpty()) {
+            ack(seq, false, "Leerer Befehl");
+            return;
+        }
+        int s2 = line.indexOf(' ');
+        String cmd = (s2 < 0 ? line : line.substring(0, s2)).toLowerCase(Locale.ROOT);
+        String arg = s2 < 0 ? "" : line.substring(s2 + 1).trim();
+        BridgeState.addLog("Chat: " + line);
+
+        switch (cmd) {
+            case "key":
+            case "press":
+            case "drueck":
+            case "drück": {
+                String code = TvProtocol.keyCode(arg);
+                if (code == null) ack(seq, false, "Unbekannte Taste: " + arg);
+                else ackKey(seq, code);
+                break;
+            }
+            case "app":
+            case "open":
+            case "oeffne":
+            case "öffne":
+            case "start":
+            case "launch": {
+                openApp(seq, arg);
+                break;
+            }
+            case "text":
+            case "type":
+            case "input":
+            case "say":
+            case "tippe":
+            case "schreib": {
+                if (arg.isEmpty()) { ack(seq, false, "Kein Text angegeben"); break; }
+                if (!ensureLink(25000)) { ack(seq, false, "Keine Verbindung: " + BridgeState.wsDetail); break; }
+                try {
+                    link.send(TvProtocol.textMessage(arg));
+                    link.send(TvProtocol.textEndMessage());
+                    ack(seq, true, "Text gesendet");
+                } catch (Exception e) {
+                    closeLink();
+                    ack(seq, false, "Senden fehlgeschlagen");
+                }
+                break;
+            }
+            case "wake":
+            case "on":
+            case "an":
+            case "einschalten":
+            case "aufwachen": {
+                boolean ok = SamsungRest.wakeOnLan(BridgeState.tvMac, BridgeState.tvIp);
+                ack(seq, ok, ok ? "Aufwach-Paket gesendet" : "Keine MAC-Adresse bekannt – den TV zuerst einmal verbinden");
+                break;
+            }
+            case "off":
+            case "aus":
+            case "poweroff":
+            case "ausschalten": {
+                ackKey(seq, "KEY_POWER");
+                break;
+            }
+            case "reconnect": {
+                closeLink();
+                boolean ok = ensureLink(30000);
+                ack(seq, ok, ok ? "Verbunden mit " + tvLabel() : BridgeState.wsDetail);
+                break;
+            }
+            case "status": {
+                boolean connected = link != null && link.isOpen();
+                ack(seq, true, "tv=" + (BridgeState.tvName.isEmpty() ? "?" : BridgeState.tvName)
+                        + "; ip=" + (BridgeState.tvIp.isEmpty() ? "-" : BridgeState.tvIp)
+                        + "; ws=" + (connected ? "1" : "0")
+                        + "; power=" + (BridgeState.power.isEmpty() ? "?" : BridgeState.power)
+                        + "; tv_online=" + (BridgeState.ws == BridgeState.WS_CONNECTED || connected ? "1" : "0")
+                        + "; relay=1");
+                break;
+            }
+            default: {
+                String code = TvProtocol.keyCode(cmd);
+                if (code != null) ackKey(seq, code);
+                else ack(seq, false, "Unbekannter Befehl: " + cmd);
+            }
+        }
+    }
+
+    private void ackKey(long seq, String code) {
+        if (!ensureLink(25000)) {
+            ack(seq, false, "Keine Verbindung: " + BridgeState.wsDetail);
+            return;
+        }
+        try {
+            link.send(TvProtocol.keyMessage(code));
+            ack(seq, true, "Taste " + code + " gesendet");
+        } catch (Exception e) {
+            closeLink();
+            ack(seq, false, "Senden fehlgeschlagen – bitte nochmal probieren");
+        }
+    }
+
+    private void openApp(long seq, String arg) {
+        List<String> ids = TvProtocol.appIds(arg);
+        if (ids.isEmpty()) {
+            ack(seq, false, "App unbekannt: " + arg);
+            return;
+        }
+        boolean launched = false;
+        String used = "";
+        for (String id : ids) {
+            if (SamsungRest.launchApp(BridgeState.tvIp, id)) {
+                launched = true;
+                used = id;
+                break;
+            }
+        }
+        if (!launched && ensureLink(12000)) {
+            for (String id : ids) {
+                try {
+                    link.send(TvProtocol.launchMessage(id));
+                    launched = true;
+                    used = id;
+                    break;
+                } catch (Exception e) {
+                    break;
+                }
+            }
+        }
+        if (launched) ack(seq, true, "App geöffnet: " + arg + " (" + used + ")");
+        else ack(seq, false, "App konnte nicht geöffnet werden" + (BridgeState.wsDetail.isEmpty() ? "" : ": " + BridgeState.wsDetail));
+    }
+
+    private void ack(long seq, boolean ok, String detail) {
+        String d = detail == null ? "" : detail.replace('\n', ' ').replace('\r', ' ').trim();
+        Ntfy.publish(Ntfy.BASE, BridgeState.topic(), "RDACK " + seq + (ok ? " OK " : " ERR ") + d);
+        BridgeState.addLog("Antwort: " + (ok ? "OK" : "FEHLER") + " " + d);
+    }
+
+    // ------------------------------------------------------------------
+    // TV connection
+    // ------------------------------------------------------------------
+    private String tvLabel() {
+        if (!BridgeState.tvName.isEmpty()) return BridgeState.tvName;
+        return BridgeState.tvIp;
+    }
+
+    private synchronized void setWs(int state, String detail) {
+        BridgeState.ws = state;
+        BridgeState.wsDetail = detail == null ? "" : detail;
+    }
+
+    private synchronized void onLinkClosed(TvLink l, String reason) {
+        if (link == l) {
+            link = null;
+            if (running) setWs(BridgeState.WS_ERROR, "TV-Verbindung beendet: " + reason);
+        }
+    }
+
+    private TvLink connectOnce(String ip, String token, boolean secure, int port, int allowMs, String[] err, String[] kind) {
+        final TvLink l = new TvLink();
+        TvLink.Listener lis = new TvLink.Listener() {
+            public void onText(String message) { }
+            public void onClosed(String reason) { onLinkClosed(l, reason); }
+        };
+        TvLink.Result r = l.connect(ip, port, secure, TvProtocol.remotePath(TvProtocol.APP_NAME, token), allowMs, lis);
+        if (r.ok) return l;
+        err[0] = r.error;
+        kind[0] = r.kind;
+        return null;
+    }
+
+    /** Opens the remote channel if needed. Waits for the "Allow" prompt on the TV when no token is known. */
+    private synchronized boolean ensureLink(int allowMs) {
+        if (link != null && link.isOpen()) return true;
+        String ip = BridgeState.tvIp;
+        if (ip == null || ip.isEmpty()) {
+            setWs(BridgeState.WS_ERROR, "Kein Fernseher eingetragen");
+            return false;
+        }
+        String token = BridgeState.token(ip);
+        if (token.isEmpty()) setWs(BridgeState.WS_WAITING, "Wartet auf „Zulassen“ am TV …");
+        else setWs(BridgeState.WS_CONNECTING, "Verbinde mit " + ip + " …");
+        String[] err = new String[1];
+        String[] kind = new String[1];
+        TvLink l = connectOnce(ip, token, true, 8002, allowMs, err, kind);
+        if (l == null && "connect".equals(kind[0])) {
+            // Very old TVs (2016/2017) only speak plain WebSocket on 8001.
+            l = connectOnce(ip, token, false, 8001, allowMs, err, kind);
+        }
+        if (l == null) {
+            boolean waiting = "timeout".equals(kind[0]);
+            setWs(waiting ? BridgeState.WS_WAITING : BridgeState.WS_ERROR, err[0]);
+            BridgeState.addLog("TV: " + err[0]);
+            return false;
+        }
+        link = l;
+        if (l.token != null && !l.token.isEmpty()) BridgeState.saveToken(ip, l.token);
+        setWs(BridgeState.WS_CONNECTED, "Verbunden");
+        BridgeState.addLog("TV verbunden (" + ip + ")");
+        readInfo(ip);
+        return true;
+    }
+
+    private synchronized void closeLink() {
+        TvLink l = link;
+        link = null;
+        if (l != null) l.close();
+    }
+
+    /** Reads name, model, MAC and power state from GET /api/v2/ (no pairing needed). */
+    private void readInfo(String ip) {
+        try {
+            String body = SamsungRest.get("http://" + ip + ":8001/api/v2/", 3000);
+            if (body == null) return;
+            String name = Json.str(body, "name");
+            String model = Json.str(body, "modelName");
+            String mac = Json.str(body, "wifiMac");
+            String ps = Json.str(body, "PowerState");
+            if (name != null && !name.isEmpty()) BridgeState.tvName = name;
+            if (model != null) BridgeState.tvModel = model;
+            if (mac != null && !mac.isEmpty()) BridgeState.tvMac = mac;
+            if (ps != null) BridgeState.power = ps;
+            BridgeState.saveTv();
+        } catch (Exception ignored) { }
+    }
+}

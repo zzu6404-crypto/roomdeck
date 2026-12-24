@@ -64,11 +64,11 @@ Diese Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium
 
 ## Download
 
-Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.9.apk`** (etwa 482 KB). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die APKs liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.1.0.apk`** (etwa 482 KB) und **`RoomDeck-Bridge-1.0.0.apk`** (etwa 130 KB, siehe [RoomDeck Bridge](#roomdeck-bridge--fernbedienung-aus-dem-chat)). Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
-1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.0.9.apk` herunter.
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.1.0.apk` herunter.
 2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
 3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
 4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
@@ -85,7 +85,27 @@ Die APK liegt **nur** unter [Releases](../../releases/latest): **`RoomDeck-1.0.9
 
 ---
 
+---
+
+## RoomDeck Bridge – Fernbedienung aus dem Chat
+
+Seit 1.1.0 liegt im selben Release eine zweite APK: **RoomDeck Bridge** (`RoomDeck-Bridge-1.0.0.apk`). Sie macht das Handy zur Fernbedienung für deinen Samsung-TV und verknüpft es mit dem Chat:
+
+1. Bridge installieren und öffnen. Handy und TV müssen im gleichen WLAN sein.
+2. „Fernseher suchen“ tippen (oder die IP des TVs eintippen) und verbinden. Beim ersten Mal fragt der TV nach **Zulassen** – mit der Fernbedienung bestätigen.
+3. Der Code auf dem Bildschirm ist der Schlüssel: Schick ihn im Chat.
+4. Jetzt reicht „Mach lauter“, „Drück OK“, „Öffne YouTube“, „Mach den Fernseher aus“. Die App bleibt im Hintergrund aktiv (Benachrichtigung „RoomDeck Bridge ist bereit“) und führt Befehle in wenigen Sekunden aus.
+
+Kein USB-Kabel, kein Entwicklermodus: Die App nutzt denselben Netzwerk-Remote-Kanal wie Samsungs eigene Fernbedienungs-Apps (Tizen 2016+). Befehle laufen über den kostenlosen Dienst ntfy.sh; der zufällige Code ist der Schlüssel. Lässt sich der TV nicht einschalten, fehlt am TV meist „Power On with Mobile“. Details, Protokoll, Reverse Engineering und Grenzen: [docs/BRIDGE.md](docs/BRIDGE.md).
+
+---
+
 ### Änderungen
+
+**1.1.0**
+- Neue App **RoomDeck Bridge** als zweites APK im selben Release: Samsung-TV über WLAN fernbedienen, Befehle aus dem Chat ausführen (Tasten, Apps öffnen, Text tippen, Power, Wake-on-LAN). Kein USB-Kabel, kein Entwicklermodus.
+- RoomDeck selbst: nur die Versionsnummer ist neu, der Inhalt ist der von 1.0.9.
+- Bridge-Protokoll offline gegen Mock-Server getestet, Oberfläche im Browser geprüft; auf echtem Handy/TV noch nicht getestet. Details: [docs/BRIDGE.md](docs/BRIDGE.md).
 
 **1.0.9**
 - WebView beachtet jetzt das Viewport-Meta der Seite (`setUseWideViewPort(true)`): gleiche Layoutbreite und Skalierung auf jedem Gerät.
@@ -168,7 +188,9 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
 bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.0.9.apk (signiert, geprüft)
+# ergibt dist/RoomDeck-1.1.0.apk (signiert, geprüft)
+VERSION_NAME=1.0.0 VERSION_CODE=1 bash scripts/build-bridge-apk.sh
+# ergibt dist/RoomDeck-Bridge-1.0.0.apk
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).

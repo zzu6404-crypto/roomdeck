@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>RoomDeck Bridge</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">RD</span>
+    <div class="brandtext">
+      <strong>RoomDeck Bridge</strong>
+      <span class="ver" id="ver">1.0.0</span>
+    </div>
+  </div>
+  <span class="chip" id="chip" role="status" aria-live="polite">Startet …</span>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="h-tv">
+    <p class="kicker">Schritt 1</p>
+    <h2 id="h-tv">Fernseher verbinden</h2>
+    <p class="lead">Handy und Samsung-TV müssen im gleichen WLAN sein. Ein Kabel brauchst du nicht.</p>
+    <div class="row">
+      <button class="btn" id="btn-find" type="button">Fernseher suchen</button>
+    </div>
+    <p class="hint" id="find-hint" aria-live="polite"></p>
+    <ul class="found" id="found"></ul>
+    <div class="row iprow">
+      <input id="ip" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
+             aria-label="IP-Adresse des Fernsehers" placeholder="IP von Hand, z. B. 192.168.1.50">
+      <button class="btn" id="btn-ip" type="button">Verbinden</button>
+    </div>
+    <div class="tvbox" id="tvbox" hidden>
+      <div>
+        <strong id="tvname"></strong>
+        <span id="tvmeta"></span>
+      </div>
+      <button class="btn ghost" id="btn-disc" type="button">Trennen</button>
+    </div>
+    <p class="note">Beim ersten Mal fragt der TV: <b>Zulassen</b> antippen. RoomDeck Bridge steht dort als „RoomDeck Bridge“. Die IP des TVs findest du am TV unter Einstellungen → Allgemein → Netzwerk → Netzwerkstatus.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-code">
+    <p class="kicker">Schritt 2</p>
+    <h2 id="h-code">Mit dem Chat verknüpfen</h2>
+    <p class="lead">Schick diesen Code im Chat. Dann kann der Assistent deinen Fernseher steuern, solange diese App läuft.</p>
+    <div class="codebox">
+      <span class="code" id="code" aria-label="Chat-Code">…</span>
+      <button class="btn lime" id="btn-copy" type="button">Kopieren</button>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="btn-new" type="button">Neuen Code erzeugen</button>
+    </div>
+    <p class="hint" id="relay-hint" aria-live="polite">Chat-Kanal wird geprüft …</p>
+  </section>
+
+  <section class="card" aria-labelledby="h-test">
+    <p class="kicker">Schritt 3</p>
+    <h2 id="h-test">Fernbedienung testen</h2>
+    <div class="pad">
+      <button class="btn padbtn up" type="button" data-key="up" aria-label="Hoch">▲</button>
+      <button class="btn padbtn left" type="button" data-key="left" aria-label="Links">◀</button>
+      <button class="btn padbtn ok" type="button" data-key="ok" aria-label="OK">OK</button>
+      <button class="btn padbtn right" type="button" data-key="right" aria-label="Rechts">▶</button>
+      <button class="btn padbtn down" type="button" data-key="down" aria-label="Runter">▼</button>
+    </div>
+    <div class="keys">
+      <button class="btn small" type="button" data-key="home">Home</button>
+      <button class="btn small" type="button" data-key="back">Zurück</button>
+      <button class="btn small" type="button" data-key="volup">Lauter</button>
+      <button class="btn small" type="button" data-key="voldown">Leiser</button>
+      <button class="btn small" type="button" data-key="mute">Stumm</button>
+      <button class="btn small" type="button" data-key="play">Play</button>
+      <button class="btn small" type="button" data-key="pause">Pause</button>
+      <button class="btn small" type="button" data-key="power">Power</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h-say">
+    <h2 id="h-say">Was du im Chat sagen kannst</h2>
+    <ul class="say">
+      <li>„Mach lauter“ · „Mach leiser“ · „Stumm“</li>
+      <li>„Drück OK“ · „Geh zurück“ · „Mach Home“</li>
+      <li>„Öffne YouTube“ · „Netflix“ · „Prime Video“ · „Disney+“ · „Apple TV“</li>
+      <li>„Gib Hallo ein“ (wenn am TV ein Textfeld offen ist)</li>
+      <li>„Mach den Fernseher aus“ · „Mach den Fernseher an“ (nur mit „Power On with Mobile“ am TV)</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="h-log">
+    <h2 id="h-log">Zuletzt</h2>
+    <ul class="log" id="log"></ul>
+  </section>
+
+  <p class="foot">RoomDeck Bridge <span id="ver2">1.0.0</span> · Steuert Samsung-TVs (Tizen, 2016+) über das WLAN. Kein USB, kein Entwicklermodus. Befehle laufen über den öffentlichen Dienst ntfy.sh; der Code ist dein Schlüssel.</p>
+</main>
+
+<script src="js/app.js"></script>
+</body>
+</html>

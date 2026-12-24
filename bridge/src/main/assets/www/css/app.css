@@ -1,0 +1,138 @@
+/* RoomDeck Bridge 1.0.0 – local control panel. Dark green shell, paper cards, lime accent. */
+:root {
+  --bg: #0D1811;
+  --paper: #FBFAF7;
+  --lime: #9CFF8F;
+  --ink: #14131A;
+  --muted: #5A5763;
+  --line: #CFCBC0;
+  --green: #2E6B28;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--paper);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  max-width: 720px; margin: 0 auto; padding: 16px 16px 6px;
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logo {
+  width: 36px; height: 36px; border-radius: 10px; background: var(--lime); color: var(--ink);
+  font-weight: 900; font-size: 15px; display: inline-flex; align-items: center; justify-content: center;
+  letter-spacing: .02em; flex: none;
+}
+.brandtext { display: flex; flex-direction: column; min-width: 0; }
+.brandtext strong { font-size: 16px; line-height: 1.2; }
+.ver { font-size: 12px; color: #8FA398; }
+.chip {
+  flex: none; font-size: 12.5px; font-weight: 700; padding: 7px 12px; border-radius: 999px;
+  background: #22332A; color: #D7E3DC; white-space: nowrap;
+}
+.chip.ok { background: var(--lime); color: var(--ink); }
+.chip.wait { background: #3A3320; color: #FFE08A; }
+.chip.err { background: #3A2420; color: #FFB4A6; }
+
+main {
+  max-width: 720px; margin: 0 auto; padding: 8px 16px 36px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.card {
+  background: var(--paper); color: var(--ink); border-radius: 18px; padding: 18px 16px;
+}
+.kicker {
+  margin: 0 0 4px; font-size: 11.5px; font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--green);
+}
+h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.2; }
+.lead { margin: 0 0 12px; font-size: 15px; line-height: 1.45; color: #3C3A45; }
+.hint { margin: 8px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+.note {
+  margin: 12px 0 0; font-size: 13.5px; line-height: 1.45; color: #3F3D49;
+  background: #F0EEE8; border-radius: 12px; padding: 10px 12px;
+}
+.row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+
+button { font: inherit; }
+.btn {
+  appearance: none; border: 0; cursor: pointer; border-radius: 12px;
+  min-height: 48px; padding: 0 18px; font-weight: 700; font-size: 15px;
+  background: var(--ink); color: var(--paper);
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: transform .06s ease, background-color .15s ease;
+}
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+.btn.lime { background: var(--lime); color: var(--ink); border: 1.5px solid var(--ink); }
+.btn.small { min-height: 48px; background: #FFFFFF; color: var(--ink); border: 1.5px solid var(--line); font-size: 14px; padding: 0 10px; }
+
+.found { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.found li button {
+  width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  text-align: left; background: #FFFFFF; border: 1.5px solid #DAD6CC; border-radius: 12px;
+  padding: 10px 12px; cursor: pointer; color: var(--ink);
+}
+.found li button:active { background: #F0EEE8; }
+.found strong { display: block; font-size: 15px; }
+.found span { font-size: 12.5px; color: #6A6772; }
+.found em { font-style: normal; font-weight: 800; color: var(--green); font-size: 13px; flex: none; }
+
+.iprow input {
+  flex: 1; min-width: 0; height: 48px; border-radius: 12px; border: 1.5px solid var(--line);
+  padding: 0 12px; font-size: 16px; font-family: inherit; background: #FFFFFF; color: var(--ink);
+}
+.iprow .btn { flex: none; }
+
+.tvbox {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  background: #EAF7E6; border: 1.5px solid #B7E5AC;
+}
+.tvbox[hidden] { display: none; }
+.tvbox strong { display: block; font-size: 15px; }
+.tvbox span { font-size: 12.5px; color: #3C5A44; }
+.tvbox .btn.ghost { min-height: 44px; padding: 0 14px; background: transparent; }
+.tvbox.warn { background: #FBF3DF; border-color: #EBD79A; }
+.tvbox.bad { background: #FBEAE6; border-color: #F0B9AD; }
+
+.codebox {
+  display: flex; align-items: center; gap: 10px; margin-top: 4px;
+  background: var(--bg); border-radius: 14px; padding: 12px 12px 12px 16px;
+}
+.code {
+  flex: 1; min-width: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: clamp(19px, 6vw, 28px); font-weight: 700; letter-spacing: .12em; color: var(--lime);
+  overflow-wrap: anywhere;
+}
+.codebox .btn { flex: none; padding: 0 14px; }
+
+.pad {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 280px;
+  margin: 6px auto 12px;
+  grid-template-areas: ". up ." "left ok right" ". down .";
+}
+.pad .up { grid-area: up; } .pad .down { grid-area: down; } .pad .left { grid-area: left; }
+.pad .right { grid-area: right; } .pad .ok { grid-area: ok; }
+.padbtn { min-height: 54px; font-size: 19px; padding: 0; border-radius: 14px; }
+.padbtn.ok { background: var(--lime); color: var(--ink); border: 1.5px solid var(--ink); }
+.keys { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 600px) { .keys { grid-template-columns: repeat(4, 1fr); } }
+
+.say { margin: 0; padding-left: 18px; font-size: 14.5px; line-height: 1.55; color: #2E2C36; }
+.say li { margin: 2px 0; }
+.log { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #3C3A45; }
+.log li { overflow-wrap: anywhere; }
+.log li:first-child { color: var(--ink); font-weight: 600; }
+.foot { margin: 2px 6px 0; text-align: center; font-size: 12.5px; line-height: 1.5; color: #8FA398; }
+
+button:focus-visible, input:focus-visible { outline: 3px solid #6FBF63; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
