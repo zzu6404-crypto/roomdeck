@@ -398,7 +398,10 @@ public class MainActivity extends Activity {
                     + ",\"lanOn\":" + (LanServer.isRunning() && port > 0 ? 1 : 0)
                     + ",\"sending\":" + (StudioStore.sending ? 1 : 0)
                     + ",\"sendMsg\":\"" + Json.esc(StudioStore.sendMsg)
-                    + "\",\"ps5Msg\":\"" + Json.esc(StudioStore.ps5Msg) + "\"}";
+                    + "\",\"ps5Msg\":\"" + Json.esc(StudioStore.ps5Msg)
+                    + "\",\"tvApps\":\"" + Json.esc(StudioStore.tvAppsJson)
+                    + "\",\"tvAppsBusy\":" + (StudioStore.tvAppsBusy ? 1 : 0)
+                    + ",\"tvAppsMsg\":\"" + Json.esc(StudioStore.tvAppsMsg) + "\"}";
         }
 
         @JavascriptInterface
@@ -520,6 +523,22 @@ public class MainActivity extends Activity {
                     }
                 }
             }, "Studio-ps5").start();
+        }
+
+        /** Asks the TV (over the paired remote channel) for its installed apps. */
+        @JavascriptInterface
+        public boolean tvApps() {
+            StudioStore.load(MainActivity.this);
+            if (!BridgeService.isRunning()) {
+                StudioStore.tvAppsBusy = false;
+                StudioStore.tvAppsMsg = "Der Hintergrunddienst startet noch – gleich nochmal tippen.";
+                return false;
+            }
+            StudioStore.tvAppsJson = "";
+            StudioStore.tvAppsBusy = true;
+            StudioStore.tvAppsMsg = "Suche Apps auf dem Fernseher …";
+            BridgeService.submit("local:tvapps");
+            return true;
         }
     }
 

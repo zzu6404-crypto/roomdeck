@@ -39,6 +39,10 @@ public final class TvProtocol {
         add("mute", "KEY_MUTE"); add("stumm", "KEY_MUTE");
         add("power", "KEY_POWER");
         add("menu", "KEY_MENU"); add("einstellungen", "KEY_MENU"); add("settings", "KEY_MENU"); add("tools", "KEY_TOOLS");
+        add("pmode", "KEY_PMODE"); add("picture_mode", "KEY_PMODE"); add("bildmodus", "KEY_PMODE");
+        add("psize", "KEY_PICTURE_SIZE"); add("picture_size", "KEY_PICTURE_SIZE"); add("bildformat", "KEY_PICTURE_SIZE");
+        add("ambient", "KEY_AMBIENT"); add("art_mode", "KEY_AMBIENT"); add("artmode", "KEY_AMBIENT"); add("art mode", "KEY_AMBIENT"); add("art", "KEY_AMBIENT");
+        add("caption", "KEY_CAPTION"); add("subtitle", "KEY_CAPTION"); add("untertitel", "KEY_CAPTION");
         add("source", "KEY_SOURCE"); add("quelle", "KEY_SOURCE"); add("input", "KEY_SOURCE");
         add("exit", "KEY_EXIT"); add("info", "KEY_INFO"); add("guide", "KEY_GUIDE");
         add("chup", "KEY_CHUP"); add("channel_up", "KEY_CHUP");
@@ -165,6 +169,11 @@ public final class TvProtocol {
     public static String launchMessage(String appId) {
         return "{\"method\":\"ms.channel.emit\",\"params\":{\"event\":\"ed.apps.launch\",\"to\":\"host\",\"data\":{\"appId\":\""
                 + Json.esc(appId) + "\",\"action_type\":\"DEEP_LINK\",\"metaTag\":\"\"}}}";
+    }
+
+    /** Asks the TV to send its installed app list on the remote channel (older Tizen sets answer). */
+    public static String appsListMessage() {
+        return "{\"method\":\"ms.channel.emit\",\"params\":{\"event\":\"ed.installedApp.get\",\"to\":\"host\"}}";
     }
 
     /** Path + query of the remote channel. The name is base64, then URL encoded. */

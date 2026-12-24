@@ -1,6 +1,6 @@
 # Prüfung & Testliste
 
-Stand: Version 1.3.0 (24.12.2026), RoomDeck Studio 2.1.0, RoomDeck TV 1.1.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 2.0.0 (24.12.2026), RoomDeck Studio 3.0.0, RoomDeck TV 2.0.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
 
 ## Was automatisch geprüft wurde
 
@@ -18,6 +18,30 @@ Stand: Version 1.3.0 (24.12.2026), RoomDeck Studio 2.1.0, RoomDeck TV 1.1.0. Die
 | Veröffentlichung | Release-APK heruntergeladen, SHA-256 mit lokalem Build verglichen | identisch |
 
 Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen. 1.1.0 ändert an RoomDeck nur die Versionsnummer; der Inhalt der Oberfläche ist der von 1.0.9.
+
+### RoomDeck Studio 3.0.0 & RoomDeck TV 2.0.0 (Release 2.0.0)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Syntax | `node --check` für `tv/js/tv.js`, `bridge/src/main/assets/www/js/app.js`, `scratch/test.js` | bestanden |
+| Vorschau (Browser) | Chromium (Playwright), 390 × 844 bei 2-facher Pixeldichte, Demo-Native-Schicht: Live-Vorschau mit Uhrzeit/Datum, **Uhr mit Mauszeiger im Bild ziehen** (Position px im 1920×1080-Bild), **Datum ziehen**, Größenregler (Uhr 150 % → `scale(1.5)`, Datum 140 %), „Uhr & Datum zurücksetzen“ → 96/62/1 und 96/240/1; neue Regler Hintergrund (Glut), 12 h, Sekunden, Datum „Zahlen“, Abdunkeln stark, Textfarbe Gold, Kachelgröße klein, Ausrichtung Mitte, TV-Code aus; Vorschau zeigt Klassen/Positionen/Texte passend; Uhr aus/on | bestanden |
+| TV-Menüs + App-Liste (Browser, Demo) | Klicks auf Bildmodus/Bildformat/Art Mode senden `pmode`, `psize`, `ambient` an die Demo-Brücke, Hinweis nennt das Menü; „Apps vom TV laden“ → 5 Chips, Tipp auf „WOW“ legt Kachel an (4 Kacheln, Vorschau zeigt sie), doppelter Tipp auf YouTube legt keine zweite an | bestanden |
+| App-Liste (JVM) | `bridge/tools/TvAppsTest.java` mit `TvApps.java`: einfache Antwort, doppelt kodiertes `data`, String-Array, Müll/kein Event, Dedupe + ungültige IDs/leere Namen, Escapes/Steuerzeichen, Cap 80, `count`, neue Tastennamen, `appsListMessage` | 32 PASS, `ALL OK` |
+| TV-Oberfläche | Chromium (Playwright), 1920 × 1080: alte Designs (`clock:"small"` → `scale(0.44)`, Datum automatisch bei 140 px) und neue freie Widgets (Uhr 300/120, `scale(1.5)`, Gold, Sekunden; Datum 420/500, `scale(1.5)`, `24.12.2026`; Preset Frost; Kacheln groß + mittig; TV-Code ausgeblendet); Müllwerte werden geklemmt/ersetzt (`scale(99)` → 3, X −9999 → −300, unbekannte Farbe → Weiß, unbekanntes Preset → Aurora, `hideCode:"maybe"` → aus); Uhr aus → Uhr versteckt, kleines Zeichen sichtbar; Tizen-Mocks (Launch, HDMI, Zurück), ntfy-Sync, 1280 × 720-Skalierung | bestanden |
+| Protokoll + LAN (JVM) | `bridge/tools/protocol_test.py` (Mock-TV, REST, ntfy, Maus, Wake-on-LAN), `bridge/tools/LanServerTest.java` | `ALL OK` / 13 Prüfungen, `ALL OK` |
+| Gesamt | 90 Browser-Prüfungen (Studio + TV) | `ALL UI CHECKS OK (90)` |
+| Builds | `scripts/build-bridge-apk.sh` → `RoomDeck-Studio-3.0.0.apk` (276 120 B), `scripts/build-tv-wgt.sh` → `RoomDeck-TV-2.0.0.wgt` (108 271 B), `scripts/build-apk.sh` → `RoomDeck-2.0.0.apk` (493 456 B) | signiert (v2/v3, RoomDeck-Schlüssel `1ac986fe…`), Badging: Studio `de.roomdeck.bridge` 3.0.0 / versionCode 7, RoomDeck `de.roomdeck.app` 2.0.0 / versionCode 4; WGT 2.0.0, 5 Einträge, `config.xml` an der Wurzel |
+| Release | Studio-APK, TV-WGT und RoomDeck-APK aus Release 2.0.0 heruntergeladen, SHA-256 mit den lokalen Builds verglichen, Signatur geprüft | siehe Abschnitt „Release 2.0.0“ unten |
+
+**Nicht geprüft (2.0.0):** Ziehen mit echtem Finger in der WebView (nur Maus/Pointer-Events in Chromium), Darstellung der Vorschau in der Android-WebView, echte TV-Menüs hinter den Tasten `KEY_PMODE`, `KEY_PICTURE_SIZE`, `KEY_AMBIENT`, `KEY_CAPTION` (modellabhängig), echte `ed.installedApp.get`-Antwort eines Samsung-TVs (JVM nur mit Mock-JSON), Verhalten bei stummem TV (7-s-Wächter nur im Code, nicht am Gerät), freie Widget-Positionen/Skalierung in der Tizen-WebView.
+
+**Zusatz-Testliste 2.0.0 am echten Gerät:**
+
+1. Studio → TV-App: Uhr im Vorschaubild mit dem Finger nach rechts unten ziehen, Uhr-Größe auf 150 %, Datum auf 140 % → **An TV senden** → am TV müssen Uhr und Datum an der neuen Stelle und größer erscheinen.
+2. Textfarbe Gold, Hintergrund Frost, Kacheln Groß + Mitte, Datum Zahlen, Sekunden an senden → TV prüfen; danach TV-Code ausblenden → Chip oben rechts verschwindet.
+3. „Uhr aus“ senden → oben links erscheint das kleine RD-Zeichen; „Uhr an“ senden → Uhr kommt zurück.
+4. TV-Einstellungen: Bildmodus, Bildformat, Tools, Einstellungen, Art Mode, Untertitel testen – welcher Knopf welches Menü öffnet, notieren (je nach TV-Modell verschieden).
+5. „Apps vom TV laden“ tippen: Kommt eine Liste, eine App antippen → Kachel erscheint in Vorschau und auf dem TV. Kommt nach ~7 s der Hinweis, dass der TV nicht geantwortet hat, ist das bei neueren Geräten erwartet.
 
 ### RoomDeck Bridge 1.0.3 (zweites APK im Release 1.1.0)
 

@@ -21,6 +21,9 @@ public final class StudioStore {
     public static volatile boolean sending = false;
     public static volatile String sendMsg = "";
     public static volatile String ps5Msg = "";
+    public static volatile String tvAppsJson = "";
+    public static volatile String tvAppsMsg = "";
+    public static volatile boolean tvAppsBusy = false;
 
     private StudioStore() { }
 

@@ -1,4 +1,4 @@
-/* RoomDeck TV 1.1.0 – Glass start screen for Samsung TVs (Tizen, old WebKit friendly).
+/* RoomDeck TV 2.0.0 – Glass start screen for Samsung TVs (Tizen, old WebKit friendly).
    No backdrop-filter, no gap, no grid: glass is built from translucent gradients and borders. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
@@ -53,6 +53,30 @@ html, body {
     radial-gradient(900px 760px at 58% 98%, rgba(20,184,166,.4), rgba(20,184,166,0) 72%),
     linear-gradient(140deg, #05110c 0%, #0c2419 55%, #06120d 100%);
 }
+.bg.preset-ember {
+  background-color: #180a06;
+  background-image:
+    radial-gradient(1000px 760px at 15% 10%, rgba(251,146,60,.6), rgba(251,146,60,0) 70%),
+    radial-gradient(1100px 820px at 85% 20%, rgba(239,68,68,.5), rgba(239,68,68,0) 70%),
+    radial-gradient(900px 800px at 60% 100%, rgba(245,158,11,.35), rgba(245,158,11,0) 72%),
+    linear-gradient(135deg, #1a0a06 0%, #3a120d 55%, #120705 100%);
+}
+.bg.preset-blossom {
+  background-color: #1a0a18;
+  background-image:
+    radial-gradient(1000px 760px at 12% 12%, rgba(244,114,182,.55), rgba(244,114,182,0) 70%),
+    radial-gradient(1100px 820px at 86% 22%, rgba(192,132,252,.5), rgba(192,132,252,0) 70%),
+    radial-gradient(900px 800px at 55% 100%, rgba(251,207,232,.28), rgba(251,207,232,0) 72%),
+    linear-gradient(135deg, #1d0a1c 0%, #3b1436 55%, #140912 100%);
+}
+.bg.preset-frost {
+  background-color: #071019;
+  background-image:
+    radial-gradient(1000px 760px at 14% 10%, rgba(186,230,253,.5), rgba(186,230,253,0) 70%),
+    radial-gradient(1100px 820px at 86% 20%, rgba(96,165,250,.5), rgba(96,165,250,0) 70%),
+    radial-gradient(900px 800px at 55% 100%, rgba(148,163,184,.35), rgba(148,163,184,0) 72%),
+    linear-gradient(135deg, #08121c 0%, #14283c 55%, #060d16 100%);
+}
 .bg-tint {
   position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none;
   background: linear-gradient(180deg, rgba(3,6,16,.42) 0%, rgba(3,6,16,.06) 36%, rgba(3,6,16,.58) 100%);
@@ -73,19 +97,30 @@ html, body {
   box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 12px 30px rgba(0,0,0,.3);
 }
 
-/* ---------- top: clock, brand, pairing code ---------- */
-#top { position: absolute; left: 96px; right: 96px; top: 62px; height: 240px; }
-.clock { position: absolute; left: 0; top: 0; text-align: left; text-shadow: 0 8px 36px rgba(0,0,0,.35); }
-.clock .time { font-size: 150px; line-height: .95; font-weight: 700; letter-spacing: -5px; }
-.clock .date { margin-top: 18px; font-size: 32px; font-weight: 500; color: rgba(255,255,255,.82); letter-spacing: .3px; }
-.clock.small .time { font-size: 66px; letter-spacing: -1.5px; }
-.clock.small .date { margin-top: 8px; font-size: 24px; }
-.clock.off { display: none; }
-.clock .ampm {
-  display: none; margin-left: 18px; font-size: 44px; font-weight: 600; letter-spacing: 0;
-  color: rgba(255,255,255,.82); vertical-align: top;
+/* ---------- top: brand, pairing code + free clock/date widgets ---------- */
+#top { position: absolute; left: 96px; right: 96px; top: 62px; height: 90px; }
+.w-clock {
+  position: absolute; left: 96px; top: 62px; text-shadow: 0 8px 36px rgba(0,0,0,.35);
+  -webkit-transform-origin: 0 0; transform-origin: 0 0;
 }
-.clock.small .ampm { font-size: 22px; margin-left: 8px; vertical-align: 8px; }
+.w-clock .time { font-size: 150px; line-height: .95; font-weight: 700; letter-spacing: -5px; white-space: nowrap; }
+.w-clock.off { display: none; }
+.w-clock .ampm {
+  display: none; margin-left: 18px; font-size: 44px; font-weight: 600; letter-spacing: 0;
+  vertical-align: top; opacity: .86;
+}
+.w-date {
+  position: absolute; left: 96px; top: 240px; font-size: 34px; line-height: 1.2; font-weight: 500;
+  letter-spacing: .3px; white-space: nowrap; text-shadow: 0 6px 26px rgba(0,0,0,.35);
+  -webkit-transform-origin: 0 0; transform-origin: 0 0;
+}
+.w-date.off { display: none; }
+.ink-white { color: #ffffff; }
+.ink-warm { color: #ffe6c7; }
+.ink-ice { color: #bfe6ff; }
+.ink-mint { color: #b8ffe0; }
+.ink-rose { color: #ffc9de; }
+.ink-gold { color: #ffe39a; }
 
 .brand-mini { position: absolute; left: 0; top: 8px; display: none; }
 .brand-mini.on { display: block; }
@@ -104,6 +139,7 @@ html, body {
   position: relative; top: -3px; background: #4ade80; box-shadow: 0 0 16px rgba(74,222,128,.9);
 }
 .pair-chip b { margin-left: 14px; font-size: 30px; letter-spacing: 3px; color: #fff; font-weight: 700; }
+.pair-chip.off { display: none; }
 
 /* ---------- tiles ---------- */
 .tiles {
@@ -130,6 +166,13 @@ html, body {
   margin-top: 22px; font-size: 29px; font-weight: 600; line-height: 1.15;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 12px rgba(0,0,0,.35);
 }
+.tiles.ts-s .tile { width: 200px; padding: 26px 12px 20px; border-radius: 40px; margin: 0 24px 22px 0; }
+.tiles.ts-s .ic { -webkit-transform: scale(.8); transform: scale(.8); margin: -12px auto -13px; }
+.tiles.ts-s .tile .label { font-size: 25px; margin-top: 16px; }
+.tiles.ts-l .tile { width: 282px; padding: 32px 18px 26px; border-radius: 52px; margin: 0 34px 28px 0; }
+.tiles.ts-l .ic { -webkit-transform: scale(1.2); transform: scale(1.2); margin: -12px auto -12px; }
+.tiles.ts-l .tile .label { font-size: 34px; margin-top: 24px; }
+.tiles.align-center { -webkit-justify-content: center; justify-content: center; }
 .ic {
   width: 124px; height: 124px; border-radius: 32px; margin: 0 auto; display: block; overflow: hidden;
   position: relative; line-height: 120px; text-align: center;

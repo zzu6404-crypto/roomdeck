@@ -64,11 +64,11 @@ Diese Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium
 
 ## Download
 
-Die Dateien liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-Studio-2.1.0.apk`** (Glas-Fernbedienung und TV-App-Designer, etwa 262 KB), **`RoomDeck-TV-1.1.0.wgt`** (TV-App für Samsung-TVs, etwa 105 KB), **`RoomDeck-1.3.0.apk`** (Einrichtungs-App, Inhalt wie 1.1.0) sowie im Release 1.1.0 weiterhin `RoomDeck-Bridge-1.0.3.apk`. Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die Dateien liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-Studio-3.0.0.apk`** (Glas-Fernbedienung und TV-App-Designer mit Live-Vorschau, etwa 270 KB), **`RoomDeck-TV-2.0.0.wgt`** (TV-App für Samsung-TVs, etwa 106 KB), **`RoomDeck-2.0.0.apk`** (Einrichtungs-App, Inhalt wie 1.3.0) sowie im Release 1.1.0 weiterhin `RoomDeck-Bridge-1.0.3.apk`. Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
-1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-1.1.0.apk` herunter.
+1. Öffne die [Releases-Seite](../../releases/latest) auf dem Handy und lade `RoomDeck-2.0.0.apk` herunter.
 2. Tippe die Datei an. Erlaube die Installation aus dieser Quelle, falls Android fragt. Warnt Google Play Protect, wähle „Trotzdem installieren“.
 3. Öffne **RoomDeck** und arbeite die zehn Schritte durch. Die App merkt sich, wo du stehst.
 4. In Schritt 2 lädst du **Apps2Samsung** (Helfer-App) herunter und installierst sie. RoomDeck prüft die Datei vorher per SHA-256.
@@ -107,20 +107,26 @@ Seit 1.2.0 gibt es die eigene Glas-Version: **RoomDeck Studio** auf dem Handy (e
 **RoomDeck Studio (Handy)**
 
 - **Start:** Fernseher suchen/verbinden, Schnellstart (YouTube, PS5, RoomDeck TV), Glas-Fernbedienung (Power, Lauter/Leiser, Stumm, Steuerkreuz mit OK, Home, Zurück, Quelle, Menü, Play/Pause) und **Touchpad & Maus** (bekannte Maus-Seite, braucht kein Internet).
-- **TV-App:** Code der TV-App eintragen, Hintergrund (5 Farbverläufe oder eigenes Foto), **Abdunkeln** (Aus, Leicht, Stark), **Uhr** (Groß, Klein, Aus; 24 oder 12 Stunden mit AM/PM), **Datum** (Aus, Kurz z. B. „Do., 24. Dez.“, Lang z. B. „Donnerstag, 24. Dezember“), Kacheln (YouTube, PS5/HDMI 1–4, eigene Apps mit App-ID), Icon je Kachel (eingebaute Icons, Buchstabe oder eigenes Bild), Reihenfolge ändern, **An TV senden**.
+- **TV-App mit Live-Vorschau:** Code der TV-App eintragen; oben in der TV-App zeigt ein 16:9-Bild genau, wie es auf dem Fernseher aussieht (Hintergrund, Abdunkeln, Uhr, Datum, Kacheln, TV-Code). **Uhr und Datum ziehst du mit dem Finger im Bild** und änderst ihre Größe mit zwei Reglern (Uhr 40–260 %, Datum 50–250 %) – wie auf dem Handy oder iPad; „Uhr & Datum zurücksetzen“ stellt die Standardposition wieder her. Gesendet wird erst mit **An TV senden**.
+- **Viel mehr Einstellungen:** 8 Hintergründe (Aurora, Mitternacht, Abendrot, Ozean, Wald, Glut, Blüte, Frost) oder eigenes Foto; **Abdunkeln** (Aus, Leicht, Stark); **Textfarbe** für Uhr und Datum (Weiß, Warm, Eis, Mint, Rosé, Gold); **Uhr** an/aus, 24 oder 12 Stunden mit AM/PM, Sekunden an/aus; **Datum** Aus, Kurz („Do., 24. Dez.“), Lang („Donnerstag, 24. Dezember“) oder Zahlen („24.12.2026“); Kacheln (YouTube, PS5/HDMI 1–4, eigene Apps mit App-ID), Icon je Kachel, Reihenfolge, **Kachel-Größe** Klein/Mittel/Groß, **Ausrichtung** Links/Mitte, **TV-Code ausblendbar**.
+- **TV-Einstellungen direkt:** Knöpfe für Bildmodus, Bildformat, Tools, Einstellungen, Art Mode, Untertitel, Info und Quelle senden die echten Samsung-Tasten an den TV – die Menüs gehen direkt auf, du musst nicht in anderen Menüs suchen.
+- **Apps vom Fernseher laden:** Studio fragt die installierte App-Liste ab (`ed.installedApp.get`) und macht per Tipp Kacheln daraus. Ehrlich: viele neuere Samsung-TVs antworten darauf nicht (nur ältere Tizen-Geräte) – dann erscheint ein Hinweis, und du trägst die App-ID von Hand ein.
 - **Chat:** der bisherige Chat-Code, Selbsttest, Kamera-Blick und Log.
 - **PS5:** startet RoomDeck TV auf dem TV und öffnet dort den gewählten HDMI-Eingang; ohne TV-Code geht die Quellenliste auf.
 
 **RoomDeck TV (Samsung-TV, Tizen)**
 
-- Glas-Startbildschirm mit Uhr, Datum, Hintergrund und Kacheln; Steuerung mit der TV-Fernbedienung (Pfeile, OK, Zurück).
+- Glas-Startbildschirm mit **frei platzierbarer und skalierbarer Uhr und Datum** (Position und Größe kommen aus dem Design), Farben Weiß/Warm/Eis/Mint/Rosé/Gold, Sekunden, Datum auch als Zahlen; Steuerung mit der TV-Fernbedienung (Pfeile, OK, Zurück).
+- Kacheln in drei Größen, linksbündig oder mittig; TV-Code oben rechts lässt sich ausblenden. Ältere Designs (Uhr „big/small/off“) werden automatisch umgerechnet.
 - Kacheln starten Tizen-Apps; HDMI-Kacheln zeigen den Eingang direkt im Vollbild (Zurück schließt).
 - Oben rechts steht der TV-Code. Das Handy schickt das Design über ntfy.sh und einen kleinen WLAN-Server in der Studio-App; die TV-App speichert es und zeigt es auch ohne Handy wieder an.
 
+Die Auswertung der fünf Vorbilder (CleanFrame, Couch TV, TizenBrew, samsungtvws, Apps2Samsung) steht in [docs/VORBILDER.md](docs/VORBILDER.md).
+
 **Installieren**
 
-1. `RoomDeck-Studio-2.1.0.apk` auf dem Handy installieren (über RoomDeck Studio 2.0.0 oder Bridge installieren – gleicher Schlüssel, Daten bleiben).
-2. `RoomDeck-TV-1.1.0.wgt` herunterladen (die Datei bleibt in „Downloads“).
+1. `RoomDeck-Studio-3.0.0.apk` auf dem Handy installieren (über RoomDeck Studio 2.x oder Bridge installieren – gleicher Schlüssel, Daten bleiben).
+2. `RoomDeck-TV-2.0.0.wgt` herunterladen (die Datei bleibt in „Downloads“).
 3. In **Apps2Samsung** „Install a file…“ wählen und die `.wgt` auswählen; Apps2Samsung signiert und installiert sie. Alternativ die Quell-URL in Apps2Samsung eintragen.
 4. RoomDeck TV auf dem TV öffnen → Code oben rechts. In Studio unten auf **TV-App**, Code eingeben, Design wählen, **An TV senden**.
 5. Damit RoomDeck TV nach dem Einschalten von selbst kommt: in Apps2Samsung bzw. am TV „Autorun Last App“ einsetzen (wie bei Couch TV).
@@ -130,6 +136,17 @@ Seit 1.2.0 gibt es die eigene Glas-Version: **RoomDeck Studio** auf dem Handy (e
 ---
 
 ### Änderungen
+
+**2.0.0** (Studio 3.0.0, RoomDeck TV 2.0.0)
+- **Uhr & Datum frei wie auf dem iPad:** in der Live-Vorschau mit dem Finger verschieben, Größe per Regler (Uhr 40–260 %, Datum 50–250 %), „Uhr & Datum zurücksetzen“; Uhr aus zeigt das kleine RoomDeck-Zeichen.
+- **Live-Vorschau in Studio:** 16:9-Bild wie auf dem TV – Hintergrund, Abdunkeln, Uhrzeit/Datum live, Kacheln, TV-Code; gesendet wird erst mit „An TV senden“.
+- **Viel mehr Einstellungen:** 3 neue Hintergründe (Glut, Blüte, Frost), Textfarbe (Weiß, Warm, Eis, Mint, Rosé, Gold), Sekunden an/aus, Datum „Zahlen“ (24.12.2026), Kachel-Größe Klein/Mittel/Groß, Ausrichtung Links/Mitte, TV-Code ausblendbar.
+- **TV-Einstellungen direkt:** Bildmodus, Bildformat, Tools, Einstellungen, Art Mode, Untertitel, Info, Quelle – die Tasten gehen direkt an den TV (Fernbedienungskanal), kein Suchen in anderen Menüs.
+- **Apps vom Fernseher laden:** Studio fragt die installierte App-Liste ab (`ed.installedApp.get`) und macht per Tipp Kacheln daraus. Ehrlich: viele neuere Samsung-TVs antworten darauf nicht (nur ältere Tizen-Geräte) – dann kommt ein Hinweis, und du trägst die App-ID von Hand ein.
+- **Ehrliche Grenze:** Bildwerte (Helligkeit, Schärfe, Farbe) lassen sich per App nicht als Wert einstellen; Samsung erlaubt nur das Öffnen der Menüs. Dafür bräuchte es das IP-Remote-Protokoll (Port 1515/1516).
+- **Vorbilder (Reverse Engineering):** CleanFrame (Tizen-Web-App, App-Liste per `ed.installedApp.get`, vorgerenderte Glas-Assets), Couch TV (Design-JSON mit 1920×1080-Koordinaten, Widgets frei ziehen/skalieren, Vorschau), TizenBrew (Service-Aufbau), samsungtvws (REST 8001 + WebSocket 8001/8002, Tasten, Token), Apps2Samsung (SDB 26101, `.wgt`-Installation). Übernommen: freie Widget-Positionen/-Größen, Live-Vorschau, direkte TV-Menüs, App-Liste.
+- RoomDeck Studio 3.0.0 (versionCode 7), RoomDeck TV 2.0.0, RoomDeck 2.0.0 (Inhalt wie 1.3.0).
+- Geprüft: 90 Browser-Prüfungen (inkl. Ziehen/Skalieren in der Vorschau, freie TV-Widgets, neue Farben/Größen, TV-Menü-Tasten, App-Liste), JVM-Tests (`ALL OK`), Builds signiert; auf echtem Handy/TV noch nicht getestet.
 
 **1.3.0** (Studio 2.1.0, RoomDeck TV 1.1.0)
 - **Mehr Anpassung:** Datum auf dem TV (Aus, Kurz z. B. „Do., 24. Dez.“, Lang z. B. „Donnerstag, 24. Dezember“), Uhrzeit 24 oder 12 Stunden (mit AM/PM) und Hintergrund abdunkeln (Aus, Leicht, Stark). Alles in Studio unter **TV-App**, mit Vorschau-Zeile „Auf dem TV z. B.: …“.
@@ -235,13 +252,13 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 ```bash
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
-VERSION_NAME=1.3.0 VERSION_CODE=3 bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.3.0.apk (signiert, geprüft)
+VERSION_NAME=2.0.0 VERSION_CODE=4 bash scripts/build-apk.sh
+# ergibt dist/RoomDeck-2.0.0.apk (signiert, geprüft)
 python3 -m pip install pillow && python3 scripts/make-icons.py   # Glas-Icons (TV + Studio)
-VERSION_NAME=2.1.0 VERSION_CODE=6 bash scripts/build-bridge-apk.sh
-# ergibt dist/RoomDeck-Studio-2.1.0.apk
+VERSION_NAME=3.0.0 VERSION_CODE=7 bash scripts/build-bridge-apk.sh
+# ergibt dist/RoomDeck-Studio-3.0.0.apk
 bash scripts/build-tv-wgt.sh
-# ergibt dist/RoomDeck-TV-1.1.0.wgt
+# ergibt dist/RoomDeck-TV-2.0.0.wgt
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).

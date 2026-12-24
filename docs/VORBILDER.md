@@ -1,0 +1,45 @@
+# Vorbilder: Reverse Engineering der Top 5 (Release 2.0.0)
+
+Stand: 24.12.2026. Kurze Auswertung der fünf Projekte, die so ähnlich arbeiten wie RoomDeck Studio + RoomDeck TV – und was davon in 2.0.0 übernommen wurde.
+
+## 1. CleanFrame (`nthnclrk/CleanFrame`)
+
+- Tizen-Web-App für Samsung-TVs: eigener Startbildschirm mit Foto-Hintergrund, Uhr oben links und einer Glas-Kachelreihe.
+- Bewusst altes JavaScript (ES5), damit auch ältere Tizen-WebViews es ausführen; Glas-Optik über vorgerenderte Assets und halbtransparente Verläufe statt `backdrop-filter`.
+- **App-Liste:** fragt den TV über den Fernbedienungskanal nach den installierten Apps (`ed.installedApp.get`); ältere Tizen-Geräte antworten mit `appId`, `name` und internen Icon-Pfaden, neuere oft gar nicht.
+- Apps starten über `tizen.application.launch(appId)`.
+- **Übernommen:** ES5-Aufbau der TV-App, Glas aus Verläufen, App-Liste („Apps vom Fernseher“) und Start über `tizen.application.launch`.
+
+## 2. Couch TV (`Seagey/couch-tv`)
+
+- Design-JSON mit festen 1920×1080-Koordinaten; Widgets (Uhr, Datum, Kacheln, Wetter …) haben Position und Größe und werden im Editor frei gezogen und skaliert.
+- Editor mit Live-Vorschau; das fertige Design wird an den TV geschickt und dort bestätigt/gespeichert.
+- **Übernommen:** Designformat mit freien Koordinaten und Skalierung (`clockX/Y/Scale`, `dateX/Y/Scale`), Live-Vorschau im Studio, Ziehen mit dem Finger, „An TV senden“ als bewusster letzter Schritt.
+
+## 3. TizenBrew (`reisxd/TizenBrew`)
+
+- Modulare Service-/Host-Struktur für Tizen: Widgets/Apps werden von einem Host geladen und aktualisiert; klare Trennung von Widget (`config.xml`, Web-App) und Dienst.
+- **Übernommen:** schlanke, abhängigkeitsfreie Widget-Struktur (nur `config.xml`, HTML, CSS, ES5-JS); die Service-Module von TizenBrew werden nicht gebraucht, weil RoomDeck TV nur ein Startbildschirm ist. Der Hintergrunddienst bleibt in der Android-App (Studio).
+
+## 4. samsungtvws (`xchwarze/samsung-tv-ws-api`)
+
+- Python-Bibliothek für Samsung-TVs (Tizen): REST auf `http://TV:8001/api/v2/` (Geräteinfo, PowerState), App-Start per `POST /api/v2/applications/<id>`, Fernbedienung per WebSocket `wss://TV:8002/api/v2/channels/samsung.remote.control` (ältere Geräte Port 8001) mit Token, der beim ersten Verbinden am TV bestätigt wird.
+- Tasten sind `KEY_*`-Namen; vorhanden sind u. a. `KEY_PMODE` (Bildmodus), `KEY_PICTURE_SIZE` (Bildformat), `KEY_TOOLS`, `KEY_MENU`, `KEY_INFO`, `KEY_AMBIENT` (Art Mode), `KEY_CAPTION` (Untertitel), `KEY_SOURCE`, `KEY_CH_LIST`. `KEY_SETTINGS` und `KEY_PICTURE_MODE` gibt es **nicht**.
+- App-Liste per `ed.installedApp.get` über denselben WebSocket-Kanal (nur ältere Tizen-Versionen ≤ 4 zuverlässig); ein REST-Endpunkt für sichtbare Apps existiert nicht.
+- **Übernommen:** RoomDeck Bridge/Studio nutzt diesen Kanal bereits seit 1.0.3 (eigenes `TvLink`/`TvProtocol`). Neu in 2.0.0: Tasten-Aliase `pmode`, `psize`, `ambient`, `caption` und die App-Liste (`TvApps.java`, Task `local:tvapps`).
+- **Nicht eingebaut:** direkte Bildwerte (Helligkeit, Schärfe, Farbe …). Die gehen nur über Samsungs IP-Remote-Protokoll (TLS auf Port 1515/1516 mit Token, am TV „IP Remote“ erlauben) oder den MobileBFF-Kanal (`com.samsung.tv.mobilebff`, nur neuere Geräte ab etwa 2024). Der normale Fernbedienungskanal erlaubt nur das Öffnen der Menüs.
+
+## 5. Apps2Samsung (`nl.madebypatrick.apps2samsung`)
+
+- Installiert Tizen-Widgets (`.wgt`) ohne PC über SDB (Port 26101) und signiert sie dabei.
+- **Übernommen:** unverändert der Installationsweg für `RoomDeck-TV-2.0.0.wgt` („Install a file…“ in Apps2Samsung); RoomDeck selbst installiert keine Tizen-Apps.
+
+## Ergebnis für 2.0.0
+
+| Vorbild | Idee | In RoomDeck 2.0.0 |
+|---|---|---|
+| CleanFrame | ES5-Tizen-App, App-Liste | TV-App bleibt ES5; „Apps vom Fernseher laden“ |
+| Couch TV | freie Widgets, Vorschau | Uhr/Datum frei verschieben und skalieren, Live-Vorschau |
+| TizenBrew | Widget-Struktur | schlankes `.wgt`, Dienst in Studio |
+| samsungtvws | WS/REST-Protokoll, Tasten | neue Tastennamen, `ed.installedApp.get` |
+| Apps2Samsung | `.wgt`-Installation | bleibt der Installationsweg |

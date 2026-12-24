@@ -238,6 +238,35 @@ public class BridgeService extends Service {
                         setWs(BridgeState.WS_ERROR, "Senden fehlgeschlagen");
                     }
                 }
+            } else if (rest.equals("tvapps")) {
+                StudioStore.tvAppsJson = "";
+                StudioStore.tvAppsBusy = true;
+                StudioStore.tvAppsMsg = "Suche Apps auf dem Fernseher …";
+                if (!ensureLink(25000)) {
+                    StudioStore.tvAppsBusy = false;
+                    StudioStore.tvAppsMsg = "Keine Verbindung zum Fernseher: " + BridgeState.wsDetail;
+                    return;
+                }
+                try {
+                    link.send(TvProtocol.appsListMessage());
+                } catch (Exception e) {
+                    closeLink();
+                    StudioStore.tvAppsBusy = false;
+                    StudioStore.tvAppsMsg = "Senden fehlgeschlagen – bitte nochmal probieren.";
+                    return;
+                }
+                Thread watch = new Thread(new Runnable() {
+                    public void run() {
+                        try { Thread.sleep(7000); } catch (InterruptedException e) { return; }
+                        if (StudioStore.tvAppsBusy) {
+                            StudioStore.tvAppsBusy = false;
+                            StudioStore.tvAppsMsg = "Der Fernseher hat die App-Liste nicht geschickt (geht nur bei älteren Tizen-Geräten). App-ID von Hand eintragen.";
+                            BridgeState.addLog("TV-Apps: keine Antwort vom Fernseher");
+                        }
+                    }
+                }, "Studio-tvapps");
+                watch.setDaemon(true);
+                watch.start();
             } else if (rest.startsWith("key:")) {
                 String kc = TvProtocol.keyCode(rest.substring(4));
                 if (kc == null) return;
@@ -512,7 +541,18 @@ public class BridgeService extends Service {
     private TvLink connectOnce(String ip, String token, boolean secure, int port, int allowMs, String[] err, String[] kind) {
         final TvLink l = new TvLink();
         TvLink.Listener lis = new TvLink.Listener() {
-            public void onText(String message) { }
+            public void onText(String message) {
+                if (message != null && message.indexOf("ed.installedApp.get") >= 0 && StudioStore.tvAppsBusy) {
+                    String apps = TvApps.parseInstalledApps(message);
+                    if (!apps.isEmpty()) {
+                        int n = TvApps.count(apps);
+                        StudioStore.tvAppsJson = apps;
+                        StudioStore.tvAppsBusy = false;
+                        StudioStore.tvAppsMsg = n + " Apps auf dem Fernseher gefunden.";
+                        BridgeState.addLog("TV-Apps geladen: " + n);
+                    }
+                }
+            }
             public void onClosed(String reason) { onLinkClosed(l, reason); }
         };
         TvLink.Result r = l.connect(ip, port, secure, TvProtocol.remotePath(TvProtocol.APP_NAME, token), allowMs, lis);

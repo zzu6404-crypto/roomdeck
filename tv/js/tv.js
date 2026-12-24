@@ -1,6 +1,7 @@
-/* RoomDeck TV 1.1.0 – Glass start screen for Samsung TVs (Tizen).
+/* RoomDeck TV 2.0.0 – Glass start screen for Samsung TVs (Tizen).
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
- * - shows clock (24h/12h), date (off/short/long), background (with dimming) and tiles from the saved design
+ * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
+ * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
  * - launches Tizen apps (tizen.application.launch) and HDMI inputs (tizen.tvwindow)
  * - receives designs and commands from RoomDeck Studio over ntfy + the phone's WLAN server
  */
@@ -8,7 +9,8 @@
   'use strict';
 
   var NTY = 'https://ntfy.sh/';
-  var PRESETS = ['aurora', 'midnight', 'sunset', 'ocean', 'forest'];
+  var PRESETS = ['aurora', 'midnight', 'sunset', 'ocean', 'forest', 'ember', 'blossom', 'frost'];
+  var INKS = ['white', 'warm', 'ice', 'mint', 'rose', 'gold'];
   var ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
   var COLORS = ['#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#10b981', '#06b6d4', '#eab308', '#ef4444'];
   var KNOWN_ICONS = {
@@ -20,7 +22,11 @@
     'org.tizen.browser': 'browser'
   };
   var DEFAULT_DESIGN = {
-    v: 1, bg: 'preset:aurora', clock: 'big', time: '24', date: 'short', dim: 'off',
+    v: 1, bg: 'preset:aurora', dim: 'off',
+    clock: 'on', clockX: 96, clockY: 62, clockScale: 1,
+    time: '24', seconds: 'off', ink: 'white',
+    date: 'short', dateX: 96, dateY: 240, dateScale: 1,
+    tileSize: 'm', tileAlign: 'left', hideCode: false,
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
       { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' }
@@ -68,6 +74,14 @@
   // ------------------------------------------------------------------ helpers
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
+  function clampNum(v, lo, hi, dflt) {
+    var n = typeof v === 'number' ? v : parseFloat(v);
+    if (isNaN(n) || !isFinite(n)) return dflt;
+    if (n < lo) n = lo;
+    if (n > hi) n = hi;
+    return n;
+  }
+
   function updateClock() {
     var d = state.design || DEFAULT_DESIGN;
     var now = new Date();
@@ -77,21 +91,24 @@
     var monthsShort = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
     var h = now.getHours();
     var ampm = '';
+    var timeText;
     if (d.time === '12') {
       ampm = h < 12 ? 'AM' : 'PM';
       h = h % 12;
       if (h === 0) h = 12;
-      $('timeText').textContent = h + ':' + pad2(now.getMinutes());
+      timeText = h + ':' + pad2(now.getMinutes());
     } else {
-      $('timeText').textContent = pad2(h) + ':' + pad2(now.getMinutes());
+      timeText = pad2(h) + ':' + pad2(now.getMinutes());
     }
+    if (d.seconds === 'on') timeText += ':' + pad2(now.getSeconds());
+    $('timeText').textContent = timeText;
     $('ampm').textContent = ampm;
     $('ampm').style.display = ampm ? 'inline-block' : 'none';
     var dateText = '';
     if (d.date === 'long') dateText = days[now.getDay()] + ', ' + now.getDate() + '. ' + months[now.getMonth()];
     else if (d.date === 'short') dateText = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
+    else if (d.date === 'num') dateText = pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
     $('date').textContent = dateText;
-    $('date').style.display = dateText ? 'block' : 'none';
   }
 
   function showToast(msg, ms) {
@@ -128,13 +145,36 @@
   function normalizeDesign(raw) {
     if (!raw || typeof raw !== 'object') return null;
     if (!raw.tiles || typeof raw.tiles.length !== 'number') return null;
-    var d = { v: 1, bg: 'preset:aurora', clock: 'big', time: '24', date: 'short', dim: 'off', tiles: [] };
+    var d = {
+      v: 1, bg: 'preset:aurora', dim: 'off',
+      clock: 'on', clockX: 96, clockY: 62, clockScale: 1,
+      time: '24', seconds: 'off', ink: 'white',
+      date: 'short', dateX: 96, dateY: 240, dateScale: 1,
+      tileSize: 'm', tileAlign: 'left', hideCode: false,
+      tiles: []
+    };
     var bg = String(raw.bg || '');
-    if (/^preset:(aurora|midnight|sunset|ocean|forest)$/.test(bg) || IMG_RE.test(bg)) d.bg = bg;
-    if (raw.clock === 'small' || raw.clock === 'off') d.clock = raw.clock;
-    if (raw.time === '12') d.time = '12';
-    if (raw.date === 'off' || raw.date === 'long') d.date = raw.date;
+    if (/^preset:(aurora|midnight|sunset|ocean|forest|ember|blossom|frost)$/.test(bg) || IMG_RE.test(bg)) d.bg = bg;
     if (raw.dim === 'soft' || raw.dim === 'strong') d.dim = raw.dim;
+    if (raw.clock === 'off') {
+      d.clock = 'off';
+      d.clockScale = Math.round(clampNum(raw.clockScale, 0.35, 3, 1) * 100) / 100;
+    } else {
+      d.clock = 'on';
+      d.clockScale = Math.round(clampNum(raw.clockScale, 0.35, 3, raw.clock === 'small' ? 0.44 : 1) * 100) / 100;
+    }
+    d.clockX = Math.round(clampNum(raw.clockX, -300, 2200, 96));
+    d.clockY = Math.round(clampNum(raw.clockY, -200, 1300, 62));
+    if (raw.time === '12') d.time = '12';
+    if (raw.seconds === 'on') d.seconds = 'on';
+    if (INKS.indexOf(String(raw.ink || '')) >= 0) d.ink = String(raw.ink);
+    if (raw.date === 'off' || raw.date === 'long' || raw.date === 'num') d.date = raw.date;
+    d.dateX = Math.round(clampNum(raw.dateX, -300, 2200, d.clockX));
+    d.dateY = Math.round(clampNum(raw.dateY, -200, 1300, d.clockY + Math.round(178 * d.clockScale)));
+    d.dateScale = Math.round(clampNum(raw.dateScale, 0.4, 2.5, 1) * 100) / 100;
+    if (raw.tileSize === 's' || raw.tileSize === 'l') d.tileSize = raw.tileSize;
+    if (raw.tileAlign === 'center') d.tileAlign = 'center';
+    if (raw.hideCode === true || raw.hideCode === 'on' || raw.hideCode === 1) d.hideCode = true;
     var tiles = raw.tiles;
     for (var i = 0; i < tiles.length && d.tiles.length < 9; i++) {
       var t = tiles[i] || {};
@@ -223,8 +263,22 @@
     }
 
     $('dim').className = 'bg-dim' + (d.dim === 'soft' ? ' soft' : (d.dim === 'strong' ? ' strong' : ''));
-    $('clock').className = 'clock' + (d.clock === 'off' ? ' off' : (d.clock === 'small' ? ' small' : ''));
+
+    var cw = $('clock');
+    cw.className = 'w-clock ink-' + d.ink + (d.clock === 'off' ? ' off' : '');
+    cw.style.left = d.clockX + 'px';
+    cw.style.top = d.clockY + 'px';
+    cw.style.webkitTransform = 'scale(' + d.clockScale + ')';
+    cw.style.transform = 'scale(' + d.clockScale + ')';
+    var dw = $('date');
+    dw.className = 'w-date ink-' + d.ink + (d.date === 'off' ? ' off' : '');
+    dw.style.left = d.dateX + 'px';
+    dw.style.top = d.dateY + 'px';
+    dw.style.webkitTransform = 'scale(' + d.dateScale + ')';
+    dw.style.transform = 'scale(' + d.dateScale + ')';
     $('brandMini').className = 'brand-mini' + (d.clock === 'off' ? ' on' : '');
+    $('pairChip').className = 'pair-chip' + (d.hideCode ? ' off' : '');
+    $('tiles').className = 'tiles ts-' + d.tileSize + ' align-' + d.tileAlign;
 
     var tiles = d.tiles || [];
     var html = '';

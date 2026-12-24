@@ -1,5 +1,5 @@
-/* RoomDeck Studio 2.1.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
- * Three tabs: Start (connect + remote), TV-App (pair, wallpaper, dim, clock, date, tiles, send), Chat (assistant code). */
+/* RoomDeck Studio 3.0.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+ * Three tabs: Start (connect + remote), TV-App (pair, live preview, free clock/date, tiles, TV menus, TV apps, send), Chat (assistant code). */
 (function () {
   'use strict';
 
@@ -13,11 +13,17 @@
 
   var APP_RE = /^[A-Za-z0-9_.]{3,100}$/;
   var IMG_RE = /^img\/[a-z0-9][a-z0-9-]{1,60}\.(jpg|jpeg|png)$/i;
-  var PRESET_RE = /^preset:(aurora|midnight|sunset|ocean|forest)$/;
+  var PRESET_RE = /^preset:(aurora|midnight|sunset|ocean|forest|ember|blossom|frost)$/;
+  var PRESETS = ['aurora', 'midnight', 'sunset', 'ocean', 'forest', 'ember', 'blossom', 'frost'];
+  var INKS = ['white', 'warm', 'ice', 'mint', 'rose', 'gold'];
   var DEFAULT_QUICK_HINT = 'PS5 öffnet die RoomDeck-TV-App direkt im HDMI-Bild. Ohne TV-App geht die Quellenliste auf.';
 
   var DEFAULT_DESIGN = {
-    v: 1, bg: 'preset:aurora', clock: 'big', time: '24', date: 'short', dim: 'off',
+    v: 1, bg: 'preset:aurora', dim: 'off',
+    clock: 'on', clockX: 96, clockY: 62, clockScale: 1,
+    time: '24', seconds: 'off', ink: 'white',
+    date: 'short', dateX: 96, dateY: 240, dateScale: 1,
+    tileSize: 'm', tileAlign: 'left', hideCode: false,
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
       { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' }
@@ -78,10 +84,11 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '2.1.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '3.0.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
-      sending: 0, sendMsg: '', ps5Msg: '', images: {}
+      sending: 0, sendMsg: '', ps5Msg: '', images: {},
+      tvApps: '', tvAppsBusy: 0, tvAppsMsg: ''
     };
     window.__demoKeys = [];
     A = {
@@ -97,7 +104,8 @@
       getStudio: function () {
         return JSON.stringify({
           tvCode: demo.tvCode, design: demo.design, lanIp: demo.lanIp, lanPort: demo.lanPort, lanOn: demo.lanOn,
-          sending: demo.sending, sendMsg: demo.sendMsg, ps5Msg: demo.ps5Msg
+          sending: demo.sending, sendMsg: demo.sendMsg, ps5Msg: demo.ps5Msg,
+          tvApps: demo.tvApps, tvAppsBusy: demo.tvAppsBusy, tvAppsMsg: demo.tvAppsMsg
         });
       },
       setIp: function (ip) {
@@ -142,6 +150,23 @@
         demo.images[name] = dataUrl; return true;
       },
       getImage: function (name) { return demo.images[name] || ''; },
+      tvApps: function () {
+        if (demo.tvAppsBusy) return true;
+        demo.tvAppsBusy = 1; demo.tvAppsMsg = 'Suche Apps auf dem Fernseher …'; demo.tvApps = '';
+        setTimeout(function () {
+          demo.tvAppsBusy = 0;
+          demo.tvApps = JSON.stringify([
+            { id: '111299001912', name: 'YouTube' },
+            { id: '3201907018807', name: 'Netflix' },
+            { id: '3201910019365', name: 'Prime Video' },
+            { id: '3202301029760', name: 'WOW' },
+            { id: 'org.tizen.browser', name: 'Internet' }
+          ]);
+          demo.tvAppsMsg = '5 Apps auf dem Fernseher gefunden.';
+          demo.log.unshift('10:42:15  TV-Apps geladen: 5');
+        }, 600);
+        return true;
+      },
       sendDesign: function () {
         if (!demo.tvCode) { demo.sendMsg = 'Zuerst den TV-Code eintragen.'; return; }
         demo.sending = 1; demo.sendMsg = 'Wird gesendet …';
@@ -176,7 +201,8 @@
   var editing = null;        // { index, tile }
   var activeTab = 'start';
   var lastFound = '', lastLog = '', lastCode = '', copiedTimer = 0;
-  var lastBgSig = '', lastTileSig = '';
+  var lastBgSig = '', lastTileSig = '', lastAppsSig = '';
+  var pvDrag = null;
   var toastTimer = 0;
 
   function toast(msg, ms) {
@@ -189,14 +215,39 @@
   function parseJson(s) { try { return JSON.parse(s); } catch (e) { return null; } }
 
   // ------------------------------------------------------------------ design model
+  function pad2(n) { return n < 10 ? '0' + n : String(n); }
+  function clampNum(v, lo, hi, dflt) {
+    var n = typeof v === 'number' ? v : parseFloat(v);
+    if (isNaN(n) || !isFinite(n)) return dflt;
+    if (n < lo) n = lo;
+    if (n > hi) n = hi;
+    return n;
+  }
   function normalizeDesign(raw) {
     if (!raw || typeof raw !== 'object' || !raw.tiles || typeof raw.tiles.length !== 'number') return clone(DEFAULT_DESIGN);
-    var d = { v: 1, bg: 'preset:aurora', clock: 'big', time: '24', date: 'short', dim: 'off', tiles: [] };
+    var d = clone(DEFAULT_DESIGN);
+    d.tiles = [];
     if (PRESET_RE.test(String(raw.bg || '')) || IMG_RE.test(String(raw.bg || ''))) d.bg = String(raw.bg);
-    if (raw.clock === 'small' || raw.clock === 'off') d.clock = raw.clock;
-    if (raw.time === '12') d.time = '12';
-    if (raw.date === 'off' || raw.date === 'long') d.date = raw.date;
     if (raw.dim === 'soft' || raw.dim === 'strong') d.dim = raw.dim;
+    if (raw.clock === 'off') {
+      d.clock = 'off';
+      d.clockScale = Math.round(clampNum(raw.clockScale, 0.35, 3, 1) * 100) / 100;
+    } else {
+      d.clock = 'on';
+      d.clockScale = Math.round(clampNum(raw.clockScale, 0.35, 3, raw.clock === 'small' ? 0.44 : 1) * 100) / 100;
+    }
+    d.clockX = Math.round(clampNum(raw.clockX, -300, 2200, 96));
+    d.clockY = Math.round(clampNum(raw.clockY, -200, 1300, 62));
+    if (raw.time === '12') d.time = '12';
+    if (raw.seconds === 'on') d.seconds = 'on';
+    if (INKS.indexOf(String(raw.ink || '')) >= 0) d.ink = String(raw.ink);
+    if (raw.date === 'off' || raw.date === 'long' || raw.date === 'num') d.date = raw.date;
+    d.dateX = Math.round(clampNum(raw.dateX, -300, 2200, d.clockX));
+    d.dateY = Math.round(clampNum(raw.dateY, -200, 1300, d.clockY + Math.round(178 * d.clockScale)));
+    d.dateScale = Math.round(clampNum(raw.dateScale, 0.4, 2.5, 1) * 100) / 100;
+    if (raw.tileSize === 's' || raw.tileSize === 'l') d.tileSize = raw.tileSize;
+    if (raw.tileAlign === 'center') d.tileAlign = 'center';
+    d.hideCode = (raw.hideCode === true || raw.hideCode === 'on' || raw.hideCode === 1);
     for (var i = 0; i < raw.tiles.length && d.tiles.length < 9; i++) {
       var t = raw.tiles[i] || {};
       var kind = t.kind === 'hdmi' ? 'hdmi' : 'app';
@@ -309,18 +360,180 @@
     var bs = document.querySelectorAll('#' + id + ' [' + attr + ']');
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute(attr) === val);
   }
-  function clockPreview() {
-    var now = new Date();
+  function formatNow(d, now) {
     var daysShort = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
     var daysLong = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
     var monthsShort = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
     var monthsLong = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    var h = now.getHours(), ampm = '', timeText;
+    if (d.time === '12') {
+      ampm = h < 12 ? 'AM' : 'PM';
+      h = h % 12;
+      if (h === 0) h = 12;
+      timeText = h + ':' + pad2(now.getMinutes());
+    } else {
+      timeText = pad2(h) + ':' + pad2(now.getMinutes());
+    }
+    if (d.seconds === 'on') timeText += ':' + pad2(now.getSeconds());
+    var dateText = '';
+    if (d.date === 'long') dateText = daysLong[now.getDay()] + ', ' + now.getDate() + '. ' + monthsLong[now.getMonth()];
+    else if (d.date === 'short') dateText = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
+    else if (d.date === 'num') dateText = pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
+    return { time: timeText, ampm: ampm, date: dateText };
+  }
+  function clockPreview() {
     var txt = 'Auf dem TV z. B.: ' + (design.time === '12' ? '5:10 PM' : '17:10');
-    if (design.date === 'long') txt += ' · ' + daysLong[now.getDay()] + ', ' + now.getDate() + '. ' + monthsLong[now.getMonth()];
-    else if (design.date === 'short') txt += ' · ' + daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
+    if (design.seconds === 'on') txt += ' (mit Sekunden)';
+    if (design.date === 'num') txt += ' · 24.12.2026';
+    else if (design.date === 'short' || design.date === 'long') txt += ' · ' + formatNow(design, new Date()).date;
     else txt += ' · ohne Datum';
     return txt;
   }
+
+  // ------------------------------------------------------------------ live preview (same look as RoomDeck TV)
+  function pvScale() {
+    var box = $('pvBox');
+    var w = box ? box.clientWidth : 0;
+    return (w > 0) ? w / 1920 : 1;
+  }
+  function pvFit() {
+    var stage = $('pvStage');
+    var s = pvScale();
+    if (stage) {
+      stage.style.webkitTransform = 'scale(' + s + ')';
+      stage.style.transform = 'scale(' + s + ')';
+    }
+    return s;
+  }
+  function renderPreviewClock() {
+    if (!design) return;
+    var f = formatNow(design, new Date());
+    $('pvTimeText').textContent = f.time;
+    $('pvAmpm').textContent = f.ampm;
+    $('pvAmpm').style.display = f.ampm ? 'inline-block' : 'none';
+    $('pvDate').textContent = f.date;
+  }
+  function renderPreview() {
+    if (!design || !$('pvStage')) return;
+    pvFit();
+    var bg = $('pvBg');
+    var b = String(design.bg || '');
+    bg.className = 'pv-bg';
+    bg.style.backgroundImage = '';
+    if (b.indexOf('img/') === 0) {
+      if (imgCache[b]) bg.style.backgroundImage = 'url("' + imgCache[b] + '")';
+      else bg.className = 'pv-bg pvp-aurora';
+    } else {
+      var pm = /^preset:([a-z]+)$/.exec(b);
+      var pn = (pm && PRESETS.indexOf(pm[1]) >= 0) ? pm[1] : 'aurora';
+      bg.className = 'pv-bg pvp-' + pn;
+    }
+    $('pvDim').className = 'pv-dim' + (design.dim === 'soft' ? ' soft' : (design.dim === 'strong' ? ' strong' : ''));
+    var cw = $('pvClock'), dw = $('pvDate');
+    cw.className = 'pv-w pv-clock ink-' + design.ink + (design.clock === 'off' ? ' off' : '');
+    cw.style.left = design.clockX + 'px';
+    cw.style.top = design.clockY + 'px';
+    cw.style.webkitTransform = 'scale(' + design.clockScale + ')';
+    cw.style.transform = 'scale(' + design.clockScale + ')';
+    dw.className = 'pv-w pv-date ink-' + design.ink + (design.date === 'off' ? ' off' : '');
+    dw.style.left = design.dateX + 'px';
+    dw.style.top = design.dateY + 'px';
+    dw.style.webkitTransform = 'scale(' + design.dateScale + ')';
+    dw.style.transform = 'scale(' + design.dateScale + ')';
+    $('pvCode').className = 'pv-code' + (design.hideCode ? ' off' : '');
+    $('pvCodeText').textContent = String((ST && ST.tvCode) || 'K7M2QX').toUpperCase();
+    var px = design.tileSize === 's' ? 100 : (design.tileSize === 'l' ? 149 : 124);
+    var html = '';
+    for (var i = 0; i < design.tiles.length; i++) {
+      var t = design.tiles[i];
+      html += '<div class="pv-tile">' + iconBoxHtml(t, px) + '<span class="pv-label">' + esc(t.label) + '</span></div>';
+    }
+    $('pvTiles').className = 'pv-tiles ts-' + design.tileSize + ' align-' + design.tileAlign;
+    $('pvTiles').innerHTML = html;
+    $('pvClockSize').value = Math.round(design.clockScale * 100);
+    $('pvDateSize').value = Math.round(design.dateScale * 100);
+    renderPreviewClock();
+  }
+
+  // Drag clock/date in the preview (pointer events, with mouse/touch fallback for older WebViews)
+  function pvStart(el, x, y) {
+    var kind = el.getAttribute('data-drag');
+    if (!kind || !design) return;
+    if (el.classList.contains('off')) { toast(kind === 'clock' ? 'Die Uhr ist aus – schalte sie oben ein.' : 'Das Datum ist aus – schalte es oben ein.'); return; }
+    var s = pvScale();
+    if (!(s > 0)) s = 1;
+    pvDrag = { kind: kind, el: el, sx: x, sy: y, ox: design[kind + 'X'], oy: design[kind + 'Y'], s: s, moved: false };
+    el.classList.add('drag');
+  }
+  function pvMove(x, y) {
+    if (!pvDrag) return;
+    var dx = (x - pvDrag.sx) / pvDrag.s, dy = (y - pvDrag.sy) / pvDrag.s;
+    if (Math.abs(dx) + Math.abs(dy) > 2) pvDrag.moved = true;
+    var nx = Math.round(clampNum(pvDrag.ox + dx, -300, 2200, pvDrag.ox));
+    var ny = Math.round(clampNum(pvDrag.oy + dy, -200, 1300, pvDrag.oy));
+    design[pvDrag.kind + 'X'] = nx;
+    design[pvDrag.kind + 'Y'] = ny;
+    pvDrag.el.style.left = nx + 'px';
+    pvDrag.el.style.top = ny + 'px';
+  }
+  function pvEnd() {
+    if (!pvDrag) return;
+    var d = pvDrag;
+    pvDrag = null;
+    d.el.classList.remove('drag');
+    if (d.moved) { persistDesign(); if (ST) renderStudio(ST); }
+  }
+  (function () {
+    var els = [$('pvClock'), $('pvDate')];
+    for (var i = 0; i < els.length; i++) {
+      (function (el) {
+        if (window.PointerEvent) {
+          el.addEventListener('pointerdown', function (e) {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            pvStart(el, e.clientX, e.clientY);
+            try { el.setPointerCapture(e.pointerId); } catch (er) {}
+            e.preventDefault();
+          });
+          el.addEventListener('pointermove', function (e) { if (pvDrag && pvDrag.el === el) pvMove(e.clientX, e.clientY); });
+          el.addEventListener('pointerup', function () { pvEnd(); });
+          el.addEventListener('pointercancel', function () { pvEnd(); });
+        } else {
+          el.addEventListener('mousedown', function (e) { pvStart(el, e.clientX, e.clientY); e.preventDefault(); });
+          el.addEventListener('touchstart', function (e) { var t = e.touches[0]; if (t) { pvStart(el, t.clientX, t.clientY); e.preventDefault(); } }, { passive: false });
+        }
+      })(els[i]);
+    }
+    if (window.PointerEvent) {
+      window.addEventListener('pointermove', function (e) { if (pvDrag && e.target !== pvDrag.el) pvMove(e.clientX, e.clientY); });
+      window.addEventListener('pointerup', function () { pvEnd(); });
+      window.addEventListener('pointercancel', function () { pvEnd(); });
+    } else {
+      window.addEventListener('mousemove', function (e) { pvMove(e.clientX, e.clientY); });
+      window.addEventListener('mouseup', function () { pvEnd(); });
+      window.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t && pvDrag) { pvMove(t.clientX, t.clientY); e.preventDefault(); } }, { passive: false });
+      window.addEventListener('touchend', function () { pvEnd(); });
+    }
+  })();
+
+  $('pvClockSize').addEventListener('input', function () {
+    design.clock = 'on';
+    design.clockScale = Math.round(clampNum(parseFloat(this.value) / 100, 0.35, 3, 1) * 100) / 100;
+    persistDesign();
+    if (ST) renderStudio(ST); else renderPreview();
+  });
+  $('pvDateSize').addEventListener('input', function () {
+    if (design.date === 'off') design.date = 'short';
+    design.dateScale = Math.round(clampNum(parseFloat(this.value) / 100, 0.4, 2.5, 1) * 100) / 100;
+    persistDesign();
+    if (ST) renderStudio(ST); else renderPreview();
+  });
+  $('pvReset').addEventListener('click', function () {
+    design.clockX = 96; design.clockY = 62; design.clockScale = 1;
+    design.dateX = 96; design.dateY = 240; design.dateScale = 1;
+    persistDesign();
+    if (ST) renderStudio(ST); else renderPreview();
+    toast('Uhr und Datum zurückgesetzt.');
+  });
 
   function renderStudio(st) {
     var paired = !!st.tvCode;
@@ -339,11 +552,18 @@
     if (bgSig !== lastBgSig) { lastBgSig = bgSig; updateBgPicker(); }
     var tileSig = JSON.stringify(design.tiles) + '|' + imgVersion;
     if (tileSig !== lastTileSig) { lastTileSig = tileSig; renderTileList(); }
-    markSeg('clockseg', 'data-clock', design.clock);
+    markSeg('clockseg', 'data-clock', design.clock === 'off' ? 'off' : 'on');
     markSeg('timeseg', 'data-time', design.time);
+    markSeg('secseg', 'data-seconds', design.seconds);
     markSeg('dateseg', 'data-date', design.date);
     markSeg('dimseg', 'data-dim', design.dim);
+    markSeg('inkseg', 'data-ink', design.ink);
+    markSeg('tilesizeseg', 'data-size', design.tileSize);
+    markSeg('tilealignseg', 'data-align', design.tileAlign);
+    markSeg('codeseg', 'data-code', design.hideCode ? 'hide' : 'show');
     $('clock-preview').textContent = clockPreview();
+    renderPreview();
+    renderTvApps(st);
 
     var sendEl = $('send-hint');
     if (st.sending) sendEl.textContent = 'Wird gesendet …';
@@ -476,6 +696,7 @@
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-tab') === name);
     var pages = document.querySelectorAll('.page');
     for (var j = 0; j < pages.length; j++) pages[j].hidden = pages[j].getAttribute('data-page') !== name;
+    if (name === 'tv') { renderPreview(); setTimeout(renderPreview, 60); }
     window.scrollTo(0, 0);
   }
   var tabBtns = document.querySelectorAll('.tab');
@@ -617,8 +838,77 @@
   }
   bindSeg('clockseg', 'data-clock', 'clock');
   bindSeg('timeseg', 'data-time', 'time');
+  bindSeg('secseg', 'data-seconds', 'seconds');
   bindSeg('dateseg', 'data-date', 'date');
   bindSeg('dimseg', 'data-dim', 'dim');
+  bindSeg('inkseg', 'data-ink', 'ink');
+  bindSeg('tilesizeseg', 'data-size', 'tileSize');
+  bindSeg('tilealignseg', 'data-align', 'tileAlign');
+  $('codeseg').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-code]') : null;
+    if (!b) return;
+    design.hideCode = b.getAttribute('data-code') === 'hide';
+    persistDesign();
+    if (ST) renderStudio(ST);
+  });
+
+  // ------------------------------------------------------------------ TV settings (direct TV menus) + TV app list
+  var TVKEY_NAMES = {
+    pmode: 'Bildmodus', psize: 'Bildformat', tools: 'Tools', menu: 'Einstellungen',
+    ambient: 'Art Mode', caption: 'Untertitel', info: 'Info', source: 'Quelle'
+  };
+  $('tvkeys').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-key]') : null;
+    if (!b) return;
+    var k = b.getAttribute('data-key');
+    try { A.sendKey(k); } catch (er) {}
+    var name = TVKEY_NAMES[k] || k;
+    $('tvkey-hint').textContent = '„' + name + '“ wurde an den Fernseher geschickt. Schau auf den TV – falls nichts aufgeht, ist der Fernseher nicht verbunden.';
+    toast(name + ' an den TV gesendet.');
+  });
+
+  function renderTvApps(st) {
+    var hint = $('tvapps-hint');
+    if (st.tvAppsBusy) hint.textContent = 'Suche Apps auf dem Fernseher …';
+    else if (st.tvAppsMsg) hint.textContent = st.tvAppsMsg;
+    else hint.textContent = 'Noch nicht geladen. Tippe auf „Apps vom TV laden“ – der Fernseher muss an und verbunden sein.';
+    var arr = parseJson(st.tvApps);
+    if (!arr || typeof arr.length !== 'number') arr = [];
+    var sig = JSON.stringify(arr);
+    if (sig === lastAppsSig) return;
+    lastAppsSig = sig;
+    var html = '';
+    for (var i = 0; i < arr.length; i++) {
+      var a = arr[i] || {};
+      var id = String(a.id || '');
+      if (!APP_RE.test(id)) continue;
+      var name = String(a.name || id).slice(0, 40);
+      html += '<button class="chipbtn solid" type="button" data-app="' + esc(id) + '" data-name="' + esc(name) + '">+ ' + esc(name) + '</button>';
+    }
+    $('tvapps-list').innerHTML = html;
+  }
+  $('btn-tvapps').addEventListener('click', function () {
+    var ok = false;
+    try { ok = A.tvApps(); } catch (er) { ok = false; }
+    if (ok) {
+      $('tvapps-hint').textContent = 'Suche Apps auf dem Fernseher …';
+      setTimeout(tick, 350); setTimeout(tick, 1000); setTimeout(tick, 2200); setTimeout(tick, 4200); setTimeout(tick, 7500);
+    } else {
+      tick();
+    }
+  });
+  $('tvapps-list').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-app]') : null;
+    if (!b) return;
+    var id = b.getAttribute('data-app');
+    var name = String(b.getAttribute('data-name') || 'App').slice(0, 24) || 'App';
+    if (findTileIndex(function (t) { return t.kind === 'app' && t.app === id; }) >= 0) { toast('„' + name + '“ ist schon als Kachel drin.'); return; }
+    if (design.tiles.length >= 9) { toast('Mehr als 9 Kacheln gehen nicht.'); return; }
+    design.tiles.push({ id: newId(), label: name, kind: 'app', app: id, icon: '' });
+    persistDesign();
+    if (ST) renderStudio(ST);
+    toast('Kachel „' + name + '“ hinzugefügt. Icon unten in der Kachel-Liste änderbar.');
+  });
 
   // ------------------------------------------------------------------ TV-App: tile list + add buttons
   function findTileIndex(test) {
@@ -927,6 +1217,7 @@
 
   // ------------------------------------------------------------------ start
   window.onNativeResume = function () { tick(); };
+  window.addEventListener('resize', function () { renderPreview(); });
   tick();
   setInterval(tick, 900);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
