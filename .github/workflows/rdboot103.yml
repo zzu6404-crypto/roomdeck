@@ -10,30 +10,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Replace tree from zip
+      - name: Check tree and replace release APK if old
         run: |
           set -euo pipefail
-          curl -sSL -A 'Mozilla/5.0' -o /tmp/rdrel.zip "https://tmpfiles.org/dl/1798113243.3aa4a3a05ae10c99/wYAimfspFEYs/rdrel.zip"
-          echo "99e564419a37e5580f7d232911c7279aae74992e5957a480c36fe1f4e2e9792e  /tmp/rdrel.zip" | sha256sum -c -
-          rm -rf /tmp/new && mkdir -p /tmp/new && unzip -q -o /tmp/rdrel.zip -d /tmp/new
-          ls -la /tmp/new /tmp/new/bridge/src/main/java/de/roomdeck/bridge
-          test -f /tmp/new/bridge/src/main/java/de/roomdeck/bridge/MouseActivity.java
-          test -f /tmp/new/bridge/src/main/assets/www/mouse.html
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          find app bridge docs scripts -mindepth 1 -delete
-          rm -f LICENSE README.md THIRD_PARTY_NOTICES.md .gitignore
-          cp -a /tmp/new/. .
-          git add -A
-          git status --short | head -60
-          if git diff --cached --quiet; then echo 'no change'; else git commit -q -m 'Bridge 1.0.3: Maus am Handy (Touchpad, Klick, Scroll, Tasten), ohne Chat' && git push origin HEAD:main; fi
-      - name: Replace release APK
+          ls -la bridge/src/main/java/de/roomdeck/bridge/MouseActivity.java bridge/src/main/assets/www/mouse.html
+          gh release view v1.1.0 --json assets --jq '.assets[] | "\(.name) \(.size) \(.id)"'
+          if [ "$(gh release view v1.1.0 --json assets --jq '.assets[0].name')" = "bridge.apk" ]; then
+            gh release delete-asset v1.1.0 bridge.apk -y
+            curl -sSL -A 'Mozilla/5.0' -o /tmp/bridge.apk "https://tmpfiles.org/dl/1798113259.6bec74e64b99ee0f/wvAKmAsCOKIo/roomdeck-bridge-1.0.3.apk" || true
+            echo "74ff3f48c62c84c9624bfa54df7c9f8fc884cd20b511af80f40dd80d9cc799f7  /tmp/bridge.apk" | sha256sum -c -
+            gh release upload v1.1.0 /tmp/bridge.apk#RoomDeck-Bridge-1.0.3.apk --clobber
+          fi
+          gh release view v1.1.0 --json assets --jq '.assets[] | "\(.name) \(.size)"'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          curl -sSL -A 'Mozilla/5.0' -o /tmp/bridge.apk "https://tmpfiles.org/dl/1798113259.6bec74e64b99ee0f/wvAKmAsCOKIo/roomdeck-bridge-1.0.3.apk"
-          echo "74ff3f48c62c84c9624bfa54df7c9f8fc884cd20b511af80f40dd80d9cc799f7  /tmp/bridge.apk" | sha256sum -c -
-          gh release upload v1.1.0 /tmp/bridge.apk#RoomDeck-Bridge-1.0.3.apk --clobber
-          gh release delete-asset v1.1.0 RoomDeck-Bridge-1.0.2.apk -y
-          gh release view v1.1.0 --json assets --jq '.assets[] | "\(.name) \(.size)"'
