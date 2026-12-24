@@ -25,5 +25,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload v1.2.0 --clobber /tmp/rel/RoomDeck-Studio-2.0.0.apk /tmp/rel/RoomDeck-1.2.0.apk
-          gh release view v1.2.0 --json assets --jq '.assets[] | "\(.name) \(.size)"'
+          gh release upload v1.2.0 --repo zzu6404-crypto/roomdeck --clobber /tmp/rel/RoomDeck-Studio-2.0.0.apk /tmp/rel/RoomDeck-1.2.0.apk
+          gh release view v1.2.0 --repo zzu6404-crypto/roomdeck --json assets --jq '.assets[] | "\(.name) \(.size)"'
