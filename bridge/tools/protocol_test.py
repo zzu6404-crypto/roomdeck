@@ -26,7 +26,7 @@ JAVA_HOME = os.path.join(ROOT, "..", ".toolchain", "jdk")
 JAVAC = os.path.join(JAVA_HOME, "bin", "javac")
 JAVA = os.path.join(JAVA_HOME, "bin", "java")
 OUT = "/tmp/rdproto"
-PURE = ["Json.java", "TvProtocol.java", "TvLink.java", "SamsungRest.java", "Ntfy.java", "NtfyStream.java"]
+PURE = ["Json.java", "TvProtocol.java", "TvLink.java", "SamsungRest.java", "Ntfy.java", "NtfyStream.java", "TvMouse.java"]
 
 WS_LOG = os.path.join(OUT, "ws.log")
 UDP_LOG = os.path.join(OUT, "udp.log")
@@ -157,6 +157,7 @@ class Mock:
     lock = threading.Lock()
     messages = []
     apps = []
+    joins = []
     n = 0
 
 
@@ -182,6 +183,9 @@ class Handler(BaseHTTPRequestHandler):
             }))
             return
         parts = u.path.strip("/").split("/")
+        if len(parts) == 2 and parts[0] == "v1" and parts[1] == "ios":
+            self._send(404, "{}")
+            return
         if len(parts) == 2 and parts[1] == "json":
             q = parse_qs(u.query)
             since = q.get("since", ["0"])[0]
@@ -216,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     if since_n is not None and m["n"] <= since_n:
                         continue
-                    out.append(json.dumps({"id": m["id"], "time": 123, "event": "message",
+                    out.append(json.dumps({"id": m["id"], "time": 123, "event": m.get("event", "message"),
                                            "topic": m["topic"], "message": m["message"]}))
             self._send(200, "\n".join(out) + ("\n" if out else ""), "application/x-ndjson")
             return
@@ -227,6 +231,16 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n).decode("utf-8")
         parts = u.path.strip("/").split("/")
+        if parts == ["v1", "ios", "verify"]:
+            # ntfy "join": the phone registers its topic as an iOS-app topic. Reply with an "open" event.
+            ep = json.loads(body).get("endpoint", "")
+            tp = urlparse(ep).path.strip("/")
+            with Mock.lock:
+                Mock.n += 1
+                Mock.messages.append({"id": "o%d" % Mock.n, "n": Mock.n, "topic": tp, "message": body, "event": "open"})
+                Mock.joins.append(body)
+            self._send(200, json.dumps({"id": "o%d" % Mock.n, "event": "open", "message": body}), "application/x-ndjson")
+            return
         if parts and parts[0] == "api":
             aid = unquote(parts[-1])
             with Mock.lock:
@@ -273,6 +287,7 @@ def main():
     p_noevent = start_ws("noevent")
     p_silent = start_ws("silent")
     udp_port = start_udp()
+    mock_port = start_ws("connect")
     http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     http_port = http.server_address[1]
     threading.Thread(target=http.serve_forever, daemon=True).start()
@@ -286,7 +301,8 @@ def main():
 
     topic = "rdbtest-" + str(int(time.time()))
     p = subprocess.run([JAVA, "-cp", OUT, "MockTest", str(p_connect), str(p_unauth), str(p_noevent), str(p_silent),
-                        str(http_port), str(http_port), topic, str(udp_port)], capture_output=True, text=True, timeout=120)
+                        str(http_port), str(http_port), topic, str(udp_port), str(mock_port), "rdbmap-" + topic],
+                       capture_output=True, text=True, timeout=120)
     print(p.stdout.strip())
     if p.stderr.strip():
         print("STDERR:", p.stderr.strip())
@@ -307,8 +323,23 @@ def main():
     for e in expect:
         if e not in wslog:
             problems.append("mock TV did not receive: " + e)
-    if wslog.count("TEXT ") != 4:
-        problems.append("expected exactly 4 text frames, saw %d" % wslog.count("TEXT "))
+    texts = [l for l in wslog.split("\n") if l.startswith("TEXT ")]
+    chat_texts = [l for l in texts if "ProcessMouseDevice" not in l]
+    if len(chat_texts) != 4:
+        problems.append("expected exactly 4 chat text frames, saw %d" % len(chat_texts))
+    moves = [l for l in texts if '"Cmd":"Move"' in l]
+    clicks = [l for l in texts if '"Cmd":"LeftClick"' in l]
+    wheels = [l for l in texts if '"Cmd":"Right"' in l or '"Cmd":"Left"' in l]
+    if not moves:
+        problems.append("mock TV received no mouse moves from the phone's mouse")
+    if not any('"x":650,"y":420' in l for l in moves):
+        problems.append("mock TV did not receive the newest move (650,420)")
+    if len(clicks) < 2:
+        problems.append("mock TV did not receive the clicks of both mouse sessions (%d)" % len(clicks))
+    if len(wheels) < 1:
+        problems.append("mock TV received no mouse wheel")
+    if '"send":"' in "".join(clicks):
+        problems.append("mouse click carried a position; it must be a plain LeftClick")
     udp = open(UDP_LOG).read()
     magic = ("ff" * 6 + "aabbccddeeff" * 16)
     if magic not in udp:
@@ -316,15 +347,19 @@ def main():
     with Mock.lock:
         if Mock.apps != ["111299001912", "000000"]:
             problems.append("REST app launches: %r" % (Mock.apps,))
-        if len(Mock.messages) != 5:
+        chat_msgs = [m for m in Mock.messages if m.get("event", "message") == "message"]
+        if len(chat_msgs) != 5:
             problems.append("ntfy mock messages: %r" % (Mock.messages,))
+        if len(Mock.joins) != 1:
+            problems.append("ntfy join calls: %r" % (Mock.joins,))
     if problems:
         print("PROBLEMS:")
         for pr in problems:
             print(" -", pr)
         print("--- ws.log ---\n" + wslog)
         return 1
-    print("MOCK CHECKS OK (4 WS text frames, pong, 2 REST launches, 5 ntfy messages incl. live stream, WoL packet, 3 WS failure modes)")
+    print("MOCK CHECKS OK (4 chat WS text frames, %d mouse moves + %d clicks + %d wheel, pong, 2 REST launches, 5 ntfy messages incl. live stream, 1 join, WoL packet, 3 WS failure modes)"
+          % (len(moves), len(clicks), len(wheels)))
     return 0
 
 

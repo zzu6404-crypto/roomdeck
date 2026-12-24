@@ -86,6 +86,37 @@ public final class Ntfy {
         }
     }
 
+    /**
+     * ntfy "join" of a user code as an iOS app: the topic then accepts messages published with an Upgrade:iOS
+     * header (same channel ntfy's own iOS app uses). Returns true when the server accepted the join.
+     * mode: 0 = joined, 1 = already joined, 2 = not available, 3 = skipped (battery dialog shown).
+     */
+    public static boolean join(String base, String topic, String endpoint, String name, int mode) {
+        if (mode == 3) return false;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(base + "/v1/ios/verify").openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(8000);
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            String body = "{\"endpoint\":\"" + Json.esc(endpoint) + "\",\"name\":\"" + Json.esc(name == null ? "" : name) + "\"}";
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            c.setFixedLengthStreamingMode(bytes.length);
+            OutputStream o = c.getOutputStream();
+            o.write(bytes);
+            o.flush();
+            o.close();
+            int code = c.getResponseCode();
+            return code >= 200 && code < 300;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     /** One poll: returns the new messages after "since" (a message id or unix seconds). */
     public static List<Message> poll(String base, String topic, String since, int timeoutMs) throws Exception {
         String q	= (since == null || since.isEmpty()) ? "1m" : since;

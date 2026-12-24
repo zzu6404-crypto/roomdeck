@@ -37,6 +37,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".MouseActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:label="@string/mouse_title"
+            android:screenOrientation="unspecified"
+            android:windowSoftInputMode="adjustNothing" />
+
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
     private static long lastRendererRestart;
 
     private WebView webView;
-    private String appVersion = "1.0.2";
+    private String appVersion = "1.0.3";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -255,6 +255,15 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) { }
             }
+        }
+
+        @JavascriptInterface
+        public void openMouse() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try { startActivity(new Intent(MainActivity.this, MouseActivity.class)); } catch (Exception e) { Log.w(TAG, "Mouse open failed", e); }
+                }
+            });
         }
 
         @JavascriptInterface

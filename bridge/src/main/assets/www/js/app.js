@@ -17,7 +17,7 @@
       tvModel: 'QE55Q60T', power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '1.0.2', log: ['10:42:10  TV verbunden (192.168.1.50)']
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '1.0.3', log: ['10:42:10  TV verbunden (192.168.1.50)']
     };
     window.__demoKeys = [];
     A = {
@@ -41,6 +41,7 @@
         setTimeout(function () { demo.selftest = 'Senden: OK (120 ms) | Abrufen: OK, 1 Nachricht(en) (140 ms) | Dienst: läuft | Kanal: live (Live verbunden) | Akku: frei'; }, 600);
       },
       mouseClick: function () { window.__demoKeys.push('mouse-click'); demo.log.unshift('10:42:15  Maus-Klick'); },
+      openMouse: function () { window.__demoMouse = (window.__demoMouse || 0) + 1; },
       setCameraView: function (on) {
         demo.cameraOn = on ? 1 : 0; demo.cameraPerm = 1;
         demo.cameraMsg = on ? 'Kamera-Blick an: Fotos gehen in den Chat' : 'Kamera-Blick aus';
@@ -258,6 +259,10 @@
     setTimeout(tick, 600);
     setTimeout(tick, 2500);
     setTimeout(tick, 5000);
+  });
+
+  $('btn-mouse').addEventListener('click', function () {
+    A.openMouse();
   });
 
   $('btn-mclick').addEventListener('click', function () {

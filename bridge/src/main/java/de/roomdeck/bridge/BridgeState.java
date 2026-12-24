@@ -90,6 +90,24 @@ public final class BridgeState {
         return "rdb-" + code;
     }
 
+    /** TV IP saved by the chat app; the mouse page reads it directly (it runs without the service). */
+    public static String loadIp(Context ctx) {
+        SharedPreferences p = ctx.getApplicationContext().getSharedPreferences("bridge", Context.MODE_PRIVATE);
+        return p.getString("tvIp", "");
+    }
+
+    /** Chat topic saved by the chat app ("rdb-" + code). */
+    public static String loadTopic(Context ctx) {
+        SharedPreferences p = ctx.getApplicationContext().getSharedPreferences("bridge", Context.MODE_PRIVATE);
+        String c = p.getString("code", "");
+        return c.isEmpty() ? "" : "rdb-" + c;
+    }
+
+    /** Name the app joins the chat channel with. */
+    public static String deviceName() {
+        return "RoomDeck";
+    }
+
     /** New random chat code: no 0/o, 1/l/i mix-ups. */
     public static String newCode() {
         String alphabet = "abcdefghjkmnpqrstuvwxyz23456789";

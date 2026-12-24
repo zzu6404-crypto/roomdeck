@@ -1,6 +1,6 @@
 # Prüfung & Testliste
 
-Stand: Version 1.1.0 (24.12.2026), RoomDeck Bridge 1.0.2. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 1.1.0 (24.12.2026), RoomDeck Bridge 1.0.3. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
 
 ## Was automatisch geprüft wurde
 
@@ -19,17 +19,17 @@ Stand: Version 1.1.0 (24.12.2026), RoomDeck Bridge 1.0.2. Diese Datei sagt ehrli
 
 Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen. 1.1.0 ändert an RoomDeck nur die Versionsnummer; der Inhalt der Oberfläche ist der von 1.0.9.
 
-### RoomDeck Bridge 1.0.2 (zweites APK im Release 1.1.0)
+### RoomDeck Bridge 1.0.3 (zweites APK im Release 1.1.0)
 
 | Bereich | Prüfung | Ergebnis |
 |---|---|---|
-| Protokoll (JVM) | `bridge/tools/protocol_test.py`: reine Java-Klassen gegen lokale Mock-Server (WebSocket-TVs in 4 Modi, REST, ntfy-Attrappe mit Live-Stream, UDP-Empfänger) | 44 Prüfungen bestanden: Handshake, Token, Ping→Pong, Tasten-/Text-/App-Frames, abgelehnt/Zeitüberschreitung/stiller Port, ntfy veröffentlichen + abholen (auch `since=<id>`), Live-Stream mit sofortiger Zustellung, `/api/v2/`, App-Start, Magic-Paket (102 Bytes) |
+| Protokoll (JVM) | `bridge/tools/protocol_test.py`: reine Java-Klassen gegen lokale Mock-Server (WebSocket-TVs in 4 Modi, REST, ntfy-Attrappe mit Live-Stream, UDP-Empfänger) | `ALL OK`; Mocks sahen 4 Chat-Textframes, 13 Maus-Bewegungen, 2 Klicks, 1 Rad, 1 Pong, 2 REST-Startaufrufe, 5 ntfy-Nachrichten (2 über den Live-Stream), 1 Join, Magic-Paket (102 Bytes). Neu in 1.0.3: Maus-Nachrichten (`Move`, `LeftClick`, Rad), `TvMouse` gegen einen Mock-TV (erste und zweite Sitzung), `Ntfy.join` |
 | Chat-Kanal | echter ntfy.sh: `POST /<thema>`, dann `GET /<thema>/json?poll=1&since=all` | HTTP 200, Nachricht mit ID und Text zurückgelesen |
-| Oberfläche | Chromium (Playwright) im Demo-Zustand (ohne Native-Schicht), 320/360/412/1024 px; Suche, IP-Prüfung, Verbinden, Kopieren, neuer Code mit Rückfrage, Trennen, Tastenfeld | keine Konsolenfehler, kein Überlauf, Schaltflächen ≥ 44 px (Tastenfeld 54, Kopieren 48, Trennen 44) |
-| APK | `scripts/build-bridge-apk.sh`, Signatur, Badging | v2/v3 mit RoomDeck-Schlüssel, `de.roomdeck.bridge`, minSdk 26, targetSdk 35, 1.0.2 / versionCode 3 |
+| Oberfläche (Stand 1.0.2) | Chromium (Playwright) im Demo-Zustand (ohne Native-Schicht), 320/360/412/1024 px; Suche, IP-Prüfung, Verbinden, Kopieren, neuer Code mit Rückfrage, Trennen, Tastenfeld | keine Konsolenfehler, kein Überlauf, Schaltflächen ≥ 44 px (Tastenfeld 54, Kopieren 48, Trennen 44). **In 1.0.3 nicht neu angesehen:** „Maus öffnen“-Karte und die neue Seite `mouse.html` (nur JS-Syntax per `node --check`) |
+| APK | `scripts/build-bridge-apk.sh`, Signatur, Badging | v2/v3 mit RoomDeck-Schlüssel, `de.roomdeck.bridge`, minSdk 26, targetSdk 35, 1.0.3 / versionCode 4 |
 | Release | Bridge-APK und RoomDeck-APK heruntergeladen und per SHA-256 verglichen | identisch |
 
-**Bridge nicht geprüft:** Start auf echtem Android, Vordergrunddienst, SSDP-Suche im echten WLAN, TLS-Kopplung und „Zulassen“ am TV, Wirkung der Tasten am TV, App-Start, Text-Eingabe, Wake-on-LAN, Berechtigungsdialog für Benachrichtigungen, kompletter Ablauf mit einem echten Assistenten-Turn.
+**Bridge nicht geprüft:** Maus am echten Handy/TV (Touchpad, Zeiger, Klick, Scroll, echte Maus, Android-TV-Fernbedienung), ntfy-Join gegen echtes ntfy.sh, Start auf echtem Android, Vordergrunddienst, SSDP-Suche im echten WLAN, TLS-Kopplung und „Zulassen“ am TV, Wirkung der Tasten am TV, App-Start, Text-Eingabe, Wake-on-LAN, Berechtigungsdialog für Benachrichtigungen, kompletter Ablauf mit einem echten Assistenten-Turn.
 
 ## Was nicht geprüft wurde (RoomDeck)
 

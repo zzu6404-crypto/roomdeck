@@ -125,6 +125,38 @@ public final class TvProtocol {
                 + ",\"TypeOfRemote\":\"ProcessMouseDevice\"}}";
     }
 
+    /**
+     * Mouse event for the phone's own mouse (TvMouse): "move x y" (TV pixels), "click", "scroll dy" (dy to the
+     * right, negative = left) or null for anything else.
+     */
+    public static String mouseEventMessage(String event) {
+        if (event == null) return null;
+        String e = event.trim();
+        if (e.equals("click")) return mouseClickMessage(-1, -1);
+        String[] p = e.split("[\\s,]+");
+        if (p.length == 3 && p[0].equals("move")) {
+            try {
+                return mouseMoveMessage(Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+        }
+        if (p.length == 2 && p[0].equals("scroll")) {
+            try {
+                return mouseWheelMessage(Integer.parseInt(p[1]));
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** Mouse wheel on the TV. Positive = to the right, negative = to the left. */
+    public static String mouseWheelMessage(int dy) {
+        return "{\"method\":\"ms.remote.control\",\"params\":{\"Cmd\":\"" + (dy >= 0 ? "Right" : "Left")
+                + "\",\"Position\":{\"x\":0,\"y\":0,\"Time\":\"0\"},\"TypeOfRemote\":\"ProcessMouseDevice\"}}";
+    }
+
     public static String launchMessage(String appId) {
         return "{\"method\":\"ms.channel.emit\",\"params\":{\"event\":\"ed.apps.launch\",\"to\":\"host\",\"data\":{\"appId\":\""
                 + Json.esc(appId) + "\",\"action_type\":\"DEEP_LINK\",\"metaTag\":\"\"}}}";

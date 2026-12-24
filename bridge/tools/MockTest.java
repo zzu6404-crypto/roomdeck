@@ -3,6 +3,7 @@ import de.roomdeck.bridge.Ntfy;
 import de.roomdeck.bridge.NtfyStream;
 import de.roomdeck.bridge.SamsungRest;
 import de.roomdeck.bridge.TvLink;
+import de.roomdeck.bridge.TvMouse;
 import de.roomdeck.bridge.TvProtocol;
 
 import java.util.List;
@@ -10,6 +11,12 @@ import java.util.List;
 /**
  * Desktop JVM test for the pure-Java bridge classes against local mock servers
  * (see protocol_test.py). This is the closest check to a real TV that can run without one.
+ *
+ * args: wsConnect wsUnauth wsNoEvent wsSilent ntfyBase restBase topic udpPort mockPort mapTopic
+ *
+ * The mock TV listens on one plain-WebSocket port (mockPort) for both the bridge's chat path
+ * (secure=false) and the phone's own mouse. TvMouse.SamsungTv opens TLS to 8002 first, sees no
+ * answer on the mock and falls back to port 8001 - which is mockPort in this test.
  */
 public final class MockTest {
     private static int failed = 0;
@@ -27,6 +34,10 @@ public final class MockTest {
         String ntfyBase = "http://127.0.0.1:" + args[4];
         String restBase = "http://127.0.0.1:" + args[5];
         String topic = args[6];
+        int udpPort = Integer.parseInt(args[7]);
+        int mockPort = Integer.parseInt(args[8]);
+        String mapTopic = args[9];
+        String loopback = "127.0.0.1";
 
         // ---- protocol helpers ----
         check("key lauter -> KEY_VOLUP", "KEY_VOLUP".equals(TvProtocol.keyCode("lauter")));
@@ -53,6 +64,18 @@ public final class MockTest {
         check("json nested string", "tv-1".equals(Json.str("{\"a\":1,\"data\":{\"id\":\"x\",\"token\":\"tv-1\"}}", "token")));
         check("json escaped", "a\"b\nc".equals(Json.str("{\"message\":\"a\\\"b\\nc\"}", "message")));
         check("json number", Json.num("{\"id\":\"m1\",\"time\":1735}", "time", 0) == 1735);
+
+        // ---- mouse messages (phone's own mouse) ----
+        check("mouse move message", TvProtocol.mouseMoveMessage(640, 360).equals(
+                "{\"method\":\"ms.remote.control\",\"params\":{\"Cmd\":\"Move\",\"Position\":{\"x\":640,\"y\":360,\"Time\":\"0\"},\"TypeOfRemote\":\"ProcessMouseDevice\"}}"));
+        check("mouse click message", TvProtocol.mouseClickMessage(-1, -1).equals(
+                "{\"method\":\"ms.remote.control\",\"params\":{\"Cmd\":\"LeftClick\",\"TypeOfRemote\":\"ProcessMouseDevice\"}}"));
+        check("mouse event move", TvProtocol.mouseEventMessage("move 100 200").contains("\"Cmd\":\"Move\"")
+                && TvProtocol.mouseEventMessage("move 100 200").contains("\"x\":100,\"y\":200"));
+        check("mouse event click", TvProtocol.mouseEventMessage("click").contains("\"Cmd\":\"LeftClick\""));
+        check("mouse event scroll", TvProtocol.mouseEventMessage("scroll -2").contains("\"Cmd\":\"Left\"")
+                && TvProtocol.mouseEventMessage("scroll 2").contains("\"Cmd\":\"Right\""));
+        check("mouse event junk -> null", TvProtocol.mouseEventMessage("was?") == null);
 
         // ---- WebSocket connect + token + commands ----
         final StringBuilder got = new StringBuilder();
@@ -133,6 +156,13 @@ public final class MockTest {
                 && "#201 app youtube".equals(streamed.get(1)));
         check("stream ignores nothing extra (0 extra)", streamed.size() == 2);
 
+        // ---- offline join (ntfy: the phone says "I am here" on the chat topic) ----
+        check("join ok", Ntfy.join(ntfyBase, mapTopic, ntfyBase + "/" + mapTopic, "RoDeck-RoomDeck", 0));
+        check("join skipped (battery dialog) sends nothing", !Ntfy.join(ntfyBase, mapTopic, ntfyBase + "/" + mapTopic, "RoDeck", 3));
+        List<Ntfy.Message> joined = Ntfy.poll(ntfyBase, mapTopic, "0", 2000);
+        check("join 1 message, event open", joined.size() == 1 && "open".equals(joined.get(0).event)
+                && joined.get(0).message.contains("\"name\":\"RoDeck-RoomDeck\""));
+
         // ---- REST + Wake-on-LAN ----
         String info = SamsungRest.get(restBase + "/api/v2/", 3000);
         check("rest /api/v2/ name", info != null && "Mock TV".equals(Json.str(info, "name")));
@@ -141,8 +171,60 @@ public final class MockTest {
         check("rest app launch false", !SamsungRest.launchAppAt(restBase, "000000"));
         check("magic packet 102 bytes", SamsungRest.magicPacket("aa:bb:cc:dd:ee:ff").length == 102);
         check("magic packet bad mac -> null", SamsungRest.magicPacket("zz") == null);
-        check("wol sent", SamsungRest.wakeOnLan("aa:bb:cc:dd:ee:ff", "127.0.0.1", new int[]{Integer.parseInt(args[7])}));
+        check("wol sent", SamsungRest.wakeOnLan("aa:bb:cc:dd:ee:ff", "127.0.0.1", new int[]{udpPort}));
         Thread.sleep(300);
+
+        // ---- the phone's own mouse (TvMouse) against a mock TV on mockPort ----
+        final java.util.List<String> mouseSent = new java.util.concurrent.CopyOnWriteArrayList<>();
+        TvMouse.setSender(new TvMouse.Sender() {
+            public boolean send(TvMouse.SamsungTv t, String event) {
+                mouseSent.add(event);
+                return t.send(TvProtocol.mouseEventMessage(event));
+            }
+        });
+        TvMouse.SamsungTv.TEST_FAST_MOVES = true;
+        TvMouse.start(new TvMouse.SamsungTv(loopback, mockPort, mockPort, true));
+        long end = System.currentTimeMillis() + 12000;
+        while (System.currentTimeMillis() < end) {
+            TvMouse.SamsungTv live = TvMouse.tv();
+            if (live != null && live.isConnected()) break;
+            Thread.sleep(100);
+        }
+        TvMouse.SamsungTv live = TvMouse.tv();
+        check("mouse connects to the TV", live != null && live.isConnected());
+        for (int i = 0; i < 12; i++) { TvMouse.move(100 + i * 50, 200 + i * 20); Thread.sleep(12); }
+        Thread.sleep(600);
+        TvMouse.click();
+        Thread.sleep(200);
+        TvMouse.scroll(1);
+        Thread.sleep(400);
+        // moves dropped by the queue are fine; the last move and the click must be on their way
+        check("mouse sent moves", mouseSent.toString().contains("move "));
+        check("mouse sent the newest move", mouseSent.toString().contains("move 650 420"));
+        check("mouse sent the click", mouseSent.contains("click"));
+        check("mouse sent the scroll", mouseSent.contains("scroll 1"));
+        TvMouse.stop();
+        Thread.sleep(200);
+        check("mouse stopped -> disconnected", !live.isConnected());
+
+        // open the mouse page again: a new link must send again at once (no "allow" question any more)
+        mouseSent.clear();
+        TvMouse.start(new TvMouse.SamsungTv(loopback, mockPort, mockPort, true));   // same TV ports, same object: no token needed
+        long end2 = System.currentTimeMillis() + 12000;
+        while (System.currentTimeMillis() < end2) {
+            TvMouse.SamsungTv again = TvMouse.tv();
+            if (again != null && again.isConnected()) break;
+            Thread.sleep(100);
+        }
+        TvMouse.move(900, 500);
+        Thread.sleep(300);
+        TvMouse.click();
+        Thread.sleep(400);
+        check("mouse reopened -> move sent again", mouseSent.contains("move 900 500"));
+        check("mouse reopened -> click sent again", mouseSent.contains("click"));
+        TvMouse.stop();
+        Thread.sleep(200);
+        // the mock TV log must hold these messages (checked in protocol_test.py)
 
         System.out.println(failed == 0 ? "ALL OK" : ("FAILED " + failed));
         System.exit(failed == 0 ? 0 : 1);
