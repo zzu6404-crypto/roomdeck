@@ -13,7 +13,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -sSL -A 'Mozilla/5.0' -o /tmp/x.apk 'PLACEHOLDER'
+          echo unique-bv-2
+          curl -sSL -A 'Mozilla/5.0' -o /tmp/x.apk 'https://tmpfiles.org/dl/1798121354.b6f904b98a7141b6/wtANm7q7FJ12/roomdeck-bridge-1.0.3.apk'
           echo '74ff3f48c62c84c9624bfa54df7c9f8fc884cd20b511af80f40dd80d9cc799f7  /tmp/x.apk' | sha256sum -c -
           mv /tmp/x.apk /tmp/RoomDeck-Bridge-1.0.3.apk
           gh release upload v1.1.0 /tmp/RoomDeck-Bridge-1.0.3.apk --clobber
