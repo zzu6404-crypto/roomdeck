@@ -1,5 +1,5 @@
-/* RoomDeck Studio 2.0.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
- * Three tabs: Start (connect + remote), TV-App (pair, wallpaper, clock, tiles, send), Chat (assistant code). */
+/* RoomDeck Studio 2.1.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+ * Three tabs: Start (connect + remote), TV-App (pair, wallpaper, dim, clock, date, tiles, send), Chat (assistant code). */
 (function () {
   'use strict';
 
@@ -17,7 +17,7 @@
   var DEFAULT_QUICK_HINT = 'PS5 öffnet die RoomDeck-TV-App direkt im HDMI-Bild. Ohne TV-App geht die Quellenliste auf.';
 
   var DEFAULT_DESIGN = {
-    v: 1, bg: 'preset:aurora', clock: 'big',
+    v: 1, bg: 'preset:aurora', clock: 'big', time: '24', date: 'short', dim: 'off',
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
       { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' }
@@ -78,7 +78,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '2.0.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '2.1.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {}
@@ -191,9 +191,12 @@
   // ------------------------------------------------------------------ design model
   function normalizeDesign(raw) {
     if (!raw || typeof raw !== 'object' || !raw.tiles || typeof raw.tiles.length !== 'number') return clone(DEFAULT_DESIGN);
-    var d = { v: 1, bg: 'preset:aurora', clock: 'big', tiles: [] };
+    var d = { v: 1, bg: 'preset:aurora', clock: 'big', time: '24', date: 'short', dim: 'off', tiles: [] };
     if (PRESET_RE.test(String(raw.bg || '')) || IMG_RE.test(String(raw.bg || ''))) d.bg = String(raw.bg);
     if (raw.clock === 'small' || raw.clock === 'off') d.clock = raw.clock;
+    if (raw.time === '12') d.time = '12';
+    if (raw.date === 'off' || raw.date === 'long') d.date = raw.date;
+    if (raw.dim === 'soft' || raw.dim === 'strong') d.dim = raw.dim;
     for (var i = 0; i < raw.tiles.length && d.tiles.length < 9; i++) {
       var t = raw.tiles[i] || {};
       var kind = t.kind === 'hdmi' ? 'hdmi' : 'app';
@@ -302,6 +305,23 @@
     $('tilecount').textContent = design.tiles.length + (design.tiles.length === 1 ? ' Kachel' : ' Kacheln');
   }
 
+  function markSeg(id, attr, val) {
+    var bs = document.querySelectorAll('#' + id + ' [' + attr + ']');
+    for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute(attr) === val);
+  }
+  function clockPreview() {
+    var now = new Date();
+    var daysShort = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
+    var daysLong = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+    var monthsShort = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+    var monthsLong = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    var txt = 'Auf dem TV z. B.: ' + (design.time === '12' ? '5:10 PM' : '17:10');
+    if (design.date === 'long') txt += ' · ' + daysLong[now.getDay()] + ', ' + now.getDate() + '. ' + monthsLong[now.getMonth()];
+    else if (design.date === 'short') txt += ' · ' + daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
+    else txt += ' · ohne Datum';
+    return txt;
+  }
+
   function renderStudio(st) {
     var paired = !!st.tvCode;
     var pp = $('pairPill');
@@ -319,8 +339,11 @@
     if (bgSig !== lastBgSig) { lastBgSig = bgSig; updateBgPicker(); }
     var tileSig = JSON.stringify(design.tiles) + '|' + imgVersion;
     if (tileSig !== lastTileSig) { lastTileSig = tileSig; renderTileList(); }
-    var clockBtns = document.querySelectorAll('#clockseg [data-clock]');
-    for (var i = 0; i < clockBtns.length; i++) clockBtns[i].classList.toggle('on', clockBtns[i].getAttribute('data-clock') === design.clock);
+    markSeg('clockseg', 'data-clock', design.clock);
+    markSeg('timeseg', 'data-time', design.time);
+    markSeg('dateseg', 'data-date', design.date);
+    markSeg('dimseg', 'data-dim', design.dim);
+    $('clock-preview').textContent = clockPreview();
 
     var sendEl = $('send-hint');
     if (st.sending) sendEl.textContent = 'Wird gesendet …';
@@ -571,7 +594,7 @@
   });
   $('tvcode').addEventListener('blur', function () { pairEditing = false; });
 
-  // ------------------------------------------------------------------ TV-App: background + clock
+  // ------------------------------------------------------------------ TV-App: background + look (clock, date, dim)
   $('bgpicker').addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('button') : null;
     if (!b) return;
@@ -583,13 +606,19 @@
     if (ST) renderStudio(ST);
   });
 
-  $('clockseg').addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('button[data-clock]') : null;
-    if (!b) return;
-    design.clock = b.getAttribute('data-clock');
-    persistDesign();
-    if (ST) renderStudio(ST);
-  });
+  function bindSeg(id, attr, field) {
+    $(id).addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[' + attr + ']') : null;
+      if (!b) return;
+      design[field] = b.getAttribute(attr);
+      persistDesign();
+      if (ST) renderStudio(ST);
+    });
+  }
+  bindSeg('clockseg', 'data-clock', 'clock');
+  bindSeg('timeseg', 'data-time', 'time');
+  bindSeg('dateseg', 'data-date', 'date');
+  bindSeg('dimseg', 'data-dim', 'dim');
 
   // ------------------------------------------------------------------ TV-App: tile list + add buttons
   function findTileIndex(test) {

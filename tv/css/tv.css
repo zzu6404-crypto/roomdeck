@@ -1,4 +1,4 @@
-/* RoomDeck TV 1.0.0 – Glass start screen for Samsung TVs (Tizen, old WebKit friendly).
+/* RoomDeck TV 1.1.0 – Glass start screen for Samsung TVs (Tizen, old WebKit friendly).
    No backdrop-filter, no gap, no grid: glass is built from translucent gradients and borders. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
@@ -57,6 +57,12 @@ html, body {
   position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none;
   background: linear-gradient(180deg, rgba(3,6,16,.42) 0%, rgba(3,6,16,.06) 36%, rgba(3,6,16,.58) 100%);
 }
+.bg-dim {
+  position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none;
+  background: rgba(3,6,16,0); transition: background .25s ease;
+}
+.bg-dim.soft { background: rgba(3,6,16,.32); }
+.bg-dim.strong { background: rgba(3,6,16,.62); }
 #ui { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 
 .logo {
@@ -75,6 +81,11 @@ html, body {
 .clock.small .time { font-size: 66px; letter-spacing: -1.5px; }
 .clock.small .date { margin-top: 8px; font-size: 24px; }
 .clock.off { display: none; }
+.clock .ampm {
+  display: none; margin-left: 18px; font-size: 44px; font-weight: 600; letter-spacing: 0;
+  color: rgba(255,255,255,.82); vertical-align: top;
+}
+.clock.small .ampm { font-size: 22px; margin-left: 8px; vertical-align: 8px; }
 
 .brand-mini { position: absolute; left: 0; top: 8px; display: none; }
 .brand-mini.on { display: block; }

@@ -1,6 +1,6 @@
-/* RoomDeck TV 1.0.0 – Glass start screen for Samsung TVs (Tizen).
+/* RoomDeck TV 1.1.0 – Glass start screen for Samsung TVs (Tizen).
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
- * - shows clock, background and tiles from the saved design
+ * - shows clock (24h/12h), date (off/short/long), background (with dimming) and tiles from the saved design
  * - launches Tizen apps (tizen.application.launch) and HDMI inputs (tizen.tvwindow)
  * - receives designs and commands from RoomDeck Studio over ntfy + the phone's WLAN server
  */
@@ -20,7 +20,7 @@
     'org.tizen.browser': 'browser'
   };
   var DEFAULT_DESIGN = {
-    v: 1, bg: 'preset:aurora', clock: 'big',
+    v: 1, bg: 'preset:aurora', clock: 'big', time: '24', date: 'short', dim: 'off',
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
       { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' }
@@ -69,11 +69,29 @@
   function pad2(n) { return n < 10 ? '0' + n : String(n); }
 
   function updateClock() {
-    var d = new Date();
+    var d = state.design || DEFAULT_DESIGN;
+    var now = new Date();
     var days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+    var daysShort = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
     var months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-    $('time').textContent = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-    $('date').textContent = days[d.getDay()] + ', ' + d.getDate() + '. ' + months[d.getMonth()];
+    var monthsShort = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+    var h = now.getHours();
+    var ampm = '';
+    if (d.time === '12') {
+      ampm = h < 12 ? 'AM' : 'PM';
+      h = h % 12;
+      if (h === 0) h = 12;
+      $('timeText').textContent = h + ':' + pad2(now.getMinutes());
+    } else {
+      $('timeText').textContent = pad2(h) + ':' + pad2(now.getMinutes());
+    }
+    $('ampm').textContent = ampm;
+    $('ampm').style.display = ampm ? 'inline-block' : 'none';
+    var dateText = '';
+    if (d.date === 'long') dateText = days[now.getDay()] + ', ' + now.getDate() + '. ' + months[now.getMonth()];
+    else if (d.date === 'short') dateText = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
+    $('date').textContent = dateText;
+    $('date').style.display = dateText ? 'block' : 'none';
   }
 
   function showToast(msg, ms) {
@@ -110,10 +128,13 @@
   function normalizeDesign(raw) {
     if (!raw || typeof raw !== 'object') return null;
     if (!raw.tiles || typeof raw.tiles.length !== 'number') return null;
-    var d = { v: 1, bg: 'preset:aurora', clock: 'big', tiles: [] };
+    var d = { v: 1, bg: 'preset:aurora', clock: 'big', time: '24', date: 'short', dim: 'off', tiles: [] };
     var bg = String(raw.bg || '');
     if (/^preset:(aurora|midnight|sunset|ocean|forest)$/.test(bg) || IMG_RE.test(bg)) d.bg = bg;
     if (raw.clock === 'small' || raw.clock === 'off') d.clock = raw.clock;
+    if (raw.time === '12') d.time = '12';
+    if (raw.date === 'off' || raw.date === 'long') d.date = raw.date;
+    if (raw.dim === 'soft' || raw.dim === 'strong') d.dim = raw.dim;
     var tiles = raw.tiles;
     for (var i = 0; i < tiles.length && d.tiles.length < 9; i++) {
       var t = tiles[i] || {};
@@ -201,6 +222,7 @@
       bg.className = 'bg preset-' + pn;
     }
 
+    $('dim').className = 'bg-dim' + (d.dim === 'soft' ? ' soft' : (d.dim === 'strong' ? ' strong' : ''));
     $('clock').className = 'clock' + (d.clock === 'off' ? ' off' : (d.clock === 'small' ? ' small' : ''));
     $('brandMini').className = 'brand-mini' + (d.clock === 'off' ? ' on' : '');
 
@@ -219,6 +241,7 @@
     $('hint').textContent = tiles.length
       ? 'OK = Öffnen  ·  ◀ ▶ = Kachel wählen  ·  Zurück = Beenden'
       : 'Keine Kacheln – sende ein Design aus RoomDeck Studio.';
+    updateClock();
   }
 
   function setFocus(i, fromPointer) {

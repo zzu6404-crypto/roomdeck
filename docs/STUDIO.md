@@ -1,6 +1,6 @@
-# RoomDeck Studio 2.0.0 & RoomDeck TV 1.0.0
+# RoomDeck Studio 2.1.0 & RoomDeck TV 1.1.0
 
-Stand: 24.12.2026. Release 1.2.0.
+Stand: 24.12.2026. Release 1.3.0.
 
 RoomDeck Studio ist die neue Glas-Version der bisherigen Bridge-App (gleiches Paket `de.roomdeck.bridge`, gleicher Signaturschlüssel, Chat-Code und TV-Verknüpfung bleiben erhalten). RoomDeck TV ist die eigene App für den Samsung-TV (Tizen). Beide gehören zusammen, funktionieren aber auch einzeln.
 
@@ -11,7 +11,7 @@ RoomDeck Studio ist die neue Glas-Version der bisherigen Bridge-App (gleiches Pa
 | Bereich | Funktion |
 |---|---|
 | **Start** | Fernseher suchen (SSDP) oder IP eingeben, verbinden/trennen; Schnellstart **YouTube**, **PS5**, **RoomDeck TV**; Fernbedienung (Power, Lauter/Leiser, Stumm, Steuerkreuz mit OK, Home, Zurück, Quelle, Menü, Play, Pause); **Touchpad & Maus** (öffnet die bekannte Maus-Seite; braucht kein Internet) |
-| **TV-App** | TV-Code der TV-App speichern; Hintergrund: 5 Farbverläufe (Aurora, Mitternacht, Abendrot, Ozean, Wald) oder eigenes Foto; Uhr: Groß, Klein, Aus; Kacheln: YouTube, PS5 (HDMI 1–4), eigene App (App-ID); Icon je Kachel: eingebaute Icons (YouTube, PS5, Netflix, Prime, Disney+, Apple TV, Browser), Buchstabe oder eigenes Bild; Reihenfolge mit ↑ ↓; **An TV senden** |
+| **TV-App** | TV-Code der TV-App speichern; Hintergrund: 5 Farbverläufe (Aurora, Mitternacht, Abendrot, Ozean, Wald) oder eigenes Foto; **Abdunkeln**: Aus, Leicht, Stark; **Uhr**: Groß, Klein, Aus sowie 24 oder 12 Stunden (AM/PM); **Datum**: Aus, Kurz („Do., 24. Dez.“), Lang („Donnerstag, 24. Dezember“) mit Vorschau-Zeile; Kacheln: YouTube, PS5 (HDMI 1–4), eigene App (App-ID); Icon je Kachel: eingebaute Icons (YouTube, PS5, Netflix, Prime, Disney+, Apple TV, Browser), Buchstabe oder eigenes Bild; Reihenfolge mit ↑ ↓; **An TV senden** |
 | **Chat** | Chat-Code mit dem Assistenten, Kopieren, neuer Code, „Akku nicht einschränken“, Selbsttest, Kamera-Blick, Log, Befehlsliste |
 | **Neu native** | WLAN-Server (`/design`, `/img/…`, `/ping`), Galerie-Bildauswahl, Bildverkleinerung im WebView-Canvas (Hintergrund 1920 × 1080 JPEG, Icons 256 × 256 JPEG), Design-Speicher |
 
@@ -19,7 +19,7 @@ RoomDeck Studio ist die neue Glas-Version der bisherigen Bridge-App (gleiches Pa
 
 ### RoomDeck TV (Samsung-TV, Tizen)
 
-- Vollbild-Startbildschirm (1920 × 1080, skaliert auf die Anzeige): Hintergrund (Farbverlauf oder eigenes Foto), Uhr (Groß/Klein/Aus) mit deutschem Datum, Kacheln mit Glas-Optik, Fokusrahmen.
+- Vollbild-Startbildschirm (1920 × 1080, skaliert auf die Anzeige): Hintergrund (Farbverlauf oder eigenes Foto, optional leicht oder stark abgedunkelt), Uhr (Groß/Klein/Aus; 24 Stunden oder 12 Stunden mit AM/PM) und deutsches Datum (Aus, Kurz oder Lang), Kacheln mit Glas-Optik, Fokusrahmen. Uhrzeit und Datum kommen von der Systemzeit des TVs.
 - Steuerung: Pfeile, OK (Enter), Zurück (10009); Mausbewegung setzt den Fokus.
 - App-Kacheln starten über `tizen.application.launch(id)`; bekannte Icons sind eingebaut, eigene Icons werden als Bild angezeigt.
 - HDMI-Kacheln: `tizen.systeminfo.getPropertyValue("VIDEOSOURCE")` → `tizen.tvwindow.setSource(src)` → `tizen.tvwindow.show(…, ["0","0","100%","100%"], "MAIN", "FRONT")`; Zurück schließt das HDMI-Bild (`tizen.tvwindow.hide`). Fehlt der Eingang, erscheint ein Hinweis.
@@ -31,16 +31,17 @@ RoomDeck Studio ist die neue Glas-Version der bisherigen Bridge-App (gleiches Pa
 
 ## Installieren
 
-1. **RoomDeck Studio 2.0.0** auf dem Handy installieren (`RoomDeck-Studio-2.0.0.apk`). Über die bisherige RoomDeck Bridge installieren; Paket und Schlüssel sind gleich, die alten Einstellungen bleiben.
-2. **RoomDeck TV 1.0.0** herunterladen (`RoomDeck-TV-1.0.0.wgt`).
+1. **RoomDeck Studio 2.1.0** auf dem Handy installieren (`RoomDeck-Studio-2.1.0.apk`). Über RoomDeck Studio 2.0.0 oder die bisherige RoomDeck Bridge installieren; Paket und Schlüssel sind gleich, die alten Einstellungen bleiben.
+2. **RoomDeck TV 1.1.0** herunterladen (`RoomDeck-TV-1.1.0.wgt`).
 3. Am TV in **Apps2Samsung** „Install a file…“ wählen und die `.wgt` auswählen (oder die Quell-URL in Apps2Samsung eintragen). Apps2Samsung signiert und installiert die App.
 4. RoomDeck TV auf dem TV öffnen → Code oben rechts. In Studio unten auf **TV-App** tippen, Code eingeben, **Speichern**.
-5. In Studio Hintergrund, Uhr und Kacheln wählen → **An TV senden**. Der TV aktualisiert sich in wenigen Sekunden (gleiches WLAN, Studio offen).
+5. In Studio Hintergrund, Abdunkeln, Uhr, Datum und Kacheln wählen → **An TV senden**. Der TV aktualisiert sich in wenigen Sekunden (gleiches WLAN, Studio offen).
 6. Optional: In Apps2Samsung/am TV „Autorun Last App“ setzen, damit RoomDeck TV nach dem Einschalten erscheint.
 
 ## Technik
 
-- **Studio-Paket:** `de.roomdeck.bridge`, Version 2.0.0 (versionCode 5), Label „RoomDeck Studio“, minSdk 26, targetSdk 35, Signatur wie RoomDeck.
+- **Studio-Paket:** `de.roomdeck.bridge`, Version 2.1.0 (versionCode 6), Label „RoomDeck Studio“, minSdk 26, targetSdk 35, Signatur wie RoomDeck.
+- **Design-Format (JSON v1):** `{v:1, bg:"preset:aurora|midnight|sunset|ocean|forest"|"img/…jpg", clock:"big|small|off", time:"24"|"12", date:"off|short|long", dim:"off|soft|strong", tiles:[{id,label,kind:"app|hdmi",app|hdmi,icon}]}`. Fehlende Felder ergänzt die TV-App mit `clock:"big"`, `time:"24"`, `date:"short"`, `dim:"off"` – alte Designs bleiben gültig.
 - **Neue Java-Klassen:**
   - `StudioStore.java` – TV-Code, Design-JSON (SharedPreferences `studio`), Bildordner `files/studio`, Bildnamenprüfung, WLAN-IP.
   - `LanServer.java` – kleiner HTTP-Server (Standardport 8787, nächster freier Port bis 8796), `GET /design`, `GET /img/<name>`, `GET /ping`, CORS `*`, nur GET, Dateinamen ohne Pfadanteile. Reines Java, auf der JVM testbar.

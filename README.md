@@ -64,7 +64,7 @@ Diese Bilder sind echte Screenshots der Web-Oberfläche, aufgenommen in Chromium
 
 ## Download
 
-Die Dateien liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-Studio-2.0.0.apk`** (Glas-Fernbedienung und TV-App-Designer, etwa 262 KB), **`RoomDeck-TV-1.0.0.wgt`** (TV-App für Samsung-TVs, etwa 105 KB), **`RoomDeck-1.2.0.apk`** (Einrichtungs-App, Inhalt wie 1.1.0) sowie im Release 1.1.0 weiterhin `RoomDeck-Bridge-1.0.3.apk`. Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
+Die Dateien liegen **nur** unter [Releases](../../releases/latest): **`RoomDeck-Studio-2.1.0.apk`** (Glas-Fernbedienung und TV-App-Designer, etwa 262 KB), **`RoomDeck-TV-1.1.0.wgt`** (TV-App für Samsung-TVs, etwa 105 KB), **`RoomDeck-1.3.0.apk`** (Einrichtungs-App, Inhalt wie 1.1.0) sowie im Release 1.1.0 weiterhin `RoomDeck-Bridge-1.0.3.apk`. Updates lassen sich über die frühere Version installieren, weil alle Versionen mit demselben Schlüssel signiert sind.
 
 ### Installieren
 
@@ -107,20 +107,20 @@ Seit 1.2.0 gibt es die eigene Glas-Version: **RoomDeck Studio** auf dem Handy (e
 **RoomDeck Studio (Handy)**
 
 - **Start:** Fernseher suchen/verbinden, Schnellstart (YouTube, PS5, RoomDeck TV), Glas-Fernbedienung (Power, Lauter/Leiser, Stumm, Steuerkreuz mit OK, Home, Zurück, Quelle, Menü, Play/Pause) und **Touchpad & Maus** (bekannte Maus-Seite, braucht kein Internet).
-- **TV-App:** Code der TV-App eintragen, Hintergrund (5 Farbverläufe oder eigenes Foto), Uhr (Groß, Klein, Aus), Kacheln (YouTube, PS5/HDMI 1–4, eigene Apps mit App-ID), Icon je Kachel (eingebaute Icons, Buchstabe oder eigenes Bild), Reihenfolge ändern, **An TV senden**.
+- **TV-App:** Code der TV-App eintragen, Hintergrund (5 Farbverläufe oder eigenes Foto), **Abdunkeln** (Aus, Leicht, Stark), **Uhr** (Groß, Klein, Aus; 24 oder 12 Stunden mit AM/PM), **Datum** (Aus, Kurz z. B. „Do., 24. Dez.“, Lang z. B. „Donnerstag, 24. Dezember“), Kacheln (YouTube, PS5/HDMI 1–4, eigene Apps mit App-ID), Icon je Kachel (eingebaute Icons, Buchstabe oder eigenes Bild), Reihenfolge ändern, **An TV senden**.
 - **Chat:** der bisherige Chat-Code, Selbsttest, Kamera-Blick und Log.
 - **PS5:** startet RoomDeck TV auf dem TV und öffnet dort den gewählten HDMI-Eingang; ohne TV-Code geht die Quellenliste auf.
 
 **RoomDeck TV (Samsung-TV, Tizen)**
 
-- Glas-Startbildschirm mit Uhr, Hintergrund und Kacheln; Steuerung mit der TV-Fernbedienung (Pfeile, OK, Zurück).
+- Glas-Startbildschirm mit Uhr, Datum, Hintergrund und Kacheln; Steuerung mit der TV-Fernbedienung (Pfeile, OK, Zurück).
 - Kacheln starten Tizen-Apps; HDMI-Kacheln zeigen den Eingang direkt im Vollbild (Zurück schließt).
 - Oben rechts steht der TV-Code. Das Handy schickt das Design über ntfy.sh und einen kleinen WLAN-Server in der Studio-App; die TV-App speichert es und zeigt es auch ohne Handy wieder an.
 
 **Installieren**
 
-1. `RoomDeck-Studio-2.0.0.apk` auf dem Handy installieren (über RoomDeck Bridge installieren – gleicher Schlüssel, Daten bleiben).
-2. `RoomDeck-TV-1.0.0.wgt` herunterladen (die Datei bleibt in „Downloads“).
+1. `RoomDeck-Studio-2.1.0.apk` auf dem Handy installieren (über RoomDeck Studio 2.0.0 oder Bridge installieren – gleicher Schlüssel, Daten bleiben).
+2. `RoomDeck-TV-1.1.0.wgt` herunterladen (die Datei bleibt in „Downloads“).
 3. In **Apps2Samsung** „Install a file…“ wählen und die `.wgt` auswählen; Apps2Samsung signiert und installiert sie. Alternativ die Quell-URL in Apps2Samsung eintragen.
 4. RoomDeck TV auf dem TV öffnen → Code oben rechts. In Studio unten auf **TV-App**, Code eingeben, Design wählen, **An TV senden**.
 5. Damit RoomDeck TV nach dem Einschalten von selbst kommt: in Apps2Samsung bzw. am TV „Autorun Last App“ einsetzen (wie bei Couch TV).
@@ -130,6 +130,12 @@ Seit 1.2.0 gibt es die eigene Glas-Version: **RoomDeck Studio** auf dem Handy (e
 ---
 
 ### Änderungen
+
+**1.3.0** (Studio 2.1.0, RoomDeck TV 1.1.0)
+- **Mehr Anpassung:** Datum auf dem TV (Aus, Kurz z. B. „Do., 24. Dez.“, Lang z. B. „Donnerstag, 24. Dezember“), Uhrzeit 24 oder 12 Stunden (mit AM/PM) und Hintergrund abdunkeln (Aus, Leicht, Stark). Alles in Studio unter **TV-App**, mit Vorschau-Zeile „Auf dem TV z. B.: …“.
+- RoomDeck TV 1.1.0 zeigt die Einstellungen nach „An TV senden“; ältere Designs ohne diese Felder zeigen automatisch das kurze Datum in 24 Stunden.
+- RoomDeck Studio 2.1.0 (versionCode 6), RoomDeck TV 1.1.0, RoomDeck 1.3.0 (nur Versionsnummer).
+- Geprüft: 64 Browser-Prüfungen (inkl. 12-Stunden-Uhr, kurzes/langes/ausgeblendetes Datum, Abdunkeln), JVM-Tests (`ALL OK`); auf echtem Handy/TV noch nicht getestet.
 
 **1.2.0** (Studio 2.0.0, RoomDeck TV 1.0.0)
 - **RoomDeck Studio 2.0.0** ersetzt RoomDeck Bridge (gleiches Paket `de.roomdeck.bridge`, gleicher Schlüssel, Chat-Code und TV-Verknüpfung bleiben): neues Glas-Design, Fernbedienung, Schnellstart, Touchpad & Maus, Chat-Bereich und TV-App-Designer.
@@ -229,13 +235,13 @@ Voraussetzungen: JDK 17, Android SDK mit Plattform `android-35` und Build-Tools 
 ```bash
 export JAVA_HOME=/pfad/zu/jdk17
 export ANDROID_HOME=/pfad/zu/android-sdk
-bash scripts/build-apk.sh
-# ergibt dist/RoomDeck-1.1.0.apk (signiert, geprüft)
+VERSION_NAME=1.3.0 VERSION_CODE=3 bash scripts/build-apk.sh
+# ergibt dist/RoomDeck-1.3.0.apk (signiert, geprüft)
 python3 -m pip install pillow && python3 scripts/make-icons.py   # Glas-Icons (TV + Studio)
-VERSION_NAME=2.0.0 VERSION_CODE=5 bash scripts/build-bridge-apk.sh
-# ergibt dist/RoomDeck-Studio-2.0.0.apk
+VERSION_NAME=2.1.0 VERSION_CODE=6 bash scripts/build-bridge-apk.sh
+# ergibt dist/RoomDeck-Studio-2.1.0.apk
 bash scripts/build-tv-wgt.sh
-# ergibt dist/RoomDeck-TV-1.0.0.wgt
+# ergibt dist/RoomDeck-TV-1.1.0.wgt
 ```
 
 Der Build kompiliert die Ressourcen mit `aapt2`, übersetzt die Java-Quellen mit `javac`, erzeugt `classes.dex` mit `d8`, richtet das APK mit `zipalign` aus und signiert es mit `apksigner`. Ohne `ROOMDECK_KEYSTORE` legt das Skript einmalig `signing/roomdeck.keystore` an (Passwort `roomdeck`, nur für lokale Tests – nicht ins Repository legen).

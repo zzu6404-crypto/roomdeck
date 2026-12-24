@@ -15,7 +15,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo">RD</span>
-      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">2.0.0</span></div>
+      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">2.1.0</span></div>
     </div>
     <span class="chip" id="chip" role="status" aria-live="polite"><i></i><span id="chipText">Startet …</span></span>
   </header>
@@ -116,13 +116,31 @@
           <button class="bgsw" id="bg-own" type="button"><i class="sw sw-own" id="bg-own-sw"></i><span>Eigenes Foto</span></button>
           <input type="file" id="file-bg" accept="image/*" hidden>
         </div>
+        <h2 class="mt">Abdunkeln</h2>
+        <div class="seg" id="dimseg">
+          <button data-dim="off" type="button">Aus</button>
+          <button data-dim="soft" type="button">Leicht</button>
+          <button data-dim="strong" type="button">Stark</button>
+        </div>
+        <p class="hint">Macht den Hintergrund dunkler, damit Uhr und Kacheln auf hellen Fotos besser lesbar sind.</p>
         <h2 class="mt">Uhr</h2>
         <div class="seg" id="clockseg">
           <button data-clock="big" type="button">Groß</button>
           <button data-clock="small" type="button">Klein</button>
           <button data-clock="off" type="button">Aus</button>
         </div>
-        <p class="hint">Die Uhr läuft auf dem TV immer richtig – auch ohne Internet.</p>
+        <div class="seg gap" id="timeseg" aria-label="Uhrzeit-Format">
+          <button data-time="24" type="button">24 Stunden</button>
+          <button data-time="12" type="button">12 Stunden</button>
+        </div>
+        <h2 class="mt">Datum</h2>
+        <div class="seg" id="dateseg">
+          <button data-date="off" type="button">Aus</button>
+          <button data-date="short" type="button">Kurz</button>
+          <button data-date="long" type="button">Lang</button>
+        </div>
+        <p class="hint" id="clock-preview" aria-live="polite"></p>
+        <p class="hint">Uhrzeit und Datum stellt der TV selbst – sie laufen also immer richtig, auch ohne Internet.</p>
       </section>
 
       <section class="glass card">

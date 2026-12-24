@@ -251,6 +251,7 @@ input[type="text"]:focus { border-color: rgba(157,183,255,.7); background: rgba(
 }
 
 .seg { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(255,255,255,.055); border: 1px solid var(--line); }
+.seg.gap { margin-top: 10px; }
 .seg button {
   flex: 1; min-height: 40px; border: 0; border-radius: 12px; background: transparent; cursor: pointer;
   color: var(--muted); font-size: 13.5px; font-weight: 600; transition: background-color .15s ease, color .15s ease;
