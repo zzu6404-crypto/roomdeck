@@ -1,4 +1,4 @@
-/* RoomDeck Studio 5.2.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+/* RoomDeck Studio 5.4.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
  * Three tabs: Start (connect + remote), TV-App (pair, read-only preview, fullscreen editor with
  * element rail + flat inspector, tiles, TV menus, TV apps, send), Chat (assistant code).
  * On every scrollable surface there are no range inputs and no draggable preview elements;
@@ -27,7 +27,8 @@
   var M_STYLES = ['glass', 'dark', 'none'];
   var M_RADII = ['soft', 'round', 'sharp'];
   // 5.1.0: extra TV-wide settings (clock look, tile look, background tone) – shared with RoomDeck TV 3.2.
-  var CLOCK_FACES = ['sans', 'serif', 'mono', 'light', 'heavy'];
+  var CLOCK_FACES = ['sans', 'serif', 'mono', 'light', 'heavy', 'thin', 'black', 'slant'];
+  var CLOCK_WEAR = ['none', 'glass', 'pill', 'card'];
   var TILE_TINTS = ['glass', 'dark', 'light', 'accent'];
   var TILE_SHAPES = ['soft', 'round', 'sharp'];
   var BG_TONES = ['normal', 'warm', 'cool', 'bw'];
@@ -48,7 +49,7 @@
     time: '24', seconds: 'off', ink: 'white',
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
     tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
-    clockFace: 'sans', clockShadow: 'on',
+    clockFace: 'sans', clockShadow: 'on', clockLook: 'none', clockAccent: 'white',
     tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on',
     bgBlur: 0, bgTone: 'normal',
     music: DEFAULT_MUSIC,
@@ -134,11 +135,12 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.2.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.4.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
-      sending: 0, sendMsg: '', ps5Msg: '', images: {},
-      tvApps: '', tvAppsBusy: 0, tvAppsMsg: ''
+      sending: 0, sendMsg: '', ps5Msg: '', images: {}, looks: [], looksActive: -1, looksSent: null,
+      tvApps: '', tvAppsBusy: 0, tvAppsMsg: '',
+      update: { state: 'idle', version: '', url: '', msg: '', progress: -1 }
     };
     window.__demoKeys = [];
     A = {
@@ -195,6 +197,30 @@
         if (typeof json !== 'string' || json.charAt(0) !== '{') return false;
         demo.design = json; return true;
       },
+      checkUpdate: function () {
+        demo.update = { state: 'checking', version: '', url: '', msg: '', progress: -1 };
+        setTimeout(function () {
+          /* the browser demo only pretends an update exists when the test sets window.__demoUpdate */
+          demo.update = window.__demoUpdate
+            ? { state: 'available', version: '5.5.0', url: 'https://github.com/zzu6404-crypto/roomdeck/releases/latest', msg: 'Version 5.5.0 ist da.', progress: -1 }
+            : { state: 'none', version: '', url: '', msg: '', progress: -1 };
+        }, 250);
+        return JSON.stringify(demo.update);
+      },
+      getUpdate: function () { return JSON.stringify(demo.update); },
+      applyUpdate: function () {
+        if (demo.update.state === 'available') {
+          demo.update = { state: 'downloading', version: demo.update.version, url: '', msg: '', progress: 45 };
+          setTimeout(function () {
+            demo.update = { state: 'installing', version: demo.update.version, url: '', msg: 'Bestätige die Installation im nächsten Fenster.', progress: 100 };
+          }, 350);
+        }
+        return JSON.stringify(demo.update);
+      },
+      getLooks: function () { return JSON.stringify(demo.looks || []); },
+      setLooks: function (json, active) { demo.looks = parseJson(json) || []; demo.looksActive = active; return true; },
+      getLooksActive: function () { return String(demo.looksActive == null ? -1 : demo.looksActive); },
+      sendLooks: function (json) { demo.looksSent = parseJson(json); return true; },
       saveImage: function (name, dataUrl) {
         if (!/^[a-z0-9][a-z0-9-]{1,40}\.(jpg|png)$/.test(String(name || '')) || !dataUrl) return false;
         demo.images[name] = dataUrl; return true;
@@ -256,6 +282,9 @@
   var pvDrag = null;
   var fullEdit = false, selEl = 'clock', lastRailSig = '';
   var toastTimer = 0;
+  var looks = [];       // [{ name, design, sig }] – complete TV pictures saved under a name
+  var lookCur = -1;
+  var looksSig = '';
 
   function toast(msg, ms) {
     var el = $('toast');
@@ -347,6 +376,8 @@
     d.hideCode = (raw.hideCode === true || raw.hideCode === 'on' || raw.hideCode === 1);
     if (CLOCK_FACES.indexOf(String(raw.clockFace || '')) >= 0) d.clockFace = String(raw.clockFace);
     if (raw.clockShadow === 'off') d.clockShadow = 'off';
+    if (CLOCK_WEAR.indexOf(String(raw.clockLook || '')) >= 0) d.clockLook = String(raw.clockLook);
+    if (ACCENTS.indexOf(String(raw.clockAccent || '')) >= 0) d.clockAccent = String(raw.clockAccent);
     if (TILE_TINTS.indexOf(String(raw.tileTint || '')) >= 0) d.tileTint = String(raw.tileTint);
     if (ACCENTS.indexOf(String(raw.tileAccent || '')) >= 0) d.tileAccent = String(raw.tileAccent);
     if (TILE_SHAPES.indexOf(String(raw.tileShape || '')) >= 0) d.tileShape = String(raw.tileShape);
@@ -413,6 +444,108 @@
     if (l.look === 'clear') m.lyrics.look = 'clear';
     if (l.title === 'off') m.lyrics.title = 'off';
     return m;
+  }
+
+  // ------------------------------------------------------------------ saved looks (5.3.0)
+  function lookSig(d) {
+    var c = clone(d);
+    delete c.looks; delete c.lookActive;
+    var str = JSON.stringify(c), h = 0;
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 100000007;
+    return h;
+  }
+  function loadLooks() {
+    try { looks = parseJson(A.getLooks()) || []; } catch (e) { looks = []; }
+    if (!looks || typeof looks.length !== 'number') looks = [];
+    var a = 0;
+    try { a = parseInt(A.getLooksActive(), 10); } catch (e2) { a = -1; }
+    lookCur = (a >= 0 && a < looks.length) ? a : -1;
+  }
+  function saveLooks(msg) {
+    var out = [];
+    for (var i = 0; i < looks.length; i++) out.push({ name: looks[i].name, design: looks[i].design, sig: looks[i].sig || lookSig(looks[i].design) });
+    var ok = false;
+    try { ok = A.setLooks(JSON.stringify(out), lookCur); } catch (e) { ok = false; }
+    if (!ok) toast('Looks konnten nicht gespeichert werden.');
+    if (msg) toast(msg);
+  }
+  function applyLook(i) {
+    var it = looks[i];
+    if (!it) return;
+    design = normalizeDesign(clone(it.design));
+    lookCur = i;
+    persistDesign();
+    saveLooks('Look „' + it.name + '“ geladen. Jetzt „An TV senden“ für den Fernseher.');
+    sendLooks();
+    if (ST) renderStudio(ST);
+  }
+  function saveCurrentLook() {
+    var inp = $('look-name');
+    var name = String((inp && inp.value) || '').replace(/\s+/g, ' ').trim().slice(0, 26);
+    if (!name) { toast('Bitte einen Namen eingeben, z. B. Herbst.'); if (inp) inp.focus(); return; }
+    var sg = lookSig(design), idx = -1;
+    for (var i = 0; i < looks.length; i++) if (looks[i].name.toLowerCase() === name.toLowerCase()) { idx = i; break; }
+    var entry = { name: name, design: normalizeDesign(clone(design)), sig: sg };
+    if (idx >= 0) looks[idx] = entry; else looks.push(entry);
+    lookCur = looks.indexOf(entry);
+    if (inp) inp.value = '';
+    saveLooks('Look „' + name + '“ gespeichert.');
+    sendLooks();
+    if (ST) renderStudio(ST);
+  }
+  function removeLook(i) {
+    if (!looks[i]) return;
+    var name = looks[i].name;
+    looks.splice(i, 1);
+    if (lookCur > i) lookCur--; else if (lookCur === i) lookCur = -1;
+    saveLooks('Look „' + name + '“ gelöscht.');
+    sendLooks();
+    if (ST) renderStudio(ST);
+  }
+  /* Send the look list to the TV: names, complete designs and the small images they use. */
+  function sendLooks() {
+    if (!ST || !ST.tvCode) return;
+    var out = [], imgs = {};
+    for (var i = 0; i < looks.length; i++) {
+      var d = normalizeDesign(clone(looks[i].design));
+      out.push({ name: looks[i].name, design: d, sig: looks[i].sig || lookSig(d) });
+      var refs = [];
+      if (String(d.bg).indexOf('img/') === 0) refs.push(d.bg);
+      for (var t = 0; t < d.tiles.length; t++) if (String(d.tiles[t].icon || '').indexOf('img/') === 0) refs.push(d.tiles[t].icon);
+      for (var r = 0; r < refs.length; r++) {
+        var data = imgCache[refs[r]] || '';
+        if (!data) { try { data = A.getImage(refs[r].substring(4)) || ''; } catch (e) { data = ''; } }
+        if (data && data.length <= 700000 && JSON.stringify(imgs).length + data.length < 1400000) imgs[refs[r]] = data;
+      }
+    }
+    try { A.sendLooks(JSON.stringify({ looks: out, active: lookCur, images: imgs })); } catch (e) { /* TV sync is best effort */ }
+  }
+  function lookThumb(d) {
+    var b = String(d.bg || '');
+    if (b.indexOf('img/') === 0 && imgCache[b]) return 'background-image:url(\'' + imgCache[b] + '\')';
+    var pm = /^preset:([a-z]+)$/.exec(b);
+    var pn = (pm && PRESETS.indexOf(pm[1]) >= 0) ? pm[1] : 'aurora';
+    return 'background-image:linear-gradient(140deg,#0b1024,#22305c);';
+  }
+  function renderLooks() {
+    var box = $('looksList');
+    if (!box) return;
+    var sig = JSON.stringify(looks) + '|' + lookCur + '|' + imgVersion;
+    if (sig === looksSig) return;
+    looksSig = sig;
+    var html = '';
+    for (var i = 0; i < looks.length; i++) {
+      var d = normalizeDesign(clone(looks[i].design));
+      html += '<div class="look-row' + (i === lookCur ? ' on' : '') + '" data-look-row="' + i + '">'
+        + '<i class="look-thumb pvp-' + (String(d.bg).indexOf('preset:') === 0 ? String(d.bg).split(':')[1] : 'own') + '" style="' + lookThumb(d) + '"></i>'
+        + '<button type="button" class="look-name" data-look-use="' + i + '">' + esc(looks[i].name) + '<small>' + (i === lookCur ? 'Gerade aktiv' : 'Antippen zum Wechseln') + '</small></button>'
+        + '<button type="button" class="btn ghost sm look-del" data-look-del="' + i + '" aria-label="Look löschen">Löschen</button></div>';
+    }
+    box.innerHTML = html;
+    if ($('looksPill')) $('looksPill').textContent = looks.length + (looks.length === 1 ? ' gespeichert' : ' gespeichert');
+    if ($('looks-hint')) $('looks-hint').textContent = looks.length
+      ? 'Antippen wechselt das ganze TV-Bild. „An TV senden“ bringt die Looks auch auf den Fernseher (dort: OK auf den TV-Code).'
+      : 'Noch keine Looks gespeichert.';
   }
 
   function persistDesign() {
@@ -774,6 +907,15 @@
     }
   }
 
+  function previewDateText() {
+    var dt = new Date();
+    var wd = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][dt.getDay()];
+    var mo = ['Januar', 'Februar', 'M\u00e4rz', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][dt.getMonth()];
+    if (design.date === 'long') return wd + ', ' + dt.getDate() + '. ' + mo;
+    if (design.date === 'num') return pad2(dt.getDate()) + '.' + pad2(dt.getMonth() + 1) + '.' + dt.getFullYear();
+    return pad2(dt.getDate()) + '.' + pad2(dt.getMonth() + 1) + '.';
+  }
+
   function renderPreview() {
     if (!design || !$('pvStage')) return;
     pvFit();
@@ -796,8 +938,15 @@
     $('pvDim').className = 'pv-dim' + (design.dim === 'soft' ? ' soft' : (design.dim === 'strong' ? ' strong' : ''));
     var cw = $('pvClock'), dw = $('pvDate');
     var cface = (design.clockFace !== 'sans' ? ' cf-' + design.clockFace : '') + (design.clockShadow === 'off' ? ' noshade' : '');
-    cw.className = 'pv-w pv-clock ink-' + design.ink + cface + (design.clock === 'off' ? ' off' : '');
-    dw.className = 'pv-w pv-date ink-' + design.ink + cface + (design.date === 'off' ? ' off' : '');
+    var cwear = (design.clockLook && design.clockLook !== 'none') ? ' look-' + design.clockLook + (design.clockLook === 'card' ? ' ac-' + (design.clockAccent || 'white') : '') : '';
+    cw.className = 'pv-w pv-clock ink-' + design.ink + cface + cwear + (design.clock === 'off' ? ' off' : '');
+    dw.className = 'pv-w pv-date ink-' + design.ink + cface + ((design.clockLook === 'card' || design.clockLook === 'pill') ? ' off' : '') + (design.date === 'off' ? ' off' : '');
+    var cdate = $('pvClockDate');
+    if (cdate) {
+      cdate.textContent = (cwear && design.date !== 'off') ? previewDateText() : '';
+      var am = $('pvAmpm');
+      if (am) am.style.display = (cwear && design.time === '12') ? 'inline-block' : 'none';
+    }
     $('pvStage').className = 'pv-stage' + (design.clockDate === 'joined' ? ' joined' : '') + (fullEdit ? ' sel-' + selEl : '');
     renderPreviewClock();
     layoutPreviewCD();
@@ -1043,6 +1192,8 @@
   function syncSegs() {
     markSeg('clockseg', 'data-clock', design.clock === 'off' ? 'off' : 'on');
     markSeg('faceseg', 'data-face', design.clockFace);
+    markSeg('lookseg', 'data-look', design.clockLook);
+    markSeg('caccseg', 'data-cacc', design.clockAccent);
     markSeg('shseg', 'data-shadow', design.clockShadow);
     markSeg('tintseg', 'data-tint', design.tileTint);
     markSeg('taccentseg', 'data-taccent', design.tileAccent);
@@ -1085,7 +1236,9 @@
       html += fgroup('Uhr anzeigen', segHtml('clockseg', 'data-clock', [['on', 'Uhr an'], ['off', 'Uhr aus']], design.clock === 'off' ? 'off' : 'on'));
       html += fgroup('Uhrzeit', segHtml('timeseg', 'data-time', [['24', '24 Stunden'], ['12', '12 Stunden']], design.time));
       html += fgroup('Sekunden', segHtml('secseg', 'data-seconds', [['off', 'Ohne Sekunden'], ['on', 'Mit Sekunden']], design.seconds));
-      html += fgroup('Schriftart', segHtml('faceseg', 'data-face', [['sans', 'Standard'], ['serif', 'Serif'], ['mono', 'Mono'], ['light', 'Dünn'], ['heavy', 'Fett']], design.clockFace, 'tight wrap'));
+      html += fgroup('Schriftart', segHtml('faceseg', 'data-face', [['sans', 'Standard'], ['serif', 'Serif'], ['mono', 'Mono'], ['light', 'Dünn'], ['heavy', 'Fett'], ['thin', 'Ultra dünn'], ['black', 'Schwer'], ['slant', 'Schräg']], design.clockFace, 'tight wrap'));
+      html += fgroup('Uhr-Stil', segHtml('lookseg', 'data-look', [['none', 'Schlicht'], ['glass', 'Glas'], ['pill', 'Kapsel'], ['card', 'Karte (mit Datum)']], design.clockLook, 'tight wrap'));
+      if (design.clockLook === 'card') html += fgroup('Karten-Akzent', segHtml('caccseg', 'data-cacc', [['white', 'Weiß'], ['mint', 'Mint'], ['blue', 'Blau'], ['pink', 'Rosa'], ['amber', 'Bernstein'], ['violet', 'Violett'], ['red', 'Rot'], ['cyan', 'Cyan'], ['lime', 'Limette'], ['orange', 'Orange']], design.clockAccent, 'tight wrap'));
       html += fgroup('Schatten', segHtml('shseg', 'data-shadow', [['on', 'An'], ['off', 'Aus']], design.clockShadow, 'tight'));
       html += fgroup('Uhr &amp; Datum', segHtml('joinseg', 'data-join', [['separate', 'Getrennt'], ['joined', 'Zusammen (ein Block)']], design.clockDate));
       html += fgroup('Größe', stepper('clockScale'));
@@ -1269,7 +1422,11 @@
     clearHold();
   }
 
-  function saveChange() { persistDesign(); if (ST) renderStudio(ST); else renderPreview(); }
+  function syncLookCur() {
+    var sg = lookSig(design);
+    for (var i = 0; i < looks.length; i++) if (looks[i].sig === sg) { lookCur = i; return; }
+  }
+  function saveChange() { syncLookCur(); persistDesign(); if (ST) renderStudio(ST); else renderPreview(); if (fullEdit && selEl === 'clock') renderInspector(); }
   function resetClockDate() {
     design.clockX = 96; design.clockY = 62; design.clockScale = 1; design.clockStretch = 1; design.clockDate = 'separate';
     design.dateX = 96; design.dateY = 240; design.dateScale = 1;
@@ -1359,7 +1516,7 @@
     if ((b = t.closest('#mReset')) || (b = t.closest('[data-act="reset-music"]'))) { resetMusic(); return; }
     if ((b = t.closest('#bg-own'))) { var f = $('file-bg'); if (f) f.click(); return; }
     if ((b = t.closest('[data-bg]'))) { setBg(b.getAttribute('data-bg')); return; }
-    b = t.closest('[data-clock],[data-time],[data-seconds],[data-date],[data-join],[data-dim],[data-ink],[data-size],[data-align],[data-code],[data-face],[data-shadow],[data-tint],[data-taccent],[data-shape],[data-tlabels],[data-tone],[data-mp-on],[data-mp-main],[data-mp-style],[data-mp-ink],[data-mp-accent],[data-mp-radius],[data-mp-cover],[data-mp-progress],[data-mp-controls],[data-mp-align],[data-ml-on],[data-ml-look],[data-ml-style],[data-ml-ink],[data-ml-accent],[data-ml-radius],[data-ml-align],[data-ml-title]');
+    b = t.closest('[data-clock],[data-time],[data-seconds],[data-date],[data-join],[data-dim],[data-ink],[data-size],[data-align],[data-code],[data-face],[data-look],[data-cacc],[data-shadow],[data-tint],[data-taccent],[data-shape],[data-tlabels],[data-tone],[data-mp-on],[data-mp-main],[data-mp-style],[data-mp-ink],[data-mp-accent],[data-mp-radius],[data-mp-cover],[data-mp-progress],[data-mp-controls],[data-mp-align],[data-ml-on],[data-ml-look],[data-ml-style],[data-ml-ink],[data-ml-accent],[data-ml-radius],[data-ml-align],[data-ml-title]');
     if (!b) return;
     if (b.hasAttribute('data-clock')) { design.clock = b.getAttribute('data-clock'); saveChange(); return; }
     if (b.hasAttribute('data-time')) { design.time = b.getAttribute('data-time'); saveChange(); return; }
@@ -1368,6 +1525,10 @@
     if (b.hasAttribute('data-join')) { design.clockDate = b.getAttribute('data-join'); saveChange(); return; }
     if (b.hasAttribute('data-dim')) { design.dim = b.getAttribute('data-dim'); saveChange(); return; }
     if (b.hasAttribute('data-face')) { design.clockFace = b.getAttribute('data-face'); saveChange(); return; }
+    if (b.hasAttribute('data-look')) { design.clockLook = b.getAttribute('data-look'); saveChange(); return; }
+    if (b.hasAttribute('data-cacc')) { design.clockAccent = b.getAttribute('data-cacc'); saveChange(); return; }
+    if (b.hasAttribute('data-look-use')) { applyLook(parseInt(b.getAttribute('data-look-use'), 10)); return; }
+    if (b.hasAttribute('data-look-del')) { removeLook(parseInt(b.getAttribute('data-look-del'), 10)); return; }
     if (b.hasAttribute('data-shadow')) { design.clockShadow = b.getAttribute('data-shadow'); saveChange(); return; }
     if (b.hasAttribute('data-tint')) { design.tileTint = b.getAttribute('data-tint'); persistDesign(); if (ST) renderStudio(ST); else renderPreview(); renderInspector(); return; }
     if (b.hasAttribute('data-taccent')) { design.tileAccent = b.getAttribute('data-taccent'); saveChange(); return; }
@@ -1482,6 +1643,13 @@
   document.addEventListener('pointercancel', function () { endHold(); });
   $('fsInspector').addEventListener('scroll', function () { if (!hold.held) clearHold(); }, true);
   $('fsInspector').addEventListener('click', onInspectorClick);
+  $('looksList').addEventListener('click', onInspectorClick);
+  $('looksList').addEventListener('click', function (e) {
+    var u = e.target && e.target.closest ? e.target.closest('[data-look-use]') : null;
+    if (u) { applyLook(parseInt(u.getAttribute('data-look-use'), 10)); return; }
+    var d = e.target && e.target.closest ? e.target.closest('[data-look-del]') : null;
+    if (d) { removeLook(parseInt(d.getAttribute('data-look-del'), 10)); return; }
+  });
   document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'file-bg') handleBgFile(e.target);
   });
@@ -1502,6 +1670,7 @@
       ? 'Code gespeichert: ' + String(st.tvCode).toUpperCase() + '. „An TV senden“ schickt dein Design an RoomDeck TV.'
       : 'Noch kein Code gespeichert. Der Code steht in RoomDeck TV oben rechts.';
 
+    renderLooks();
     var bgSig = design.bg + '|' + imgVersion;
     if (bgSig !== lastBgSig) { lastBgSig = bgSig; updateBgPicker(); }
     var tileSig = JSON.stringify(design.tiles) + '|' + imgVersion;
@@ -1615,6 +1784,79 @@
     }
   }
 
+  // ------------------------------------------------------------------ app update (5.4.0)
+  // Native side: Updater.java looks for the newest "RoomDeck-Studio-<version>.apk" asset of the
+  // latest GitHub release, downloads it and opens the Android installer.
+  var UPD = { state: 'idle', version: '', url: '', msg: '', progress: -1 };
+  var updDismissed = '', updManual = false, updAutoAsked = false;
+  function updKey() { return UPD.state === 'available' ? 'v' + UPD.version : UPD.state; }
+  function renderUpdate() {
+    var bar = $('updbar');
+    var key = updKey();
+    var show = key !== updDismissed && (UPD.state === 'available' || UPD.state === 'downloading' || UPD.state === 'permission' || UPD.state === 'installing' || UPD.state === 'error');
+    var title = '', sub = '', yes = 'Jetzt updaten', no = 'Später';
+    if (UPD.state === 'available') {
+      title = 'Update verfügbar';
+      sub = 'Version ' + UPD.version + ' ist da. Willst du updaten?';
+    } else if (UPD.state === 'downloading') {
+      title = 'Update wird geladen …';
+      sub = UPD.progress > 0 ? UPD.progress + ' %' : 'Einen Moment …';
+      yes = ''; no = '';
+    } else if (UPD.state === 'permission') {
+      title = 'Update bereit';
+      sub = UPD.msg || 'Erlaube Studio, die neue Version zu installieren, und tippe dann auf „Weiter“.';
+      yes = 'Weiter'; no = 'Später';
+    } else if (UPD.state === 'installing') {
+      title = 'Update wird installiert';
+      sub = UPD.msg || 'Bestätige die Installation auf dem Handy.';
+      yes = ''; no = '';
+    } else if (UPD.state === 'error') {
+      title = 'Update nicht möglich';
+      sub = UPD.msg || 'Bitte später nochmal versuchen.';
+      yes = 'Nochmal versuchen'; no = 'Schließen';
+    }
+    if (bar) {
+      bar.hidden = !show;
+      $('updTitle').textContent = title;
+      $('updSub').textContent = sub;
+      $('updYes').hidden = !yes; $('updYes').textContent = yes;
+      $('updNo').hidden = !no; $('updNo').textContent = no;
+    }
+    var cs = $('updCardStatus');
+    if (cs) {
+      cs.textContent = UPD.state === 'available' ? 'Update ' + UPD.version + ' verfügbar.'
+        : UPD.state === 'checking' ? 'Suche nach Update …'
+        : UPD.state === 'downloading' ? 'Update wird geladen … ' + (UPD.progress > 0 ? UPD.progress + ' %' : '')
+        : UPD.state === 'permission' ? 'Update ist geladen. Studio darf die neue Version noch nicht installieren.'
+        : UPD.state === 'installing' ? 'Update wird installiert …'
+        : UPD.state === 'error' ? (UPD.msg || 'Suche fehlgeschlagen.')
+        : UPD.state === 'none' ? 'RoomDeck Studio ' + ((S && S.version) || '') + ' ist aktuell.'
+        : 'Noch nicht gesucht.';
+    }
+  }
+  function pollUpdate() {
+    if (!A || !A.getUpdate) return;
+    var u = parseJson(A.getUpdate());
+    if (!u) return;
+    var was = UPD.state;
+    if (!(u.state === UPD.state && u.version === UPD.version && u.msg === UPD.msg && u.progress === UPD.progress)) {
+      UPD = u;
+      if (was === 'checking' && u.state === 'none' && updManual) toast('RoomDeck Studio ist aktuell (' + ((S && S.version) || '') + ').');
+      if (was === 'checking' && u.state === 'available' && updManual) toast('Update ' + u.version + ' verfügbar.');
+      if (was === 'checking') updManual = false;
+      renderUpdate();
+    }
+    /* download and check finish fast: keep polling every 250 ms while they run */
+    if (UPD.state === 'checking' || UPD.state === 'downloading') setTimeout(pollUpdate, 250);
+  }
+  function startUpdateCheck(manual) {
+    if (!A || !A.checkUpdate) return;
+    if (manual) { updManual = true; updDismissed = ''; toast('Suche nach Update …', 1400); }
+    UPD = parseJson(A.checkUpdate()) || UPD;
+    renderUpdate();
+    setTimeout(pollUpdate, 250);
+  }
+
   // ------------------------------------------------------------------ poll native state
   function tick() {
     if (document.hidden) return;
@@ -1626,11 +1868,17 @@
       if (!studioInit) {
         studioInit = true;
         design = normalizeDesign(parseJson(st.design));
-        loadImageRefs(function () { if (ST) renderStudio(ST); });
+        loadLooks();
+        loadImageRefs(function () { if (ST) renderStudio(ST); sendLooks(); });
       }
       renderStudio(st);
     }
     render(s);
+    pollUpdate();
+    if (!updAutoAsked && studioInit && A && A.checkUpdate) {
+      updAutoAsked = true;
+      setTimeout(function () { startUpdateCheck(false); }, 1200);
+    }
   }
   function tickSoon() { setTimeout(tick, 250); }
 
@@ -1744,6 +1992,8 @@
   $('tvcode').addEventListener('keydown', function (e) {
     if (e.keyCode === 13) { e.preventDefault(); $('btn-pair').click(); }
   });
+  $('btn-look-save').addEventListener('click', function () { saveCurrentLook(); });
+  $('look-name').addEventListener('keydown', function (e) { if (e.keyCode === 13) { e.preventDefault(); saveCurrentLook(); } });
   $('btn-pair').addEventListener('click', function () {
     var saved = '';
     try { saved = A.setTvCode($('tvcode').value) || ''; } catch (e) { saved = ''; }
@@ -2162,6 +2412,16 @@
     tick();
     setTimeout(tick, 800);
   });
+
+  $('updYes').addEventListener('click', function () {
+    if (!A || !A.applyUpdate) return;
+    if (UPD.state === 'error') { updDismissed = ''; startUpdateCheck(false); return; }
+    UPD = parseJson(A.applyUpdate()) || UPD;
+    renderUpdate();
+    setTimeout(pollUpdate, 250);
+  });
+  $('updNo').addEventListener('click', function () { updDismissed = updKey(); renderUpdate(); });
+  $('updCheck').addEventListener('click', function () { startUpdateCheck(true); });
 
   // ------------------------------------------------------------------ start
   window.onNativeResume = function () { tick(); };

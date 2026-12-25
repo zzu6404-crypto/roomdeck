@@ -102,7 +102,7 @@ Kein USB-Kabel, kein Entwicklermodus: Die App nutzt denselben Netzwerk-Remote-Ka
 
 ## RoomDeck Studio & RoomDeck TV – Fernbedienung, Design-Editor und Musik-Widgets fürs Handy und den TV
 
-**Roku TV (TCL, Zimmer „Lounge“):** RoomDeck TV 3.4.0 gibt es zusätzlich als eigene **Roku-App** (`RoomDeck-TV-Roku-3.4.0.zip`) – gleiches Zimmer-Bild (Hintergrund, Uhr, Datum, Kacheln, Hinweiszeile), nativ in BrightScript/SceneGraph. Installation nur im Entwicklermodus des Roku (Anleitung, Grenzen und Bedienung: [docs/ROKU.md](docs/ROKU.md)). Ein Roku-Kanal kann keine andere App starten und keinen HDMI-Eingang schalten; OK auf einer Kachel zeigt den Weg (Start → Apps → … bzw. Eingänge-Taste).
+**Roku TV (TCL, Zimmer „Lounge“):** RoomDeck TV 3.4.0 gibt es zusätzlich als eigene, eigenständige **Roku-App** (`RoomDeck-TV-Roku-3.4.0.zip`) – Hintergrund, Uhr, Datum, Kacheln, Hinweiszeile, nativ in BrightScript/SceneGraph, unabhängig von jedem anderen Fernseher (alles im Zip, kein Netz). Installation nur im Entwicklermodus des Roku (Anleitung, Grenzen und Bedienung: [docs/ROKU.md](docs/ROKU.md)). Ein Roku-Kanal kann keine andere App starten und keinen HDMI-Eingang schalten; OK auf einer Kachel zeigt den Weg (Start → Apps → … bzw. Eingänge-Taste).
 
 Seit 1.2.0 gibt es die eigene Glas-Version: **RoomDeck Studio** auf dem Handy (ersetzt RoomDeck Bridge, gleiches Paket, alle alten Funktionen bleiben) und **RoomDeck TV** als App auf dem Samsung-TV. Seit 3.0.0 kommen **zwei Musik-Widgets für RoomDeck Music** dazu: ein Player (Weiter, Zurück, Play/Pause, Stopp) und ein synchroner Songtext, bei dem die aktuelle Zeile hell und dick hervortritt – wie bei Apple Music und Spotify. **Studio 5.0.0** (Release 4.0.0) ist neu gebaut: ruhiges Graphit-Design mit Limetten-Akzent, die Vorschau auf der Seite ist nur noch ein Bild, und alle Einstellungen stecken in einem **Vollbild-Editor** mit flachem Bedienfeld – nichts verstellt sich mehr beim Scrollen. **Studio 5.1.0** (Release 4.1.0) bringt mehr Einstellungen (Uhr-Schriftart und Schatten, Kachel-Stil Dunkel/Hell/Farbig, Kachel-Form, Beschriftung aus, Hintergrund weichzeichnen und Farbton) und eine **Icon-Bibliothek mit 97 App-Icons** aus „Darkify Color“ (Suche, Kategorien, Vorschlag nach App-ID); **RoomDeck TV 3.2.0** stellt alle neuen Optionen dar. **RoomDeck TV 3.2.1** (Release 4.1.1) behebt die hängende Uhr: Sie liest die TV-Zeit (`tizen.time`), tickt über einen sich selbst neu startenden Timer und aktualisiert sich sofort bei jeder Fernbedienungstaste, beim Zurückkehren in die App und bei Zeit- oder Zeitzonenwechsel; **RoomDeck Music TV 1.5.2** macht dasselbe. **Studio 5.2.0 / RoomDeck TV 3.3.0** (Release 4.2.0) bringen die **ArchiveTune-Kachel**: Sie startet ArchiveTune nicht (das ist eine Android-App), sondern verbindet den TV mit ArchiveTunes „Musik zusammen hören“ auf dem Handy und zeigt Player und Songtext als Widgets.
 
@@ -397,6 +397,20 @@ roomdeck/
 ```
 
 Der vollständige Reverse-Engineering-Bericht mit Belegen, Messwerten und Grenzen steht in [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md).
+
+---
+
+## Update der Studio-App (ab 5.4.0)
+
+RoomDeck Studio sucht beim Start und über die Karte **App-Update** (Start-Tab) nach einer neuen Version. Gefunden wird sie über das neueste GitHub-Release von `zzu6404-crypto/roomdeck` (Asset `RoomDeck-Studio-<version>.apk`, z. B. `RoomDeck-Studio-5.4.0.apk`). Ist die Version neuer als die installierte, erscheint oben: **„Update verfügbar – Version X ist da. Willst du updaten?“** Mit **Jetzt updaten** lädt die App die APK und öffnet den Android-Installer (beim ersten Mal „Unbekannte Apps installieren“ für Studio erlauben und danach im Balken auf **Weiter** tippen). **Später** blendet den Hinweis aus.
+
+**Neues Update veröffentlichen** (in dieser Reihenfolge):
+
+1. Version auf drei Stellen anheben: `scripts/build-bridge-apk.sh` (`VERSION_NAME`, `VERSION_CODE`), `bridge/src/main/assets/www/index.html` (`#ver` und `#updPill`), `bridge/src/main/assets/www/js/app.js` (Kopfzeile und `version:` in der Demo).
+2. `bash scripts/build-bridge-apk.sh` → `dist/RoomDeck-Studio-<version>.apk`.
+3. APK als Asset mit dem Namen `RoomDeck-Studio-<version>.apk` an ein **neues** GitHub-Release hängen (Tag z. B. `v5.4.0`, „Latest“). Mit Token: `GH_TOKEN=... bash scripts/release-studio.sh`, sonst per Weboberfläche unter Releases → „Draft a new release“ → Datei anhängen.
+
+Wichtig: Die APK muss mit demselben Schlüssel signiert sein wie die installierte App (`signing/roomdeck.keystore`, lokal im Build), sonst verweigert Android die Installation über die alte Version. Die App prüft nur das neueste Release; ein älteres Release wird ignoriert.
 
 ---
 

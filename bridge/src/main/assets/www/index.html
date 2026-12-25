@@ -14,10 +14,21 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true">RD</span>
-      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">5.2.0</span></div>
+      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">5.4.0</span></div>
     </div>
     <span class="chip" id="chip" role="status" aria-live="polite"><i></i><span id="chipText">Startet …</span></span>
   </header>
+
+  <div class="updbar" id="updbar" hidden role="alert" aria-live="polite">
+    <div class="updtext">
+      <strong id="updTitle">Update verfügbar</strong>
+      <span id="updSub"></span>
+    </div>
+    <div class="updrow">
+      <button class="btn primary sm" id="updYes" type="button">Jetzt updaten</button>
+      <button class="btn ghost sm" id="updNo" type="button">Später</button>
+    </div>
+  </div>
 
   <main id="main">
     <!-- ==================== START ==================== -->
@@ -90,6 +101,14 @@
         </div>
         <p class="hint">Touchpad: Finger bewegen = Zeiger, Tippen = Klick. Braucht kein Internet, nur das WLAN.</p>
       </section>
+
+      <section class="card" id="updCard" aria-label="App-Update">
+        <div class="cardhead"><h2>App-Update</h2><span class="pill" id="updPill">5.4.0</span></div>
+        <p class="hint" id="updCardStatus">Noch nicht gesucht.</p>
+        <div class="row">
+          <button class="btn ghost" id="updCheck" type="button">Nach Update suchen</button>
+        </div>
+      </section>
     </section>
 
     <!-- ==================== TV-APP ==================== -->
@@ -104,6 +123,17 @@
         <p class="hint" id="pair-hint" aria-live="polite"></p>
       </section>
 
+      <section class="card" id="looksCard">
+        <div class="cardhead"><h2>Hintergründe &amp; Looks</h2><span class="pill" id="looksPill">0 gespeichert</span></div>
+        <p class="lead">Ein Look ist dein ganzes TV-Bild mit Namen: Hintergrund, Uhr, Datum, Kacheln und Widgets. Speichere mehrere Looks und wechsle zwischen ihnen – auf dem Handy oder mit OK auf dem TV-Code am Fernseher.</p>
+        <div id="looksList" class="looks-list"></div>
+        <div class="row">
+          <input id="look-name" type="text" maxlength="26" autocomplete="off" spellcheck="false" placeholder="Name des Looks, z. B. Herbst" aria-label="Name des Looks">
+          <button class="btn primary" id="btn-look-save" type="button">Als Look speichern</button>
+        </div>
+        <p class="hint" id="looks-hint" aria-live="polite">Noch keine Looks gespeichert.</p>
+      </section>
+
       <section class="card" id="previewCard">
         <div class="cardhead"><h2>Dein TV-Bild</h2><span class="pill ok" id="pvPill">Live</span></div>
         <div class="pv-frame">
@@ -113,7 +143,7 @@
                 <div class="pv-bg pvp-aurora" id="pvBg"></div>
                 <div class="pv-tint"></div>
                 <div class="pv-dim" id="pvDim"></div>
-                <div class="pv-w pv-clock ink-white" id="pvClock" data-drag="clock"><span id="pvTimeText">--:--</span><span class="pv-ampm" id="pvAmpm"></span><span class="pv-rsz pv-rsz-sm" data-rsz="clock" aria-hidden="true"></span></div>
+                <div class="pv-w pv-clock ink-white" id="pvClock" data-drag="clock"><span id="pvTimeText">--:--</span><span class="pv-ampm" id="pvAmpm"></span><span class="pv-cdate" id="pvClockDate"></span><span class="pv-rsz pv-rsz-sm" data-rsz="clock" aria-hidden="true"></span></div>
                 <div class="pv-w pv-date ink-white" id="pvDate" data-drag="date"><span id="pvDateText"></span><span class="pv-rsz pv-rsz-sm" data-rsz="date" aria-hidden="true"></span></div>
                 <div class="pv-code" id="pvCode"><i></i><span>TV-Code</span><b id="pvCodeText">K7M2QX</b></div>
                 <div class="pv-w pv-music pv-player off" id="pvPlayer" data-drag="player"></div>

@@ -236,6 +236,24 @@ public class MainActivity extends Activity {
             return b.toString();
         }
 
+        /* 5.4.0: in-app update from the public GitHub releases (see Updater). */
+        @JavascriptInterface
+        public String checkUpdate() {
+            Updater.check(MainActivity.this, appVersion);
+            return Updater.statusJson();
+        }
+
+        @JavascriptInterface
+        public String getUpdate() {
+            return Updater.statusJson();
+        }
+
+        @JavascriptInterface
+        public String applyUpdate() {
+            Updater.apply(MainActivity.this);
+            return Updater.statusJson();
+        }
+
         @JavascriptInterface
         public boolean setIp(String ip) {
             String v = ip == null ? "" : ip.trim();
@@ -419,6 +437,41 @@ public class MainActivity extends Activity {
             if (!StudioStore.ready()) return false;
             StudioStore.saveDesign(json);
             return true;
+        }
+
+        @JavascriptInterface
+        public String getLooks() {
+            StudioStore.load(MainActivity.this);
+            return StudioStore.looks();
+        }
+
+        @JavascriptInterface
+        public String getLooksActive() {
+            StudioStore.load(MainActivity.this);
+            return String.valueOf(StudioStore.looksActive());
+        }
+
+        @JavascriptInterface
+        public boolean setLooks(String json, int active) {
+            StudioStore.load(MainActivity.this);
+            if (!StudioStore.ready()) return false;
+            return StudioStore.saveLooks(json, active);
+        }
+
+        /** Sends the look list (names, designs, small images) to the TV app over ntfy. */
+        @JavascriptInterface
+        public void sendLooks(String json) {
+            StudioStore.load(MainActivity.this);
+            final String topic = StudioStore.topic();
+            final String ip = BridgeState.tvIp;
+            if (topic.isEmpty() || ip == null || ip.isEmpty() || json == null) return;
+            final String body = "LOOKS " + json;
+            if (body.length() > 60000) return;
+            new Thread(new Runnable() {
+                public void run() {
+                    Ntfy.publish(Ntfy.BASE, topic, body);
+                }
+            }, "Studio-looks").start();
         }
 
         @JavascriptInterface

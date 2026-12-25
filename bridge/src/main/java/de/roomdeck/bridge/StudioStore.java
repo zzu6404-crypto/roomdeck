@@ -57,6 +57,21 @@ public final class StudioStore {
         return prefs == null ? "" : prefs.getString("design", "");
     }
 
+    /* 5.3.0: saved looks – complete TV pictures (name + design JSON) kept on the phone. */
+    public static String looks() {
+        return prefs == null ? "[]" : prefs.getString("looks", "[]");
+    }
+
+    public static int looksActive() {
+        return prefs == null ? -1 : prefs.getInt("looksActive", -1);
+    }
+
+    public static boolean saveLooks(String json, int active) {
+        if (prefs == null || json == null || !json.startsWith("[") || json.length() > 300000) return false;
+        prefs.edit().putString("looks", json).putInt("looksActive", active).apply();
+        return true;
+    }
+
     /** Saves the design JSON and deletes image files the design no longer references. */
     public static void saveDesign(String json) {
         if (prefs == null || json == null || json.length() > 60000 || !json.startsWith("{")) return;
@@ -70,8 +85,8 @@ public final class StudioStore {
         File[] files = dir.listFiles();
         if (files == null) return;
         for (File f : files) {
-            // Image names are unique (timestamped), so a file whose name is not in the design is unused.
-            if (!design.contains(f.getName())) {
+            // Image names are unique (timestamped), so a file whose name is not in the design or a saved look is unused.
+            if (!design.contains(f.getName()) && !looks().contains(f.getName())) {
                 try { f.delete(); } catch (Exception ignored) { }
             }
         }

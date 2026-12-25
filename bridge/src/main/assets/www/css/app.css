@@ -618,3 +618,41 @@ body.full-edit .pv-stage { -webkit-user-select: none; user-select: none; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* 5.3.0: saved looks */
+.looks-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 2px; }
+.looks-list:empty { display: none; }
+.look-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.look-row.on { border-color: rgba(156, 255, 143, .45); background: var(--accent-soft); }
+.look-thumb { width: 64px; height: 36px; border-radius: 7px; flex: none; background-size: cover; background-position: center; border: 1px solid var(--line-2); }
+.look-name { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.look-name small { display: block; font-weight: 400; color: var(--text-3); font-size: 11.5px; }
+.look-del { flex: none; }
+
+/* 5.3.0: clock looks in the Studio preview (same idea as RoomDeck TV 3.5.0) */
+.pv-clock .pv-cdate { display: none; }
+.pv-clock.cf-thin { font-weight: 200; }
+.pv-clock.cf-black { font-weight: 900; letter-spacing: -6px; }
+.pv-clock.cf-slant { font-style: italic; font-weight: 700; }
+.pv-clock.look-glass { padding: 6px 26px 8px; border-radius: 26px; background: linear-gradient(160deg, rgba(255,255,255,.18), rgba(255,255,255,.06)); border: 2px solid rgba(255,255,255,.2); }
+.pv-clock.look-glass .pv-cdate, .pv-clock.look-pill .pv-cdate { display: block; font-size: 24px; font-weight: 600; opacity: .9; }
+.pv-clock.look-pill { padding: 6px 34px 8px; border-radius: 999px; border: 2px solid rgba(255,255,255,.2); background: linear-gradient(150deg, rgba(22,28,44,.42), rgba(22,28,44,.24)); }
+.pv-clock.look-pill .pv-cdate { display: inline-block; margin-left: 18px; font-size: 26px; }
+.pv-clock.look-card { padding: 26px 40px 24px; border-radius: 34px; border: 2px solid rgba(255,255,255,.24); border-bottom: 5px solid #fff; background: linear-gradient(155deg, rgba(22,28,44,.62), rgba(22,28,44,.40)); }
+.pv-clock.look-card .pv-cdate { display: block; margin-top: 10px; font-size: 28px; font-weight: 600; }
+.pv-clock.look-card.ac-mint { border-bottom-color: #9cffd6; } .pv-clock.look-card.ac-blue { border-bottom-color: #8fb8ff; }
+.pv-clock.look-card.ac-pink { border-bottom-color: #ff9ecb; } .pv-clock.look-card.ac-amber { border-bottom-color: #ffd58a; }
+.pv-clock.look-card.ac-violet { border-bottom-color: #c7adff; } .pv-clock.look-card.ac-red { border-bottom-color: #ff9b8f; }
+.pv-clock.look-card.ac-cyan { border-bottom-color: #7fe7f5; } .pv-clock.look-card.ac-lime { border-bottom-color: #c8f57a; }
+.pv-clock.look-card.ac-orange { border-bottom-color: #ffb37a; } .pv-clock.look-card.ac-white { border-bottom-color: #ffffff; }
+.pv-clock.look-card .pv-rsz, .pv-clock.look-pill .pv-rsz, .pv-clock.look-glass .pv-rsz { display: none; }
+
+/* 5.4.0: in-app update bar under the top bar */
+.updbar { position: sticky; top: 0; z-index: 6; display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; padding: 14px 16px; border-radius: 18px; border: 1px solid rgba(156,255,143,.45); background: linear-gradient(180deg, rgba(156,255,143,.16), rgba(156,255,143,.06)), var(--surface-2); }
+.updbar[hidden] { display: none; }
+.updtext { display: flex; flex-direction: column; gap: 3px; }
+.updtext strong { font-size: 15px; color: var(--text); }
+.updtext span { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.updrow { display: flex; gap: 8px; }
+.updrow .btn { flex: 1 1 auto; }
+.updrow .btn[hidden] { display: none; }
