@@ -1,0 +1,86 @@
+name: Import release payload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download payload and verify checksums
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          UA="Mozilla/5.0 (X11; Linux x86_64)"
+          dl() { curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -A "$UA" -o "$2" "$1"; }
+          dl "https://tmpfiles.org/dl/1798159321.10149813a95d482b/wkAnPKX2APQ3/roomdeck-source-3.0.2.zip" src.zip
+          dl "https://tmpfiles.org/dl/1798159322.767638d6fd094af0/wtAoPBXtAiro/roomdeck-studio-4.2.0.apk" RoomDeck-Studio-4.2.0.apk
+          dl "https://tmpfiles.org/dl/1798159322.4cf91fb92b1a1ecf/wtAGP0XFATGZ/roomdeck-tv-3.0.2.wgt" RoomDeck-TV-3.0.2.wgt
+          dl "https://tmpfiles.org/dl/1798159323.3d39d886f3fc7864/wsAdPKXtAl4E/roomdeck-3.0.0.apk" RoomDeck-3.0.0.apk
+          printf '%s  %s\n' \
+            '45716c2892283e59bc1ad8a7caf4b4cba95aae8e49773bf19e840a41e86863d6' 'src.zip' \
+            '4af324ba9b6c6d1de62d26885777f2839134e1499f1ca9a8bd9b7fd3536f3df5' 'RoomDeck-Studio-4.2.0.apk' \
+            'b52d2475314dadaea39ca951ac7b891912ed43c81338fc1c56c091debdf29989' 'RoomDeck-TV-3.0.2.wgt' \
+            '090b145030ec6a8a3f7324461a83b5e628881183e2862d028553ed0aafb57ebc' 'RoomDeck-3.0.0.apk' > sums.txt
+          sha256sum -c sums.txt
+          mkdir -p src
+          unzip -q -o src.zip -d src
+          test -f src/tv/js/tv.js
+          test -f src/bridge/src/main/assets/www/js/app.js
+          test -f src/README.md
+          test -f src/docs/PRUEFUNG.md
+          cp -r src/. "$GITHUB_WORKSPACE/"
+          cd "$GITHUB_WORKSPACE"
+          git checkout -- .github/workflows/release.yml
+
+      - name: Commit and push main
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Import"
+          git config user.email "roomdeck-import@users.noreply.github.com"
+          git add -A
+          git commit -m "Release 3.0.2: clock stretch + joined clock/date, xl tiles, TV package repack"
+          git push origin HEAD:main
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          RoomDeck 3.0.2
+
+          Enthalten
+          - RoomDeck-Studio-4.2.0.apk (versionCode 10)
+          - RoomDeck-TV-3.0.2.wgt
+          - RoomDeck-3.0.0.apk (Einrichtungs-App, unverändert)
+
+          Neu in dieser Version
+
+          - Uhr und Datum wie die Widgets anpassbar: an der Ecke unten rechts ziehen (Uhr nach unten größer, nach rechts breiter), Regler über dem Vorschaubild. Neu: „Uhr-Breite“ (60–200 %), damit die Uhr länglich wird.
+          - „Uhr & Datum: Zusammen (ein Block)“: Das Datum steht mit festem, proportionalem Abstand mittig unter der Uhr und wandert mit; ein Fingerzug verschiebt den ganzen Block.
+          - Kacheln (Apps): neue Größe „Riesig“ zeigt eine große Kachel pro Bild; mit links/rechts scrollt der TV durch die anderen Apps. Kacheln lassen sich im Vorschaubild ziehen oder über die Regler „Kacheln seitlich / höher / tiefer“ verschieben.
+          - TV-Pakete neu verpackt gegen den Apps2Samsung-Fehler install failed[118]: kleingeschriebene Paket-ID (roomdeck.tv / roomdeck.musictv) und nur öffentliche Rechte (RoomDeck TV: internet, application.launch, tv.window; Musik-TV: nur internet). Dazu RoomDeck Music 1.3.2 (Release v1.3.2 im Repo roomdeck-music).
+
+          Wenn Apps2Samsung weiter install failed[118] meldet (auch nach „Entfernen und installieren“):
+          1. In Apps2Samsung unter Einstellungen > Installieren die Option für eine neue Paket-ID („Install under a new package id“) ausschalten.
+          2. Die alte App am TV selbst löschen: Apps-Liste > App halten > Entfernen.
+          3. TV-Speicher prüfen: nicht gebrauchte Apps löschen oder den TV zurücksetzen (mindestens etwa 250 MB frei).
+          4. In Apps2Samsung ein Samsung-Zertifikat statt Tizen-Zertifikat verwenden.
+
+          Grenzen: 146 Browser-Prüfungen (Studio + TV, inkl. Uhren-Streckung, Zusammmen-Block, Riesig-Kacheln mit Rutschen), alle Builds signiert (gleicher Signer-SHA-256); auf echtem Handy/TV nicht ausprobiert. Ob die neue Paket-ID den Fehler 118 behebt, ist offen.
+
+          SHA-256
+          - RoomDeck-Studio-4.2.0.apk: 4af324ba9b6c6d1de62d26885777f2839134e1499f1ca9a8bd9b7fd3536f3df5
+          - RoomDeck-TV-3.0.2.wgt: b52d2475314dadaea39ca951ac7b891912ed43c81338fc1c56c091debdf29989
+          - RoomDeck-3.0.0.apk: 090b145030ec6a8a3f7324461a83b5e628881183e2862d028553ed0aafb57ebc
+          EOF
+          gh release create v3.0.2 "$RUNNER_TEMP/RoomDeck-Studio-4.2.0.apk" "$RUNNER_TEMP/RoomDeck-TV-3.0.2.wgt" "$RUNNER_TEMP/RoomDeck-3.0.0.apk" --repo zzu6404-crypto/roomdeck --title "RoomDeck 3.0.2" --notes-file "$RUNNER_TEMP/notes.md" --latest
