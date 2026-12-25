@@ -1,4 +1,4 @@
-/* RoomDeck Studio 5.5.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+/* RoomDeck Studio 5.6.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
  * Three tabs: Start (connect + remote), TV-App (pair, read-only preview, fullscreen editor with
  * element rail + flat inspector, tiles, TV menus, TV apps, send), Chat (assistant code).
  * On every scrollable surface there are no range inputs and no draggable preview elements;
@@ -33,6 +33,8 @@
   var TILE_SHAPES = ['soft', 'round', 'sharp'];
   var TILE_ICON_SHAPES = ['soft', 'circle', 'square'];
   var TILE_ICON_SIZES = ['s', 'm', 'l'];
+  // 5.6.0: Apple-TV focus – ring (default) or zoom (focused tile grows and lifts)
+  var TILE_FOCUS = ['ring', 'zoom'];
   var BG_TONES = ['normal', 'warm', 'cool', 'bw'];
   var M_HEX = {
     mint: '#9cffd6', blue: '#8fb8ff', pink: '#ff9ecb', amber: '#ffd58a', violet: '#c7adff',
@@ -52,7 +54,7 @@
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
     tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
     clockFace: 'sans', clockShadow: 'on', clockLook: 'none', clockAccent: 'white',
-    tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm',
+    tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm', tileFocus: 'ring',
     bgBlur: 0, bgTone: 'normal',
     music: DEFAULT_MUSIC,
     tiles: [
@@ -137,7 +139,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.5.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.6.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {}, looks: [], looksActive: -1, looksSent: null,
@@ -204,7 +206,7 @@
         setTimeout(function () {
           /* the browser demo only pretends an update exists when the test sets window.__demoUpdate */
           demo.update = window.__demoUpdate
-            ? { state: 'available', version: '5.5.0', url: 'https://github.com/zzu6404-crypto/roomdeck/releases/latest', msg: 'Version 5.5.0 ist da.', progress: -1 }
+            ? { state: 'available', version: '5.6.0', url: 'https://github.com/zzu6404-crypto/roomdeck/releases/latest', msg: 'Version 5.6.0 ist da.', progress: -1 }
             : { state: 'none', version: '', url: '', msg: '', progress: -1 };
         }, 250);
         return JSON.stringify(demo.update);
@@ -287,6 +289,14 @@
   var looks = [];       // [{ name, design, sig }] – complete TV pictures saved under a name
   var lookCur = -1;
   var looksSig = '';
+  // 5.6.0: undo/redo for the fullscreen editor (snapshots of the normalized design, max 40 steps)
+  var HIST = { undo: [], redo: [], cur: '', at: 0, key: '' };
+  var CLOCK_PRESETS = {
+    apple: { label: 'Apple-TV', set: { clockLook: 'tv', clockFace: 'wide', clockAccent: 'white', clockShadow: 'off', clockDate: 'separate', ink: 'white' } },
+    neon: { label: 'Neon', set: { clockLook: 'neon', clockFace: 'slant', clockAccent: 'pink', clockShadow: 'on' } },
+    kino: { label: 'Kino', set: { clockLook: 'card', clockFace: 'serif', clockAccent: 'amber', clockShadow: 'on', ink: 'warm' } },
+    minimal: { label: 'Minimal', set: { clockLook: 'none', clockFace: 'thin', clockShadow: 'off', ink: 'white' } }
+  };
 
   function toast(msg, ms) {
     var el = $('toast');
@@ -386,6 +396,7 @@
     if (TILE_ICON_SHAPES.indexOf(String(raw.tileIconShape || '')) >= 0) d.tileIconShape = String(raw.tileIconShape);
     if (TILE_ICON_SIZES.indexOf(String(raw.tileIconSize || '')) >= 0) d.tileIconSize = String(raw.tileIconSize);
     if (raw.tileLabels === 'off') d.tileLabels = 'off';
+    if (TILE_FOCUS.indexOf(String(raw.tileFocus || '')) >= 0) d.tileFocus = String(raw.tileFocus);
     d.bgBlur = Math.round(clampNum(raw.bgBlur, 0, 24, 0));
     if (BG_TONES.indexOf(String(raw.bgTone || '')) >= 0) d.bgTone = String(raw.bgTone);
     for (var i = 0; i < raw.tiles.length && d.tiles.length < 9; i++) {
@@ -473,6 +484,34 @@
     if (!ok) toast('Looks konnten nicht gespeichert werden.');
     if (msg) toast(msg);
   }
+  // 5.6.0: ready-made looks (templates) – one tap sets a complete TV picture; saving as a look stays optional.
+  var LOOK_TEMPLATES = [
+    { id: 'apple', name: 'Apple-TV', design: { bg: 'preset:midnight', dim: 'soft', clockLook: 'tv', clockAccent: 'white', clockFace: 'wide', clockShadow: 'off', tileTint: 'tv', tileFocus: 'zoom', tileIconShape: 'soft', tileIconSize: 'l', tiles: [
+      { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
+      { id: 'netflix', label: 'Netflix', kind: 'app', app: '3201907018807', icon: '' },
+      { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' } ] } },
+    { id: 'neon', name: 'Neon', design: { bg: 'preset:midnight', dim: 'soft', clockLook: 'neon', clockAccent: 'pink', clockFace: 'wide', tileTint: 'tv', tileFocus: 'zoom', tileIconShape: 'circle', tileIconSize: 'm', tiles: [
+      { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
+      { id: 'netflix', label: 'Netflix', kind: 'app', app: '3201907018807', icon: '' },
+      { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' } ] } },
+    { id: 'kino', name: 'Kino', design: { bg: 'preset:ember', dim: 'strong', clockLook: 'card', clockAccent: 'amber', clockFace: 'serif', ink: 'warm', tileTint: 'dark', tileShape: 'round', tileFocus: 'ring', tiles: [
+      { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
+      { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' } ] } },
+    { id: 'ruhig', name: 'Ruhig', design: { bg: 'preset:ocean', dim: 'soft', clockLook: 'glass', clockAccent: 'white', clockFace: 'light', clockShadow: 'off', tileTint: 'glass', tileFocus: 'zoom', tileIconShape: 'circle', tileIconSize: 's', tiles: [
+      { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
+      { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' } ] } }
+  ];
+  function applyTemplate(id) {
+    var t = null;
+    for (var i = 0; i < LOOK_TEMPLATES.length; i++) if (LOOK_TEMPLATES[i].id === id) t = LOOK_TEMPLATES[i];
+    if (!t) return;
+    design = normalizeDesign(clone(t.design));
+    lookCur = -1;
+    persistDesign();
+    sendLooks();
+    if (ST) renderStudio(ST); else renderPreview();
+    toast('Vorlage „' + t.name + '“ geladen. Speichere sie als Look oder sende sie an den TV.');
+  }
   function applyLook(i) {
     var it = looks[i];
     if (!it) return;
@@ -512,7 +551,7 @@
     var out = [], imgs = {};
     for (var i = 0; i < looks.length; i++) {
       var d = normalizeDesign(clone(looks[i].design));
-      out.push({ name: looks[i].name, design: d, sig: looks[i].sig || lookSig(d) });
+      out.push({ name: looks[i].name, design: d, sig: lookSig(d) });
       var refs = [];
       if (String(d.bg).indexOf('img/') === 0) refs.push(d.bg);
       for (var t = 0; t < d.tiles.length; t++) if (String(d.tiles[t].icon || '').indexOf('img/') === 0) refs.push(d.tiles[t].icon);
@@ -552,10 +591,51 @@
       : 'Noch keine Looks gespeichert.';
   }
 
-  function persistDesign() {
+  function snapDesign() { return JSON.stringify(normalizeDesign(clone(design))); }
+  function saveDesignNative() {
     var ok = false;
     try { ok = A.setDesign(JSON.stringify(design)); } catch (e) { ok = false; }
     if (!ok) toast('Design konnte nicht gespeichert werden.');
+  }
+  function histReset() {
+    HIST.undo = []; HIST.redo = []; HIST.cur = snapDesign(); HIST.at = 0; HIST.key = '';
+    syncHist();
+  }
+  /* Quick repeats of the same control (holding −/+, e.g. coal = 'step:clockScale') collapse into one undo step;
+     every other change is its own step. */
+  function histRecord(coal) {
+    var snap = snapDesign();
+    if (snap === HIST.cur) return;
+    var now = Date.now();
+    var sameBurst = !!(coal && coal === HIST.key && now - HIST.at < 450);
+    if (!sameBurst && HIST.cur) { HIST.undo.push(HIST.cur); if (HIST.undo.length > 40) HIST.undo.shift(); }
+    HIST.cur = snap; HIST.redo = []; HIST.at = now; HIST.key = coal || '';
+    syncHist();
+  }
+  function syncHist() {
+    var u = $('fsUndo'), r = $('fsRedo');
+    if (u) u.disabled = !HIST.undo.length;
+    if (r) r.disabled = !HIST.redo.length;
+  }
+  function histGo(undo) {
+    var from = undo ? HIST.undo : HIST.redo, to = undo ? HIST.redo : HIST.undo;
+    if (!from.length) return false;
+    to.push(snapDesign());
+    var prev = from.pop();
+    design = normalizeDesign(parseJson(prev)) || clone(DEFAULT_DESIGN);
+    HIST.cur = snapDesign(); HIST.at = 0; HIST.key = '';
+    syncLookCur();
+    saveDesignNative();
+    if (ST) renderStudio(ST); else renderPreview();
+    if (fullEdit) { renderInspector(); syncRail(); }
+    syncHist();
+    return true;
+  }
+  function doUndo() { if (histGo(true)) toast('Rückgängig'); }
+  function doRedo() { if (histGo(false)) toast('Wiederholen'); }
+  function persistDesign(coal) {
+    histRecord(coal);
+    saveDesignNative();
   }
 
   function loadImageRefs(cb) {
@@ -963,12 +1043,13 @@
     var tintStyle = design.tileTint === 'accent' ? ' style="background:linear-gradient(150deg,' + ahex + 'e6,' + ahex + '80);border-color:' + ahex + 'b3"' : '';
     for (var i = 0; i < design.tiles.length; i++) {
       var t = design.tiles[i];
-      html += '<div class="pv-tile"' + tintStyle + '>' + iconBoxHtml(t, px) + '<span class="pv-label">' + esc(t.label) + '</span></div>';
+      html += '<div class="pv-tile' + (design.tileFocus === 'zoom' && i === 0 ? ' focused' : '') + '"' + tintStyle + '>' + iconBoxHtml(t, px) + '<span class="pv-label">' + esc(t.label) + '</span></div>';
     }
     $('pvTiles').className = 'pv-tiles ts-' + design.tileSize + ' align-' + design.tileAlign
       + (design.tileTint !== 'glass' ? ' tint-' + design.tileTint : '') + (design.tileShape !== 'soft' ? ' shape-' + design.tileShape : '')
       + (design.tileLabels === 'off' ? ' nolabels' : '')
-      + (design.tileIconShape !== 'soft' ? ' ics-' + design.tileIconShape : '') + (design.tileIconSize !== 'm' ? ' icsz-' + design.tileIconSize : '');
+      + (design.tileIconShape !== 'soft' ? ' ics-' + design.tileIconShape : '') + (design.tileIconSize !== 'm' ? ' icsz-' + design.tileIconSize : '')
+      + (design.tileFocus === 'zoom' ? ' focus-zoom' : '');
     $('pvTiles').style.left = (96 + design.tileX) + 'px';
     $('pvTiles').style.bottom = (126 + design.tileY) + 'px';
     $('pvTiles').innerHTML = html;
@@ -1173,8 +1254,8 @@
     var next = Math.round(clampNum(cur + dir * s.step, s.min, s.max, cur));
     if (next === cur) return;
     s.set(next);
-    if (s.music) applyMusicChange();
-    else { persistDesign(); if (ST) renderStudio(ST); else renderPreview(); }
+    if (s.music) applyMusicChange('step:' + key);
+    else { persistDesign('step:' + key); if (ST) renderStudio(ST); else renderPreview(); }
   }
   function syncInspector() {
     var ins = $('fsInspector');
@@ -1193,6 +1274,7 @@
     if (cp) cp.textContent = clockPreview();
     var stEl = $('fsElState');
     if (stEl) { stEl.textContent = elState(selEl); stEl.className = 'pill' + (elOn(selEl) || selEl === 'date' ? ' ok' : ''); }
+    syncHist();
   }
   function syncSegs() {
     markSeg('clockseg', 'data-clock', design.clock === 'off' ? 'off' : 'on');
@@ -1206,6 +1288,7 @@
     markSeg('tlabelseg', 'data-tlabels', design.tileLabels);
     markSeg('ishapeseg', 'data-ishape', design.tileIconShape);
     markSeg('isizeseg', 'data-isize', design.tileIconSize);
+    markSeg('focusseg', 'data-focus', design.tileFocus);
     markSeg('toneseg', 'data-tone', design.bgTone);
     markSeg('timeseg', 'data-time', design.time);
     markSeg('secseg', 'data-seconds', design.seconds);
@@ -1247,6 +1330,7 @@
       html += fgroup('Uhr-Stil', segHtml('lookseg', 'data-look', [['none', 'Schlicht'], ['glass', 'Glas'], ['pill', 'Kapsel'], ['card', 'Karte (mit Datum)'], ['tv', 'TV-Kachel'], ['neon', 'Leuchten'], ['outline', 'Kontur']], design.clockLook, 'tight wrap'));
       if (design.clockLook === 'card' || design.clockLook === 'tv' || design.clockLook === 'neon' || design.clockLook === 'outline') html += fgroup('Akzentfarbe', segHtml('caccseg', 'data-cacc', [['white', 'Weiß'], ['mint', 'Mint'], ['blue', 'Blau'], ['pink', 'Rosa'], ['amber', 'Bernstein'], ['violet', 'Violett'], ['red', 'Rot'], ['cyan', 'Cyan'], ['lime', 'Limette'], ['orange', 'Orange']], design.clockAccent, 'tight wrap'));
       html += fgroup('Schatten', segHtml('shseg', 'data-shadow', [['on', 'An'], ['off', 'Aus']], design.clockShadow, 'tight'));
+      html += '<div class="fgroup"><div class="flabel"><span>Schnell-Stil</span></div><div class="addchips" id="cpresets"><button class="chipbtn" type="button" data-cpreset="apple">Apple-TV</button><button class="chipbtn" type="button" data-cpreset="neon">Neon</button><button class="chipbtn" type="button" data-cpreset="kino">Kino</button><button class="chipbtn" type="button" data-cpreset="minimal">Minimal</button></div><p class="hint">Ein Tipp setzt Stil, Schrift, Akzent und Schatten zusammen.</p></div>';
       html += fgroup('Uhr &amp; Datum', segHtml('joinseg', 'data-join', [['separate', 'Getrennt'], ['joined', 'Zusammen (ein Block)']], design.clockDate));
       html += fgroup('Größe', stepper('clockScale'));
       html += fgroup('Breite (länglich)', stepper('clockStretch'));
@@ -1275,6 +1359,8 @@
       html += fgroup('Kachel-Form', segHtml('shapeseg', 'data-shape', [['soft', 'Weich'], ['round', 'Rund'], ['sharp', 'Kantig']], design.tileShape, 'tight'));
       html += fgroup('Icon-Form', segHtml('ishapeseg', 'data-ishape', [['soft', 'Weich'], ['circle', 'Rund'], ['square', 'Kantig']], design.tileIconShape, 'tight'));
       html += fgroup('Icon-Größe', segHtml('isizeseg', 'data-isize', [['s', 'Klein'], ['m', 'Mittel'], ['l', 'Groß']], design.tileIconSize, 'tight'));
+      html += fgroup('Fokus auf dem TV', segHtml('focusseg', 'data-focus', [['ring', 'Rahmen'], ['zoom', 'Zoom (Apple-TV)']], design.tileFocus, 'tight'));
+      html += '<p class="hint">Zoom: Die gewählte Kachel wächst auf dem TV und hebt sich mit einem weichen Schatten ab, die anderen treten zurück – wie bei Apple TV. Im Bild oben ist die erste Kachel so hervorgehoben.</p>';
       html += fgroup('Beschriftung', segHtml('tlabelseg', 'data-tlabels', [['on', 'Anzeigen'], ['off', 'Ausblenden']], design.tileLabels, 'tight'));
       html += fgroup('Seitlich', stepper('tileX'));
       html += fgroup('Höher / tiefer', stepper('tileY'));
@@ -1521,11 +1607,20 @@
     if ((b = t.closest('#add-ps5'))) { addTilePs5(); return; }
     if ((b = t.closest('#add-app'))) { addTileApp(); return; }
     if ((b = t.closest('#add-at'))) { addTileAt(); return; }
+    if ((b = t.closest('[data-cpreset]'))) {
+      var cp = CLOCK_PRESETS[b.getAttribute('data-cpreset')];
+      if (cp) {
+        for (var kk in cp.set) if (Object.prototype.hasOwnProperty.call(cp.set, kk)) design[kk] = cp.set[kk];
+        saveChange();
+        toast('Uhr-Stil „' + cp.label + '“ gesetzt.');
+      }
+      return;
+    }
     if ((b = t.closest('#pvReset'))) { resetClockDate(); return; }
     if ((b = t.closest('#mReset')) || (b = t.closest('[data-act="reset-music"]'))) { resetMusic(); return; }
     if ((b = t.closest('#bg-own'))) { var f = $('file-bg'); if (f) f.click(); return; }
     if ((b = t.closest('[data-bg]'))) { setBg(b.getAttribute('data-bg')); return; }
-    b = t.closest('[data-clock],[data-time],[data-seconds],[data-date],[data-join],[data-dim],[data-ink],[data-size],[data-align],[data-code],[data-face],[data-look],[data-cacc],[data-shadow],[data-tint],[data-taccent],[data-shape],[data-ishape],[data-isize],[data-tlabels],[data-tone],[data-mp-on],[data-mp-main],[data-mp-style],[data-mp-ink],[data-mp-accent],[data-mp-radius],[data-mp-cover],[data-mp-progress],[data-mp-controls],[data-mp-align],[data-ml-on],[data-ml-look],[data-ml-style],[data-ml-ink],[data-ml-accent],[data-ml-radius],[data-ml-align],[data-ml-title]');
+    b = t.closest('[data-clock],[data-time],[data-seconds],[data-date],[data-join],[data-dim],[data-ink],[data-size],[data-align],[data-code],[data-face],[data-look],[data-cacc],[data-shadow],[data-tint],[data-taccent],[data-shape],[data-ishape],[data-isize],[data-focus],[data-tlabels],[data-tone],[data-mp-on],[data-mp-main],[data-mp-style],[data-mp-ink],[data-mp-accent],[data-mp-radius],[data-mp-cover],[data-mp-progress],[data-mp-controls],[data-mp-align],[data-ml-on],[data-ml-look],[data-ml-style],[data-ml-ink],[data-ml-accent],[data-ml-radius],[data-ml-align],[data-ml-title]');
     if (!b) return;
     if (b.hasAttribute('data-clock')) { design.clock = b.getAttribute('data-clock'); saveChange(); return; }
     if (b.hasAttribute('data-time')) { design.time = b.getAttribute('data-time'); saveChange(); return; }
@@ -1544,6 +1639,7 @@
     if (b.hasAttribute('data-shape')) { design.tileShape = b.getAttribute('data-shape'); saveChange(); return; }
     if (b.hasAttribute('data-ishape')) { design.tileIconShape = b.getAttribute('data-ishape'); saveChange(); return; }
     if (b.hasAttribute('data-isize')) { design.tileIconSize = b.getAttribute('data-isize'); saveChange(); return; }
+    if (b.hasAttribute('data-focus')) { design.tileFocus = b.getAttribute('data-focus') === 'zoom' ? 'zoom' : 'ring'; saveChange(); return; }
     if (b.hasAttribute('data-tlabels')) { design.tileLabels = b.getAttribute('data-tlabels'); saveChange(); return; }
     if (b.hasAttribute('data-tone')) { design.bgTone = b.getAttribute('data-tone'); saveChange(); return; }
     if (b.hasAttribute('data-ink')) { design.ink = b.getAttribute('data-ink'); saveChange(); return; }
@@ -1636,6 +1732,12 @@
   $('openEditor').addEventListener('click', function () { openFullEditor(selEl); });
   $('fsDone').addEventListener('click', closeFullEditor);
   $('fsSend').addEventListener('click', function () { doSend(); });
+  $('fsUndo').addEventListener('click', doUndo);
+  $('fsRedo').addEventListener('click', doRedo);
+  $('lookTpl').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-tpl]') : null;
+    if (b) applyTemplate(b.getAttribute('data-tpl'));
+  });
   $('elRail').addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('[data-el]') : null;
     if (b) openFullEditor(b.getAttribute('data-el'));
@@ -1666,6 +1768,13 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.keyCode === 27 && fullEdit && !editing) closeFullEditor();
+    /* 5.6.0: Ctrl/Cmd+Z = undo, Ctrl+Shift+Z or Ctrl+Y = redo (inside the fullscreen editor) */
+    if (!fullEdit || !(e.ctrlKey || e.metaKey)) return;
+    var tag = e.target && e.target.tagName ? String(e.target.tagName).toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea') return;
+    var k = String(e.key || '').toLowerCase();
+    if (k === 'z') { e.preventDefault(); if (e.shiftKey) doRedo(); else doUndo(); }
+    else if (k === 'y') { e.preventDefault(); doRedo(); }
   });
 
   function renderStudio(st) {
@@ -1879,6 +1988,7 @@
       if (!studioInit) {
         studioInit = true;
         design = normalizeDesign(parseJson(st.design));
+        histReset();
         loadLooks();
         loadImageRefs(function () { if (ST) renderStudio(ST); sendLooks(); });
       }
@@ -2025,9 +2135,9 @@
   // ------------------------------------------------------------------ TV-App: music widgets
   // Every TV-App control lives in the fullscreen editor's inspector; clicks are handled
   // by the delegated onInspectorClick() handler above.
-  function applyMusicChange() {
+  function applyMusicChange(coal) {
     design.music = normalizeMusic(design.music);
-    persistDesign();
+    persistDesign(coal);
     if (ST) renderStudio(ST); else renderPreview();
   }
 

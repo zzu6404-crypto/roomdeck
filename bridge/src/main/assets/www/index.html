@@ -14,7 +14,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true">RD</span>
-      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">5.5.0</span></div>
+      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">5.6.0</span></div>
     </div>
     <span class="chip" id="chip" role="status" aria-live="polite"><i></i><span id="chipText">Startet …</span></span>
   </header>
@@ -103,7 +103,7 @@
       </section>
 
       <section class="card" id="updCard" aria-label="App-Update">
-        <div class="cardhead"><h2>App-Update</h2><span class="pill" id="updPill">5.5.0</span></div>
+        <div class="cardhead"><h2>App-Update</h2><span class="pill" id="updPill">5.6.0</span></div>
         <p class="hint" id="updCardStatus">Noch nicht gesucht.</p>
         <div class="row">
           <button class="btn ghost" id="updCheck" type="button">Nach Update suchen</button>
@@ -127,6 +127,15 @@
         <div class="cardhead"><h2>Hintergründe &amp; Looks</h2><span class="pill" id="looksPill">0 gespeichert</span></div>
         <p class="lead">Ein Look ist dein ganzes TV-Bild mit Namen: Hintergrund, Uhr, Datum, Kacheln und Widgets. Speichere mehrere Looks und wechsle zwischen ihnen – auf dem Handy oder mit OK auf dem TV-Code am Fernseher.</p>
         <div id="looksList" class="looks-list"></div>
+        <div class="tplwrap">
+          <span class="fieldlabel">Vorlagen – ein Tipp setzt ein fertiges TV-Bild</span>
+          <div class="tplchips" id="lookTpl">
+            <button class="chipbtn" type="button" data-tpl="apple">Apple-TV</button>
+            <button class="chipbtn" type="button" data-tpl="neon">Neon</button>
+            <button class="chipbtn" type="button" data-tpl="kino">Kino</button>
+            <button class="chipbtn" type="button" data-tpl="ruhig">Ruhig</button>
+          </div>
+        </div>
         <div class="row">
           <input id="look-name" type="text" maxlength="26" autocomplete="off" spellcheck="false" placeholder="Name des Looks, z. B. Herbst" aria-label="Name des Looks">
           <button class="btn primary" id="btn-look-save" type="button">Als Look speichern</button>
@@ -251,7 +260,7 @@
       <div class="rail full-rail" id="fsRail" aria-label="Bausteine"></div>
     </div>
     <div class="full-panel">
-      <div class="full-panel-head"><h2 id="fsElTitle">Uhr</h2><span class="pill" id="fsElState">An</span></div>
+      <div class="full-panel-head"><h2 id="fsElTitle">Uhr</h2><div class="fsheadright"><span class="pill" id="fsElState">An</span><button class="iconbtn" id="fsUndo" type="button" aria-label="Rückgängig" title="Rückgängig (Strg+Z)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="iconbtn" id="fsRedo" type="button" aria-label="Wiederholen" title="Wiederholen (Strg+Umschalt+Z)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div></div>
       <div class="full-panel-body" id="fsInspector"></div>
     </div>
   </div>

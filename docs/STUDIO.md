@@ -2,6 +2,17 @@
 
 Stand: 25.12.2026. Release 4.0.0: RoomDeck Studio 5.0.0 (TV-App-Seite neu gebaut, Vollbild-Editor, scroll-sichere Bedienung).
 
+## Nachtrag 5.6.0 / 3.7.0 (Release 5.6.0) – Rückgängig, Vorlagen, Schnell-Stile, Fokus-Zoom
+
+- **Rückgängig / Wiederholen (Studio):** Knöpfe `#fsUndo` / `#fsRedo` im Kopf des Vollbild-Bedienfelds, dazu Strg+Z, Strg+Umschalt+Z und Strg+Y. Der Verlauf hält bis zu 40 Schritte (`HIST`); schnelle Wiederholungen desselben −/+ Knopfs (`persistDesign('step:<key>')`) werden zu einem Schritt zusammengefasst, alle anderen Änderungen (Uhr-Stil, Vorlagen, Kacheln, Ziehen) sind eigene Schritte. Rückgängig/Wiederholen stellt `design` wieder her, speichert über `A.setDesign` und zeichnet Vorschau, Bedienfeld und Leiste neu.
+- **Vorlagen (`LOOK_TEMPLATES`, `#lookTpl`):** Apple-TV, Neon, Kino, Ruhig – jeweils ein vollständiges, normalisiertes Design (Hintergrund, Uhr, Kacheln). Ein Tipp setzt es als aktuelles Design (`applyTemplate`), `lookCur = -1`; speichern als Look oder senden bleibt wie sonst.
+- **Schnell-Stile (`CLOCK_PRESETS`, `#cpresets`):** Apple-TV (TV-Kachel, Breit, Weiß, Schatten aus), Neon (Leuchten, Schräg, Rosa), Kino (Karte, Serif, Bernstein, Warm), Minimal (Schlicht, Dünn, Schatten aus).
+- **Fokus auf dem TV (`tileFocus`, Segment `#focusseg`):** `ring` (Standard, bisheriger Rahmen) oder `zoom`. In der Vorschau trägt `#pvTiles` dann `focus-zoom`, die erste Kachel `focused`. CSS in `app.css` (Ende) und `tv.css` (Ende): Zoom skaliert die fokussierte Kachel um 1,14× (Glaskacheln) bzw. 1,16× (Apple-TV-Kacheln `tint-tv`), hebt sie mit Schatten und hellem Rand ab, die übrigen gehen auf 80–84 % Deckkraft.
+- **TV 3.7.0:** `normalizeDesign` liest `tileFocus`; `render()` hängt `focus-zoom` an `#tiles`; `normalizeLooks` berechnet die Signatur jetzt immer selbst (`lookSig(dd)`), ältere Looks werden dadurch wieder als aktiv erkannt. Die doppelte Hinweiszeile „Looks: OK auf TV-Code“ ist behoben.
+- **Versionen:** Studio 5.6.0 (versionCode 16), RoomDeck TV 3.7.0.
+- **Geprüft:** `node scratch/apple-check.js` → **27 passed, 0 failed**; Regression `test.js` 185, `tvos-check.js` 21/21, `looks-check.js` 26/26, `studio-check.js` 18/18, `clock-check.js` 18/18, `update-check.js` 14/14, `at-check.js` 30/30.
+- **Grenzen:** Kein echtes Handy, kein echter TV; Fokus-Zoom und Tastaturkürzel sind nur in Chromium bzw. der Tizen-Attrappe geprüft.
+
 RoomDeck Studio ist die Handy-App für Samsung-TV (gleiches Paket `de.roomdeck.bridge` wie die frühere Bridge, gleicher Signaturschlüssel, Chat-Code und TV-Verknüpfung bleiben erhalten). RoomDeck TV ist die eigene App für den Samsung-TV (Tizen). Beide gehören zusammen, funktionieren aber auch einzeln.
 
 ## Nachtrag 5.2.0 / 3.3.0 (Release 4.2.0) – ArchiveTune-Verknüpfung

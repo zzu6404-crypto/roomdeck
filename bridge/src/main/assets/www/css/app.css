@@ -704,3 +704,16 @@ body.full-edit .pv-stage { -webkit-user-select: none; user-select: none; }
 .pv-tiles.ics-square .icbox { border-radius: 12px !important; }
 .pv-tiles.icsz-s .icbox { -webkit-transform: scale(.8); transform: scale(.8); }
 .pv-tiles.icsz-l .icbox { -webkit-transform: scale(1.16); transform: scale(1.16); }
+
+/* 5.6.0: Apple-TV focus zoom, undo/redo buttons, look templates */
+.fsheadright { display: flex; align-items: center; gap: 6px; }
+.iconbtn:disabled { opacity: .35; cursor: default; }
+.pv-tiles.focus-zoom { padding-top: 52px; }
+.pv-tiles.focus-zoom .pv-tile { -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%;
+  -webkit-transition: -webkit-transform .2s ease, opacity .2s ease; transition: transform .2s ease, opacity .2s ease; opacity: .84; }
+.pv-tiles.focus-zoom .pv-tile.focused { opacity: 1; -webkit-transform: scale(1.13) translateY(-3px); transform: scale(1.13) translateY(-3px); z-index: 2; }
+.pv-tiles.focus-zoom.tint-tv .pv-tile { opacity: .8; }
+.pv-tiles.focus-zoom.tint-tv .pv-tile.focused { opacity: 1; background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.34); box-shadow: 0 22px 54px rgba(0,0,0,.42); }
+.tplwrap { margin-top: 10px; }
+.tplwrap .fieldlabel { margin-bottom: 6px; }
+.tplchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }

@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.6.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
+/* RoomDeck TV 3.7.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -26,6 +26,9 @@
  *   not use this file. Tiles kind "app" may carry an optional "app2" (Android id) and "rid" (Roku
  *   channel id, from the Roku's own installed-app snapshot): "app" = Tizen, "app2" = Android, "rid" =
  *   Roku. Old designs without app2/rid stay valid
+ * - 3.7.0: Apple-TV focus zoom (design field tileFocus: "ring" default | "zoom": the focused tile
+ *   grows and lifts with a soft shadow, the other tiles step back); saved looks always carry a
+ *   signature computed from their normalized design
  */
 (function () {
   'use strict';
@@ -43,6 +46,7 @@
   var TILE_SHAPES = ['soft', 'round', 'sharp'];
   var TILE_ICON_SHAPES = ['soft', 'circle', 'square'];
   var TILE_ICON_SIZES = ['s', 'm', 'l'];
+  var TILE_FOCUS = ['ring', 'zoom'];
   var BG_TONES = ['normal', 'warm', 'cool', 'bw'];
   var INK_HEX = { white: '#ffffff', warm: '#ffe6c7', ice: '#bfe6ff', mint: '#b8ffe0', rose: '#ffc9de', gold: '#ffe39a' };
   var ACCENT = {
@@ -90,7 +94,7 @@
     tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
     clockFace: 'sans', clockShadow: 'on', clockLook: 'none', clockAccent: 'white',
     looks: [], lookActive: -1,
-    tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm',
+    tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm', tileFocus: 'ring',
     bgBlur: 0, bgTone: 'normal',
     music: defaultMusic(),
     tiles: [
@@ -423,7 +427,7 @@
       var name = trim(String(it.name || '').replace(/[\u000c-\u001f]/g, ' ')).slice(0, 26);
       if (!name) continue;
       var dd = normalizeDesign(it.design);
-      if (dd) out.push({ name: name, design: dd, sig: Math.floor(Number(it.sig) || 0) });
+      if (dd) out.push({ name: name, design: dd, sig: lookSig(dd) });
     }
     return out;
   }
@@ -479,6 +483,7 @@
     if (TILE_ICON_SHAPES.indexOf(String(raw.tileIconShape || '')) >= 0) d.tileIconShape = String(raw.tileIconShape);
     if (TILE_ICON_SIZES.indexOf(String(raw.tileIconSize || '')) >= 0) d.tileIconSize = String(raw.tileIconSize);
     if (raw.tileLabels === 'off') d.tileLabels = 'off';
+    if (TILE_FOCUS.indexOf(String(raw.tileFocus || '')) >= 0) d.tileFocus = String(raw.tileFocus);
     d.bgBlur = Math.round(clampNum(raw.bgBlur, 0, 24, 0));
     if (BG_TONES.indexOf(String(raw.bgTone || '')) >= 0) d.bgTone = String(raw.bgTone);
     var tiles = raw.tiles;
@@ -1616,7 +1621,8 @@
     $('tiles').className = 'tiles ts-' + d.tileSize + ' align-' + d.tileAlign
       + (d.tileTint !== 'glass' ? ' tint-' + d.tileTint : '') + (d.tileShape !== 'soft' ? ' shape-' + d.tileShape : '')
       + (d.tileLabels === 'off' ? ' nolabels' : '')
-      + (d.tileIconShape !== 'soft' ? ' ics-' + d.tileIconShape : '') + (d.tileIconSize !== 'm' ? ' icsz-' + d.tileIconSize : '');
+      + (d.tileIconShape !== 'soft' ? ' ics-' + d.tileIconShape : '') + (d.tileIconSize !== 'm' ? ' icsz-' + d.tileIconSize : '')
+      + (d.tileFocus === 'zoom' ? ' focus-zoom' : '');
     $('tiles').style.left = (96 + d.tileX) + 'px';
     $('tiles').style.bottom = (126 + d.tileY) + 'px';
 
@@ -1657,7 +1663,6 @@
       ? 'OK = Auswahl  ·  Pfeile = Navigieren  ·  Zurück = Beenden'
       : 'Keine Kacheln – sende ein Design aus RoomDeck Studio.';
     if (hasLyr) t2 += '  ·  Songtext: OK = Vergrößern';
-    if (state.looks.length) t2 += '  ·  Looks: OK auf TV-Code';
     if (state.looks.length) t2 += '  ·  Looks: OK auf TV-Code';
     if (atOn) t2 += '  ·  Zurück = ArchiveTune schließen';
     el.textContent = t2;

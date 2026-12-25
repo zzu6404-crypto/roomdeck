@@ -517,3 +517,16 @@ html, body {
 .tiles.ts-l.icsz-l .ic { -webkit-transform: scale(1.44); transform: scale(1.44); }
 .tiles.ts-xl.icsz-s .ic { -webkit-transform: scale(2); transform: scale(2); margin: 0 auto; }
 .tiles.ts-xl.icsz-l .ic { -webkit-transform: scale(3); transform: scale(3); margin: 0 auto; }
+
+/* 3.7.0: Apple-TV focus zoom – the focused tile grows and lifts, the other tiles step back */
+.tiles.focus-zoom { padding-top: 52px; }
+.tiles.focus-zoom .tile { -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%; opacity: .84;
+  -webkit-transition: -webkit-transform .22s cubic-bezier(.2,.7,.2,1), opacity .22s ease, box-shadow .22s ease, background .22s ease, border-color .22s ease;
+  transition: transform .22s cubic-bezier(.2,.7,.2,1), opacity .22s ease, box-shadow .22s ease, background .22s ease, border-color .22s ease; }
+.tiles.focus-zoom .tile.focused { opacity: 1; -webkit-transform: scale(1.14) translateY(-4px); transform: scale(1.14) translateY(-4px);
+  border-color: rgba(255,255,255,.92);
+  box-shadow: 0 40px 100px rgba(0,0,0,.56), 0 0 0 8px rgba(255,255,255,.10), inset 0 2px 0 rgba(255,255,255,.7); }
+.tiles.focus-zoom.tint-tv .tile { opacity: .8; }
+.tiles.focus-zoom.tint-tv .tile.focused { opacity: 1; background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.38);
+  box-shadow: 0 34px 90px rgba(0,0,0,.52), 0 0 0 6px rgba(255,255,255,.14);
+  -webkit-transform: scale(1.16) translateY(-4px); transform: scale(1.16) translateY(-4px); }
