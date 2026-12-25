@@ -1,4 +1,4 @@
-/* RoomDeck Studio 5.1.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+/* RoomDeck Studio 5.2.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
  * Three tabs: Start (connect + remote), TV-App (pair, read-only preview, fullscreen editor with
  * element rail + flat inspector, tiles, TV menus, TV apps, send), Chat (assistant code).
  * On every scrollable surface there are no range inputs and no draggable preview elements;
@@ -15,6 +15,10 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   var APP_RE = /^[A-Za-z0-9_.]{3,100}$/;
+  // 5.2.0: ArchiveTune tile (kind 'at') – link to the "Musik zusammen hören" session of the phone app.
+  var AT_HOST_RE = /^[A-Za-z0-9.\-]{1,64}$/;
+  var AT_SID_RE = /^[A-Za-z0-9_\-]{1,120}$/;
+  var AT_KEY_RE = /^[\x21-\x7e]{1,200}$/;
   var IMG_RE = /^img\/[a-z0-9][a-z0-9-]{1,60}\.(jpg|jpeg|png)$/i;
   var PRESET_RE = /^preset:(aurora|midnight|sunset|ocean|forest|ember|blossom|frost)$/;
   var PRESETS = ['aurora', 'midnight', 'sunset', 'ocean', 'forest', 'ember', 'blossom', 'frost'];
@@ -84,10 +88,14 @@
     },
     ps5: { cls: 'ic-ps5', html: '<svg viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="65" text-anchor="middle" font-family="' + SVG_FONT + '" font-weight="800" font-size="33" letter-spacing="1" fill="#fff">PS5</text></svg>' },
     roomdeck: { cls: 'ic-roomdeck', html: '<svg viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="64" text-anchor="middle" font-family="' + SVG_FONT + '" font-weight="800" font-size="32" letter-spacing="3" fill="#fff">RD</text></svg>' },
+    archivetune: {
+      cls: 'ic-archivetune',
+      html: '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#fff" d="M37 66V27l33-6v37h-5.6V31L42.6 36v30z"/><circle cx="33" cy="66.5" r="9" fill="#fff"/><circle cx="66" cy="58" r="9" fill="#fff"/></svg>'
+    },
     letter: { cls: '', html: '' }
   };
   var ICON_CHOICES = [
-    { v: '', name: 'Auto' }, { v: 'preset:youtube', name: 'YouTube' }, { v: 'preset:ps5', name: 'PS5' },
+    { v: '', name: 'Auto' }, { v: 'preset:youtube', name: 'YouTube' }, { v: 'preset:ps5', name: 'PS5' }, { v: 'preset:archivetune', name: 'ArchiveTune' },
     { v: 'preset:netflix', name: 'Netflix' }, { v: 'preset:prime', name: 'Prime' }, { v: 'preset:disney', name: 'Disney+' },
     { v: 'preset:appletv', name: 'Apple TV' }, { v: 'preset:browser', name: 'Browser' }, { v: 'preset:letter', name: 'Buchstabe' },
     { v: 'own', name: 'Eigenes Bild' }
@@ -126,7 +134,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.1.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.2.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {},
@@ -267,6 +275,47 @@
     if (n > hi) n = hi;
     return n;
   }
+  // Same link parser as RoomDeck TV 3.3.0: archivetune://together?host=..&port=..&sid=..&key=..,
+  // ws/wss/http/https URLs or the compact form host|port|sid|key. Returns null when unusable.
+  function atDecode(s) {
+    try { return decodeURIComponent(String(s).replace(/\+/g, ' ')); } catch (e) { return String(s); }
+  }
+  function atQuery(q) {
+    var out = {}, parts = String(q || '').split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var k = parts[i].indexOf('=');
+      if (k <= 0) continue;
+      out[atDecode(parts[i].substring(0, k))] = atDecode(parts[i].substring(k + 1));
+    }
+    return out;
+  }
+  function parseAtLink(raw) {
+    var s = String(raw == null ? '' : raw).replace(/^\s+|\s+$/g, '');
+    if (!s || s.length > 600) return null;
+    var host = '', port = 0, sid = '', key = '', scheme = 'ws', m, q, parts, hp, ci;
+    m = /^archivetune:\/\/together\?([^#]*)$/i.exec(s);
+    if (m) {
+      q = atQuery(m[1]);
+      host = String(q.host || '').replace(/^\s+|\s+$/g, ''); port = parseInt(q.port, 10);
+      sid = String(q.sid || '').replace(/^\s+|\s+$/g, ''); key = String(q.key || '').replace(/^\s+|\s+$/g, '');
+    } else if ((m = /^(wss?|https?):\/\/([^\/\s?#]+)(?:\/[^\s?#]*)?(?:\?([^\s#]*))?/i.exec(s))) {
+      scheme = /^(wss|https)$/i.test(m[1]) ? 'wss' : 'ws';
+      hp = m[2]; ci = hp.lastIndexOf(':');
+      if (ci > 0 && /^\d+$/.test(hp.substring(ci + 1))) { host = hp.substring(0, ci); port = parseInt(hp.substring(ci + 1), 10); }
+      else { host = hp; port = scheme === 'wss' ? 443 : 80; }
+      q = atQuery(m[3] || '');
+      sid = String(q.sid || '').replace(/^\s+|\s+$/g, ''); key = String(q.key || '').replace(/^\s+|\s+$/g, '');
+    } else {
+      parts = s.replace(/\s+/g, '').split('|');
+      if (parts.length === 4) { host = parts[0]; port = parseInt(parts[1], 10); sid = parts[2]; key = parts[3]; }
+    }
+    host = String(host || '').replace(/^\s+|\s+$/g, '');
+    if (!AT_HOST_RE.test(host)) return null;
+    if (!(port >= 1 && port <= 65535)) return null;
+    if (!AT_SID_RE.test(String(sid || ''))) return null;
+    if (!AT_KEY_RE.test(String(key || ''))) return null;
+    return { host: host, port: port, sid: sid, key: key, ws: scheme + '://' + host + ':' + port + '/together' };
+  }
   function normalizeDesign(raw) {
     if (!raw || typeof raw !== 'object' || !raw.tiles || typeof raw.tiles.length !== 'number') return clone(DEFAULT_DESIGN);
     var d = clone(DEFAULT_DESIGN);
@@ -306,7 +355,7 @@
     if (BG_TONES.indexOf(String(raw.bgTone || '')) >= 0) d.bgTone = String(raw.bgTone);
     for (var i = 0; i < raw.tiles.length && d.tiles.length < 9; i++) {
       var t = raw.tiles[i] || {};
-      var kind = t.kind === 'hdmi' ? 'hdmi' : 'app';
+      var kind = t.kind === 'hdmi' ? 'hdmi' : (t.kind === 'at' ? 'at' : 'app');
       var icon = String(t.icon || '');
       if (!(/^preset:[a-z0-9]{1,20}$/.test(icon) || IMG_RE.test(icon))) icon = '';
       var tile = {
@@ -317,6 +366,8 @@
       if (kind === 'hdmi') {
         var p = parseInt(t.hdmi, 10);
         tile.hdmi = (p >= 1 && p <= 4) ? p : 1;
+      } else if (kind === 'at') {
+        tile.link = String(t.link || '').replace(/^\s+|\s+$/g, '').slice(0, 600);
       } else {
         tile.app = String(t.app || '').replace(/^\s+|\s+$/g, '');
       }
@@ -401,6 +452,7 @@
     }
     if (!name) {
       if (tile && tile.kind === 'hdmi') name = 'ps5';
+      else if (tile && tile.kind === 'at') name = 'archivetune';
       else name = KNOWN_ICONS[String(tile && tile.app || '')] || 'letter';
     }
     var def = ICON_DEFS[name] || ICON_DEFS.letter;
@@ -417,6 +469,7 @@
 
   function tileSub(t) {
     if (t.kind === 'hdmi') return 'HDMI ' + (t.hdmi || 1) + ' · öffnet direkt';
+    if (t.kind === 'at') return parseAtLink(t.link) ? 'ArchiveTune · Musik zusammen hören' : 'ArchiveTune · Link fehlt';
     var name = APP_NAMES[t.app];
     if (name) return name + ' · ' + t.app;
     if (t.app) return 'App · ' + t.app;
@@ -1064,7 +1117,7 @@
       html += fgroup('Seitlich', stepper('tileX'));
       html += fgroup('Höher / tiefer', stepper('tileY'));
       html += '<div class="fgroup"><div class="flabel"><span>Kacheln</span><span class="fcount" id="tilecount"></span></div><div class="tilelist" id="tilelist"></div>' +
-        '<div class="addchips"><button class="chipbtn" id="add-youtube" type="button">+ YouTube</button><button class="chipbtn" id="add-ps5" type="button">+ PS5 (HDMI)</button><button class="chipbtn" id="add-app" type="button">+ Eigene App</button></div>' +
+        '<div class="addchips"><button class="chipbtn" id="add-youtube" type="button">+ YouTube</button><button class="chipbtn" id="add-ps5" type="button">+ PS5 (HDMI)</button><button class="chipbtn" id="add-app" type="button">+ Eigene App</button><button class="chipbtn" id="add-at" type="button">+ ArchiveTune</button></div>' +
         '<p class="hint" id="tile-hint">Tippe eine Kachel an, um Name, App und Icon zu ändern. Mit ↑ ↓ sortierst du sie. Bekannte Apps haben ihr Icon eingebaut; für andere trägst du die App-ID ein.</p></div>';
       html += '<p class="hint">Ziehe die Kachel-Reihe im Bild oben, um sie zu verschieben. „Riesig“ zeigt eine große Kachel pro Bild.</p>';
       return html;
@@ -1268,6 +1321,14 @@
     if (ST) renderStudio(ST);
     openEditor(i);
   }
+  function addTileAt() {
+    if (design.tiles.length >= 9) { toast('Mehr als 9 Kacheln gehen nicht.'); return; }
+    design.tiles.push({ id: newId(), label: 'ArchiveTune', kind: 'at', link: '', icon: '' });
+    var i = design.tiles.length - 1;
+    persistDesign();
+    if (ST) renderStudio(ST);
+    openEditor(i);
+  }
 
   function onInspectorClick(e) {
     var t = e.target;
@@ -1293,6 +1354,7 @@
     if ((b = t.closest('#add-youtube'))) { addTileYoutube(); return; }
     if ((b = t.closest('#add-ps5'))) { addTilePs5(); return; }
     if ((b = t.closest('#add-app'))) { addTileApp(); return; }
+    if ((b = t.closest('#add-at'))) { addTileAt(); return; }
     if ((b = t.closest('#pvReset'))) { resetClockDate(); return; }
     if ((b = t.closest('#mReset')) || (b = t.closest('[data-act="reset-music"]'))) { resetMusic(); return; }
     if ((b = t.closest('#bg-own'))) { var f = $('file-bg'); if (f) f.click(); return; }
@@ -1789,6 +1851,7 @@
     if ($('ed-icon-q')) $('ed-icon-q').value = '';
     $('ed-label').value = editing.tile.label || '';
     $('ed-app').value = editing.tile.app || '';
+    if ($('ed-at-link')) $('ed-at-link').value = editing.tile.link || '';
     $('ed-hint').textContent = '';
     renderEditor();
     $('editor').hidden = false;
@@ -1804,9 +1867,13 @@
     if (!editing) return;
     var t = editing.tile;
     var isHdmi = t.kind === 'hdmi';
-    $('ed-approw').hidden = isHdmi;
+    var isAt = t.kind === 'at';
+    $('ed-approw').hidden = isHdmi || isAt;
     $('ed-hdmirow').hidden = !isHdmi;
-    var kindText = isHdmi ? ('HDMI ' + (t.hdmi || 1) + ' · öffnet den Eingang direkt') : (t.app ? ('App · ' + t.app) : 'App · noch ohne App-ID');
+    if ($('ed-atrow')) $('ed-atrow').hidden = !isAt;
+    var kindText = isHdmi ? ('HDMI ' + (t.hdmi || 1) + ' · öffnet den Eingang direkt')
+      : (isAt ? (parseAtLink(t.link) ? 'ArchiveTune · verbindet mit dem Handy' : 'ArchiveTune · Link fehlt')
+        : (t.app ? ('App · ' + t.app) : 'App · noch ohne App-ID'));
     $('ed-preview').innerHTML = iconBoxHtml(t, 58) + '<span class="ed-meta"><strong>' + esc(t.label || 'App') + '</strong><span>' + esc(kindText) + '</span></span>';
     var ports = document.querySelectorAll('#ed-hdmi [data-port]');
     for (var i = 0; i < ports.length; i++) {
@@ -1896,6 +1963,11 @@
     editing.tile.app = this.value.replace(/\s+/g, '');
     renderEditor(true);
   });
+  if ($('ed-at-link')) $('ed-at-link').addEventListener('input', function () {
+    if (!editing) return;
+    editing.tile.link = this.value;
+    renderEditor(true);
+  });
   $('ed-icon-lib').addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('button[data-lib]') : null;
     if (!b || !editing) return;
@@ -1939,6 +2011,14 @@
       if (!APP_RE.test(t.app)) {
         $('ed-hint').textContent = 'Bitte eine gültige App-ID eintragen (Buchstaben, Zahlen, Punkt – z. B. 111299001912).';
         $('ed-app').focus();
+        return;
+      }
+    }
+    if (t.kind === 'at') {
+      t.link = String(t.link || '').replace(/^\s+|\s+$/g, '');
+      if (!parseAtLink(t.link)) {
+        $('ed-hint').textContent = 'Bitte den ArchiveTune-Link einfügen (in ArchiveTune: Musik zusammen hören → Sitzung starten → Link kopieren).';
+        if ($('ed-at-link')) $('ed-at-link').focus();
         return;
       }
     }
@@ -2028,10 +2108,16 @@
         $('ed-hint').textContent = 'Bitte eine gültige App-ID eintragen (z. B. 111299001912 für YouTube).';
         return;
       }
+      if (t.kind === 'at' && !parseAtLink(t.link)) {
+        openEditor(i);
+        $('ed-hint').textContent = 'Bitte den ArchiveTune-Link einfügen (in ArchiveTune: Musik zusammen hören → Sitzung starten → Link kopieren).';
+        return;
+      }
     }
     for (var j = 0; j < design.tiles.length; j++) {
       design.tiles[j].label = String(design.tiles[j].label || 'App').trim().slice(0, 24) || 'App';
       if (design.tiles[j].kind === 'app') design.tiles[j].app = String(design.tiles[j].app || '').trim();
+      if (design.tiles[j].kind === 'at') design.tiles[j].link = String(design.tiles[j].link || '').trim();
     }
     persistDesign();
     try { A.sendDesign(); } catch (e) { toast('Senden nicht möglich.'); return; }

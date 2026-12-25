@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.1.2 – Glass start screen for Samsung TVs (Tizen 2.4 WebKit and Tizen 3.0 /
+/* RoomDeck TV 3.3.0 – Glass start screen for Samsung TVs (Tizen 2.4 WebKit and Tizen 3.0 /
    Chromium M47, e.g. UE55M6399). No backdrop-filter, no gap, no grid, no CSS variables:
    glass is built from translucent gradients and borders. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -191,7 +191,19 @@ html, body {
 .ic-browser { background: linear-gradient(150deg, #5fd0ff, #1d4ed8); }
 .ic-ps5 { background: linear-gradient(150deg, #4a94ff 0%, #1554d1 55%, #0a2a86 100%); }
 .ic-roomdeck { background: linear-gradient(150deg, rgba(255,255,255,.32), rgba(255,255,255,.08)); }
+.ic-archivetune { background: linear-gradient(150deg, #ff8fc7 0%, #c04bd6 60%, #6d28d9 100%); }
 .ic-letter { background: linear-gradient(150deg, #64748b, #334155); }
+
+/* ---------- ArchiveTune status chip (3.3.0) ---------- */
+.at-chip {
+  position: absolute; left: 50%; top: 18px; padding: 14px 34px; border-radius: 999px;
+  font-size: 25px; line-height: 1.2; color: #fff; white-space: nowrap; display: none;
+  background: rgba(10,14,28,.76); border: 2px solid rgba(255,255,255,.22);
+  box-shadow: 0 18px 44px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.25);
+  -webkit-transform: translateX(-50%); transform: translateX(-50%);
+}
+.at-chip.on { display: block; }
+.at-chip.warn { border-color: rgba(255,196,130,.6); color: #ffe3bf; }
 
 /* ---------- footer, toast ---------- */
 #foot { position: absolute; right: 96px; bottom: 52px; text-align: right; }

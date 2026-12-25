@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.2.1 – Glass start screen for Samsung TVs (Tizen).
+/* RoomDeck TV 3.3.0 – Glass start screen for Samsung TVs (Tizen).
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -18,6 +18,10 @@
  * - 3.2.1: clock reads tizen.time (the TV's own local time; new Date() can be off or stall after
  *   standby) and ticks from a self-restarting setTimeout chain with kicks on resume/focus/key
  *   and a watchdog; a style is only written when it changes
+ * - 3.3.0: ArchiveTune shortcut tile (kind "at"): joins the "Musik zusammen hören" session that the
+ *   ArchiveTune app hosts on the phone (WebSocket ws://host:port/together, ArchiveTune's own
+ *   protocol) and shows the RoomDeck player + lyrics widgets for what ArchiveTune plays; lyrics
+ *   come from LRCLIB. Back closes the ArchiveTune view
  */
 (function () {
   'use strict';
@@ -50,6 +54,9 @@
   };
   var MUSIC_BASE_RE = /^http:\/\/[0-9A-Za-z.\-]+:\d{2,5}$/;
   var MUSIC_KEY_RE = /^[A-Za-z0-9_\-]{8,80}$/;
+  var AT_HOST_RE = /^[A-Za-z0-9.\-]{1,64}$/;
+  var AT_SID_RE = /^[A-Za-z0-9_\-]{1,120}$/;
+  var AT_KEY_RE = /^[\x21-\x7e]{1,200}$/;
 
   function defaultMusic() {
     return {
@@ -85,7 +92,7 @@
   var APP_RE = /^[A-Za-z0-9_.]{3,100}$/;
 
   var state = {
-    code: '', since: 'all', design: null, images: {}, paired: false,
+    code: '', since: 'all', design: null, images: {}, paired: false, at: null,
     focus: 'tile:0', welcome: false, hdmiOn: false, applying: false,
     mx: null, my: null, pollTimer: 0, polling: false, toastTimer: 0,
     musicBase: '', musicKey: '', music: null, musicFail: 0, musicPolling: false, musicTimer: 0,
@@ -112,6 +119,48 @@
   };
 
   function trim(s) { return String(s == null ? '' : s).replace(/^\s+|\s+$/g, ''); }
+
+  /* 3.3.0: ArchiveTune "Musik zusammen hören" (Listen Together) join link. ArchiveTune's TogetherLink
+     writes archivetune://together?host=..&port=..&sid=..&key=..; ws/wss/http/https URLs and the
+     compact form host|port|sid|key are accepted too. Returns null when the link is not usable. */
+  function atDecode(s) {
+    try { return decodeURIComponent(String(s).replace(/\+/g, ' ')); } catch (e) { return String(s); }
+  }
+  function atQuery(q) {
+    var out = {}, parts = String(q || '').split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var k = parts[i].indexOf('=');
+      if (k <= 0) continue;
+      out[atDecode(parts[i].substring(0, k))] = atDecode(parts[i].substring(k + 1));
+    }
+    return out;
+  }
+  function parseAtLink(raw) {
+    var s = trim(String(raw == null ? '' : raw));
+    if (!s || s.length > 600) return null;
+    var host = '', port = 0, sid = '', key = '', scheme = 'ws', m, q, parts, hp, ci;
+    m = /^archivetune:\/\/together\?([^#]*)$/i.exec(s);
+    if (m) {
+      q = atQuery(m[1]);
+      host = trim(q.host || ''); port = parseInt(q.port, 10); sid = trim(q.sid || ''); key = trim(q.key || '');
+    } else if ((m = /^(wss?|https?):\/\/([^\/\s?#]+)(?:\/[^\s?#]*)?(?:\?([^\s#]*))?/i.exec(s))) {
+      scheme = /^(wss|https)$/i.test(m[1]) ? 'wss' : 'ws';
+      hp = m[2]; ci = hp.lastIndexOf(':');
+      if (ci > 0 && /^\d+$/.test(hp.substring(ci + 1))) { host = hp.substring(0, ci); port = parseInt(hp.substring(ci + 1), 10); }
+      else { host = hp; port = scheme === 'wss' ? 443 : 80; }
+      q = atQuery(m[3] || '');
+      sid = trim(q.sid || ''); key = trim(q.key || '');
+    } else {
+      parts = s.replace(/\s+/g, '').split('|');
+      if (parts.length === 4) { host = parts[0]; port = parseInt(parts[1], 10); sid = parts[2]; key = parts[3]; }
+    }
+    host = trim(String(host || ''));
+    if (!AT_HOST_RE.test(host)) return null;
+    if (!(port >= 1 && port <= 65535)) return null;
+    if (!AT_SID_RE.test(String(sid || ''))) return null;
+    if (!AT_KEY_RE.test(String(key || ''))) return null;
+    return { host: host, port: port, sid: sid, key: key, ws: scheme + '://' + host + ':' + port + '/together' };
+  }
 
   // ------------------------------------------------------------------ stage scaling
   function fit() {
@@ -394,13 +443,16 @@
     for (var i = 0; i < tiles.length && d.tiles.length < 9; i++) {
       var t = tiles[i] || {};
       var label = trim(String(t.label || '').replace(/[\u0000-\u001f]/g, ' ')).slice(0, 26) || 'App';
-      var kind = t.kind === 'hdmi' ? 'hdmi' : 'app';
+      var kind = t.kind === 'hdmi' ? 'hdmi' : (t.kind === 'at' ? 'at' : 'app');
       var icon = String(t.icon || '');
       if (!(/^preset:[a-z0-9]{1,20}$/.test(icon) || IMG_RE.test(icon))) icon = '';
       var tile = { id: String(t.id || ('t' + i)).slice(0, 40), label: label, kind: kind, icon: icon };
       if (kind === 'hdmi') {
         var p = parseInt(t.hdmi, 10);
         tile.hdmi = (p >= 1 && p <= 4) ? p : 1;
+      } else if (kind === 'at') {
+        if (!parseAtLink(t.link)) continue;
+        tile.link = trim(String(t.link)).slice(0, 600);
       } else {
         var app = trim(String(t.app || ''));
         if (!APP_RE.test(app)) continue;
@@ -436,6 +488,10 @@
           + '<path d="M8 24h32M10.5 15.5h27M10.5 32.5h27" fill="none" stroke="#ffffff" stroke-width="3"/></svg></span>';
       case 'ps5':
         return '<span class="ic ic-ps5"><span class="t" style="font-size:46px;font-weight:800;letter-spacing:1px">PS5</span></span>';
+      case 'archivetune':
+        return '<span class="ic ic-archivetune"><svg width="124" height="124" viewBox="0 0 48 48" aria-hidden="true">'
+          + '<path fill="#ffffff" d="M18 31.5V13l15.4-2.8v17.3h-2.6V13.2L20.6 15.8v15.7z"/>'
+          + '<circle cx="16" cy="31.8" r="4.2" fill="#ffffff"/><circle cx="31" cy="27.8" r="4.2" fill="#ffffff"/></svg></span>';
       case 'roomdeck':
         return '<span class="ic ic-roomdeck"><span class="t" style="font-size:42px;font-weight:800;letter-spacing:2px">RD</span></span>';
       default: {
@@ -458,6 +514,7 @@
       return presetIcon('letter', t.label);
     }
     if (t.kind === 'hdmi') return presetIcon('ps5', t.label);
+    if (t.kind === 'at') return presetIcon('archivetune', t.label);
     var k = KNOWN_ICONS[String(t.app || '')];
     return presetIcon(k || 'letter', t.label);
   }
@@ -467,7 +524,23 @@
     return MUSIC_BASE_RE.test(state.musicBase) && MUSIC_KEY_RE.test(state.musicKey);
   }
 
+  function atOpen() { return !!(state.at && state.at.open); }
+
+  /* 3.3.0: what ArchiveTune plays (from the "Musik zusammen hören" room state), in the same shape as the
+     RoomDeck Music payload so the player and lyrics widgets work unchanged. */
+  function atView() {
+    var a = state.at;
+    if (!a || !a.open) return null;
+    if (!a.hasState || !a.title || !a.queue || !a.queue[a.index]) return { mode: 'idle', at: true, status: a.status || 'connecting' };
+    return {
+      mode: 'track', at: true, status: a.status || 'connected', canControl: !!a.canControl,
+      item: { videoId: '', title: a.title, sub: a.sub || '', thumb: a.thumb || '' },
+      playing: !!a.playing, lyricsState: a.lyricsState, lyrics: a.lyrics, dur: a.dur, pos: a.posMs / 1000, rx: a.rx
+    };
+  }
+
   function musicView() {
+    if (atOpen()) return atView() || { mode: 'idle', at: true, status: 'connecting' };
     if (!musicPaired()) return { mode: 'unpaired' };
     if (state.musicFail >= 2) return { mode: 'offline' };
     var m = state.music;
@@ -479,6 +552,16 @@
   }
 
   function musicPosSec(view) {
+    if (view && view.at) {
+      var a = state.at;
+      if (!a || view.mode !== 'track') return 0;
+      var nowAt = new Date().getTime();
+      var ageAt = Math.max(0, nowAt - (a.rx || nowAt));
+      var posAt = (a.posMs || 0) / 1000 + (a.playing ? ageAt / 1000 : 0);
+      if (posAt < 0) posAt = 0;
+      if (a.dur > 0 && posAt > a.dur) posAt = a.dur;
+      return posAt;
+    }
     var m = state.music;
     if (!m || view.mode !== 'track') return 0;
     /* The phone stamps the payload with its own clock. A TV clock that runs behind would make
@@ -559,7 +642,7 @@
     var root = $('wPlayer');
     if (!root) return;
     root.className = 'w-music w-player sh-' + m.style + ' rd-' + m.radius + ' ink-' + m.ink
-      + (m.align === 'center' ? ' al-center' : '') + (m.on && show ? '' : ' off');
+      + (m.align === 'center' ? ' al-center' : '') + (show ? '' : ' off');
     root.style.left = m.x + 'px';
     root.style.top = m.y + 'px';
     root.style.width = m.w + 'px';
@@ -573,9 +656,9 @@
     var root = $('wLyrics');
     if (!root) return;
     root.className = 'w-music w-lyrics look-' + m.look + ' sh-' + m.style + ' rd-' + m.radius + ' ink-' + m.ink
-      + (m.align === 'center' ? ' al-center' : '') + (m.on && show ? '' : ' off')
-      + (state.lyrExpanded && m.on && show ? ' expanded' : '')
-      + (state.focus === 'lyr' && m.on && show ? ' focused' : '');
+      + (m.align === 'center' ? ' al-center' : '') + (show ? '' : ' off')
+      + (state.lyrExpanded && show ? ' expanded' : '')
+      + (state.focus === 'lyr' && show ? ' focused' : '');
     root.style.left = m.x + 'px';
     root.style.top = m.y + 'px';
     root.style.width = m.w + 'px';
@@ -606,7 +689,9 @@
     var ink = INK_HEX[m.ink] || '#ffffff';
     var tx = playerTexts(view);
     var playing = view.mode === 'track' && !!view.playing;
-    var acts = m.controls === 'full' ? ['prev', 'toggle', 'next', 'stop'] : (m.controls === 'min' ? ['next', 'stop'] : []);
+    var acts;
+    if (view.at) acts = (m.controls === 'off' || !view.canControl) ? [] : (m.controls === 'min' ? ['next'] : ['prev', 'toggle', 'next']);
+    else acts = m.controls === 'full' ? ['prev', 'toggle', 'next', 'stop'] : (m.controls === 'min' ? ['next', 'stop'] : []);
     var labels = { prev: 'Zurück', toggle: 'Abspielen oder Pause', next: 'Weiter', stop: 'Stopp' };
     var icons = { prev: 'prev', toggle: playing ? 'pause' : 'play', next: 'next', stop: 'stop' };
     var center = m.align === 'center';
@@ -728,7 +813,7 @@
     var playing = view.mode === 'track' && !!view.playing;
     if (view.mode === 'track') {
       var pos = musicPosSec(view);
-      var dur = state.music ? state.music.dur : 0;
+      var dur = view.at ? ((state.at && state.at.dur) || 0) : (state.music ? state.music.dur : 0);
       var pctS = (dur > 0 ? Math.max(0, Math.min(100, pos / dur * 100)) : 0).toFixed(1) + '%';
       var curS = fmtTime(pos), durS = dur > 0 ? fmtTime(dur) : '--:--';
       if (!state.pcache) state.pcache = {};
@@ -768,7 +853,7 @@
     else if (view.mode === 'track') {
       title = view.item.title;
       sub = view.item.sub || '';
-      if (view.lyricsState === 'loading') placeholder = 'Songtext wird geladen …';
+      if (view.lyricsState === 'loading' || (view.at && view.lyricsState === 'idle')) placeholder = 'Songtext wird geladen …';
       else if (view.lyricsState === 'ready' && view.lyrics && view.lyrics.lines && view.lyrics.lines.length) lines = view.lyrics.lines;
       else placeholder = 'Kein synchroner Songtext für diesen Titel.';
     }
@@ -877,28 +962,34 @@
     if (!state.design) return false;
     var mu = state.design.music || defaultMusic();
     var view = musicView();
+    var atOn = atOpen();
     /* 3.1.0: the widgets belong to the music. Without a loaded track (idle, stopped, phone away,
-       not paired) both stay hidden and give the screen back to clock, date and tiles. */
+       not paired) both stay hidden and give the screen back to clock, date and tiles.
+       3.3.0: while the ArchiveTune view is open (Back closes it), player and lyrics show even if
+       they are switched off in the design. */
     var live = view.mode === 'track';
     if (!live && state.lyrExpanded) {
       state.lyrExpanded = false;
       var st0 = $('stage');
       if (st0) st0.className = trim(String(st0.className || '').replace(/\blyr-open\b/g, ''));
     }
-    var base = JSON.stringify([view.mode, view.item || null, view.lyricsState || '', view.lyrics || null, state.code]);
+    var base = JSON.stringify([view.mode, view.item || null, view.lyricsState || '', view.lyrics || null, state.code,
+      atOn ? 1 : 0, view.at && view.canControl ? 1 : 0]);
     var changed = false;
-    applyPlayerRoot(mu.player, mu.player.on && live);
+    var pOn = (mu.player.on || atOn) && live;
+    var lOn = (mu.lyrics.on || atOn) && live;
+    applyPlayerRoot(mu.player, pOn);
     var psig = base + '|live:' + (live ? 1 : 0) + '|' + JSON.stringify([mu.player.on, mu.player.style, mu.player.ink, mu.player.accent, mu.player.radius,
       mu.player.cover, mu.player.progress, mu.player.controls, mu.player.align, mu.player.main, mu.player.w, mu.player.h]);
-    if (mu.player.on && live && psig !== state.psig) {
+    if (pOn && psig !== state.psig) {
       buildPlayer(mu.player, view);
       state.psig = psig;
       changed = true;
     }
-    applyLyricsRoot(mu.lyrics, mu.lyrics.on && live);
+    applyLyricsRoot(mu.lyrics, lOn);
     var lsig = base + '|live:' + (live ? 1 : 0) + '|exp:' + (state.lyrExpanded ? 1 : 0) + '|' + JSON.stringify([mu.lyrics.on, mu.lyrics.style, mu.lyrics.ink, mu.lyrics.accent, mu.lyrics.radius,
       mu.lyrics.size, mu.lyrics.align, mu.lyrics.look, mu.lyrics.title, mu.lyrics.w, mu.lyrics.h]);
-    if (mu.lyrics.on && live && lsig !== state.lsig) {
+    if (lOn && lsig !== state.lsig) {
       buildLyrics(mu.lyrics, view);
       state.lsig = lsig;
       changed = true;
@@ -911,7 +1002,7 @@
   /* 3.1.0: enlarge the lyrics widget to a glass panel over the blurred home screen (OK on the
      widget enlarges, OK or Back shrinks). Only available while a track is loaded. */
   function setLyricsExpanded(on) {
-    on = !!on && !!(state.design && state.design.music.lyrics.on) && musicView().mode === 'track';
+    on = !!on && !!(state.design && (state.design.music.lyrics.on || atOpen())) && musicView().mode === 'track';
     if (state.lyrExpanded === on) return;
     state.lyrExpanded = on;
     var stage = $('stage');
@@ -961,17 +1052,343 @@
 
   function musicTick() {
     clockWatch();
+    atWatch();
     if (!state.design || state.hdmiOn || document.hidden) return;
     /* Watchdog: if the poll loop ever stalls (dropped timer, one failed render), start it again. */
-    if (musicPaired() && !state.musicPolling) {
+    if (!atOpen() && musicPaired() && !state.musicPolling) {
       var now = new Date().getTime();
       if (now - (state.musicLastOk || 0) > 4500) { state.musicLastOk = now; scheduleMusicPoll(30); }
     }
     var view = musicView();
-    if (state.design.music.player.on) updatePlayerLive(view);
-    if (state.design.music.lyrics.on && state.lpLines && state.lpLines.length && view.mode === 'track') {
+    if (view.mode === 'track' && (state.design.music.player.on || (view.at && atOpen()))) updatePlayerLive(view);
+    if (view.mode === 'track' && (state.design.music.lyrics.on || (view.at && atOpen())) && state.lpLines && state.lpLines.length) {
       applyActiveLine(view, false);
     }
+  }
+
+  // ------------------------------------------------------------------ ArchiveTune shortcut (3.3.0)
+  /* RoomDeck TV cannot run the Android app ArchiveTune. The tile of kind "at" instead joins the
+     "Musik zusammen hören" (Listen Together) session that ArchiveTune hosts on the phone: WebSocket
+     ws://host:port/together, JSON messages as in ArchiveTune's TogetherServer/TogetherClient
+     (type "client_hello" → "server_welcome" + "room_state" every 500 ms; "control_request" only
+     when the host allows guests to control playback). */
+  function updateAtChip() {
+    var el = $('atChip');
+    if (!el) return;
+    var a = state.at;
+    var on = !!(a && a.open);
+    var txt = '';
+    if (on) {
+      if (a.status === 'connecting') txt = 'ArchiveTune · verbinde …';
+      else if (a.status === 'pending') txt = 'ArchiveTune · warte auf Freigabe im Handy';
+      else if (a.status === 'offline') txt = 'ArchiveTune · nicht erreichbar – versuche weiter';
+      else if (a.status === 'ended') txt = 'ArchiveTune · ' + (a.msg || 'beendet') + ' · Zurück = Startbildschirm';
+      else txt = 'ArchiveTune · verbunden';
+    }
+    var cls = 'at-chip' + (on ? ' on' : '') + (a && (a.status === 'offline' || a.status === 'ended') ? ' warn' : '');
+    if (el.className !== cls) el.className = cls;
+    if (el.textContent !== txt) el.textContent = txt;
+  }
+
+  function atSend(obj) {
+    var a = state.at;
+    if (!a || !a.ws || a.ws.readyState !== 1) return false;
+    try { a.ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
+  }
+
+  function atCloseSocket(a) {
+    if (a.retryT) { clearTimeout(a.retryT); a.retryT = null; }
+    if (a.ws) {
+      var ws = a.ws;
+      a.ws = null;
+      ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+      try { ws.close(); } catch (e) { /* already closed */ }
+    }
+  }
+
+  function atOffline() {
+    var a = state.at;
+    if (!a || !a.open) return;
+    atCloseSocket(a);
+    a.status = 'offline';
+    a.pending = false;
+    a.playing = false;
+    a.retryT = setTimeout(function () {
+      var cur = state.at;
+      if (cur !== a || !a.open) return;
+      a.retryT = null;
+      atConnect();
+    }, 4000);
+    updateAtChip();
+    try { renderMusic(); } catch (e) { /* keep the app alive */ }
+    updateHint();
+  }
+
+  function atConnect() {
+    var a = state.at;
+    if (!a || !a.open || a.status === 'ended') return;
+    atCloseSocket(a);
+    a.status = 'connecting';
+    var ws;
+    try { ws = new WebSocket(a.wsUrl); } catch (e) { atOffline(); return; }
+    a.ws = ws;
+    a.lastMsgAt = new Date().getTime();
+    ws.onopen = function () {
+      if (state.at !== a) return;
+      a.lastMsgAt = new Date().getTime();
+      try {
+        ws.send(JSON.stringify({
+          type: 'client_hello', protocolVersion: 1, sessionId: a.sid, sessionKey: a.key,
+          clientId: 'roomdeck-tv-' + state.code, displayName: 'RoomDeck TV'
+        }));
+      } catch (e) { atOffline(); }
+    };
+    ws.onmessage = function (ev) {
+      if (state.at !== a) return;
+      a.lastMsgAt = new Date().getTime();
+      var m = null;
+      try { m = JSON.parse(String(ev.data)); } catch (e) { m = null; }
+      try { atHandle(m); } catch (e2) { /* ignore one bad message */ }
+    };
+    ws.onerror = function () { /* onclose follows and schedules a new try */ };
+    ws.onclose = function () { if (state.at === a) atOffline(); };
+    updateAtChip();
+  }
+
+  function atEnd(msg) {
+    var a = state.at;
+    if (!a) return;
+    atCloseSocket(a);
+    a.status = 'ended';
+    a.msg = msg || '';
+    a.playing = false;
+    a.pending = false;
+    a.queue = []; a.index = 0; a.title = ''; a.sub = ''; a.thumb = ''; a.dur = 0;
+    a.trackKey = ''; a.lyrics = null; a.lyricsState = 'idle'; a.seq++;
+    showToast(msg || 'ArchiveTune wurde beendet', 4500);
+    updateAtChip();
+    try { renderMusic(); } catch (e) { /* ignore */ }
+    updateHint();
+  }
+
+  function atSettings(s) {
+    state.at.canControl = !!(s && s.allowGuestsToControlPlayback === true);
+  }
+
+  function atHandle(m) {
+    var a = state.at;
+    if (!a || !a.open || !m || typeof m !== 'object') return;
+    var type = String(m.type || '');
+    if (type === 'server_error') {
+      atEnd('ArchiveTune: ' + (m.message ? String(m.message) : 'Verbindung abgelehnt'));
+      return;
+    }
+    if (type === 'server_welcome') {
+      if (m.sessionId && m.sessionId !== a.sid) return;
+      a.partId = String(m.participantId || '');
+      a.pending = !!m.isPending;
+      a.status = a.pending ? 'pending' : 'connected';
+      atSettings(m.settings);
+      updateAtChip(); updateHint();
+      return;
+    }
+    if (type === 'join_decision') {
+      if (m.participantId && a.partId && String(m.participantId) !== a.partId) return;
+      if (m.approved === false) { atEnd('ArchiveTune: Beitritt nicht freigegeben.'); return; }
+      a.pending = false;
+      a.status = 'connected';
+      updateAtChip(); updateHint();
+      return;
+    }
+    if (type === 'kick' || type === 'ban') {
+      if (!m.participantId || !a.partId || String(m.participantId) !== a.partId) return;
+      atEnd('ArchiveTune: ' + (m.reason ? String(m.reason) : (type === 'kick' ? 'von der Sitzung getrennt' : 'gesperrt')));
+      return;
+    }
+    if (type === 'room_state' && m.state && typeof m.state === 'object') {
+      if (m.state.sessionId && m.state.sessionId !== a.sid) return;
+      atState(m.state);
+    }
+  }
+
+  function atState(st) {
+    var a = state.at;
+    if (!a || !a.open) return;
+    atSettings(st.settings);
+    var q = (st.queue && typeof st.queue.length === 'number') ? st.queue : [];
+    var idx = parseInt(st.currentIndex, 10);
+    if (!(idx >= 0) || idx >= q.length) idx = 0;
+    var tr = q[idx] || null;
+    a.queue = q; a.index = idx;
+    a.playing = st.isPlaying === true;
+    var pos = Number(st.positionMs);
+    if (!isFinite(pos) || pos < 0) pos = 0;
+    a.posMs = pos;
+    a.rx = new Date().getTime();
+    a.hasState = true;
+    if (a.pending) { a.status = 'pending'; updateAtChip(); return; }
+    a.status = 'connected';
+    var title = '', artists = [], thumb = '', dur = 0;
+    if (tr) {
+      title = trim(String(tr.title == null ? '' : tr.title).replace(/[\u0000-\u001f]/g, ' ')).slice(0, 140);
+      if (tr.artists && typeof tr.artists.length === 'number') {
+        for (var i = 0; i < tr.artists.length && artists.length < 6; i++) {
+          var ar = trim(String(tr.artists[i] == null ? '' : tr.artists[i]).replace(/[\u0000-\u001f]/g, ' ')).slice(0, 80);
+          if (ar) artists.push(ar);
+        }
+      }
+      thumb = tr.thumbnailUrl ? String(tr.thumbnailUrl) : '';
+      if (!/^https?:\/\//.test(thumb) || thumb.length > 600) thumb = '';
+      dur = Number(tr.durationSec);
+      if (!isFinite(dur) || dur < 0) dur = 0;
+    }
+    var key = tr && title ? [String(tr.id || ''), title, artists.join(', ')].join('|') : '';
+    if (key !== a.trackKey) {
+      a.trackKey = key;
+      a.title = title || 'Unbekannter Titel';
+      a.sub = artists.join(', ');
+      a.thumb = thumb;
+      a.dur = dur;
+      a.lyrics = null;
+      a.lyricsState = title ? 'loading' : 'idle';
+      a.seq++;
+      if (key) atLoadLyrics(a, title, artists.join(' '), dur, a.seq);
+    }
+    updateAtChip();
+    renderMusic();
+    updateHint();
+  }
+
+  function atWatch() {
+    var a = state.at;
+    if (!a || !a.open) return;
+    var now = new Date().getTime();
+    if (a.ws) {
+      if (now - (a.lastMsgAt || 0) > 9000) atOffline();
+    } else if (!a.retryT && a.status !== 'ended' && a.status !== 'pending') {
+      atConnect();
+    }
+    updateAtChip();
+  }
+
+  function openArchiveTune(i) {
+    var d = state.design || DEFAULT_DESIGN;
+    var t = (d.tiles || [])[i] || {};
+    var info = parseAtLink(t.link);
+    if (!info) { showToast('Für „' + (t.label || 'ArchiveTune') + '“ fehlt der ArchiveTune-Link – in RoomDeck Studio eintragen', 4500); return; }
+    if (typeof window.WebSocket === 'undefined') { showToast('Dieser Fernseher kann keine ArchiveTune-Verbindung aufbauen', 4000); return; }
+    closeArchiveTune(true);
+    state.at = {
+      open: true, wsUrl: info.ws, sid: info.sid, key: info.key, ws: null, status: 'connecting', msg: '',
+      partId: '', pending: false, canControl: false, queue: [], index: 0, playing: false, posMs: 0, rx: 0,
+      dur: 0, title: '', sub: '', thumb: '', hasState: false, trackKey: '', lyrics: null, lyricsState: 'idle',
+      seq: 0, retryT: null, lastMsgAt: 0
+    };
+    showToast('Verbinde mit ArchiveTune …', 2200);
+    atConnect();
+    render();
+  }
+
+  function closeArchiveTune(silent) {
+    var a = state.at;
+    if (!a) return;
+    a.open = false;
+    a.seq++;
+    atCloseSocket(a);
+    if (state.lyrExpanded) {
+      state.lyrExpanded = false;
+      var stage = $('stage');
+      if (stage) stage.className = trim(String(stage.className || '').replace(/\blyr-open\b/g, ''));
+    }
+    state.at = null;
+    state.psig = '';
+    state.lsig = '';
+    updateAtChip();
+    try { render(); } catch (e) { /* ignore */ }
+    if (!silent) showToast('ArchiveTune geschlossen', 1800);
+  }
+
+  /* 3.3.0: timed lyrics for ArchiveTune tracks from LRCLIB (free, open, CORS "*"), then shown by the
+     normal lyrics widget. Plain LRC parser like RoomDeck Music's core.js. */
+  function atParseLrc(lrc) {
+    var raw = String(lrc || '').replace(/\r\n?/g, '\n').split('\n');
+    var found = [], order = 0, re = /^\s*\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/;
+    for (var i = 0; i < raw.length; i++) {
+      var rest = String(raw[i] || ''), times = [], m;
+      while ((m = re.exec(rest))) {
+        var min = parseInt(m[1], 10), sec = parseInt(m[2], 10), frac = m[3] || '0';
+        if (frac.length === 1) frac += '00'; else if (frac.length === 2) frac += '0';
+        times.push(min * 60000 + sec * 1000 + parseInt(frac, 10));
+        rest = rest.slice(m[0].length);
+      }
+      if (!times.length) continue;
+      var text = trim(rest.replace(/\s+/g, ' '));
+      if (!text) continue;
+      if (/^(\u266a|\u266b|[\-\u2013\u2014.\u2026\s])+$/.test(text) || /instrumental/i.test(text)) text = '♪';
+      for (var j = 0; j < times.length; j++) found.push({ s: times[j], t: text, i: order++ });
+    }
+    found.sort(function (x, y) { return x.s - y.s || x.i - y.i; });
+    var lines = [];
+    for (var k = 0; k < found.length; k++) {
+      var t = found[k].t, last = lines.length ? lines[lines.length - 1] : null;
+      if (last && last.s === found[k].s && last.t === t) continue;
+      if (t === '♪' && last && last.t === '♪') continue;
+      lines.push({ t: t, s: found[k].s, e: found[k].s });
+    }
+    for (var n = 0; n < lines.length; n++) {
+      lines[n].e = (n + 1 < lines.length && lines[n + 1].s > lines[n].s) ? lines[n + 1].s : lines[n].s + 6000;
+    }
+    return lines;
+  }
+
+  function atPickLyrics(body) {
+    var list = (body && typeof body.length === 'number') ? body : (body ? [body] : []);
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!e || typeof e !== 'object') continue;
+      if (e.syncedLyrics) {
+        var ls = atParseLrc(e.syncedLyrics);
+        if (ls.length) return { lines: ls };
+      }
+      if (e.instrumental === true) return { lines: [{ t: '♪', s: 0, e: 6000000 }] };
+    }
+    return null;
+  }
+
+  function atLoadLyrics(a, title, artist, dur, seq) {
+    var done = false;
+    var timer = setTimeout(function () { finish(null); }, 10000);
+    function finish(out) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (state.at !== a || a.seq !== seq) return;
+      if (out && out.lines && out.lines.length) { a.lyrics = { source: 'LRCLIB', lines: out.lines }; a.lyricsState = 'ready'; }
+      else { a.lyrics = null; a.lyricsState = 'none'; }
+      try { renderMusic(); } catch (e) { /* ignore */ }
+    }
+    var attempts = [
+      'https://lrclib.net/api/get?track_name=' + encodeURIComponent(title) + '&artist_name=' + encodeURIComponent(artist)
+        + (dur > 0 ? '&duration=' + encodeURIComponent(String(Math.round(dur))) : ''),
+      'https://lrclib.net/api/search?q=' + encodeURIComponent((title + ' ' + artist).replace(/^\s+|\s+$/g, ''))
+    ];
+    var ai = 0;
+    function next() {
+      if (done) return;
+      if (ai >= attempts.length) { finish(null); return; }
+      var x;
+      try { x = new XMLHttpRequest(); } catch (e) { finish(null); return; }
+      x.open('GET', attempts[ai++], true);
+      x.timeout = 7000;
+      x.onload = function () {
+        var out = null;
+        if (x.status === 200) { try { out = atPickLyrics(JSON.parse(x.responseText)); } catch (e) { out = null; } }
+        if (out && out.lines && out.lines.length) finish(out); else next();
+      };
+      x.onerror = x.ontimeout = function () { next(); };
+      try { x.send(); } catch (e) { next(); }
+    }
+    next();
   }
 
   // ------------------------------------------------------------------ focus (tiles + widget buttons)
@@ -1166,14 +1583,17 @@
     var d = state.design || DEFAULT_DESIGN;
     var tiles = d.tiles || [];
     var mu = d.music || defaultMusic();
-    var live = musicView().mode === 'track';
-    var hasBtns = mu.player.on && mu.player.controls !== 'off' && live;
-    var hasLyr = !!(mu.lyrics.on && live);
-    var t = (tiles.length || hasBtns || hasLyr)
+    var view = musicView();
+    var live = view.mode === 'track';
+    var atOn = atOpen();
+    var hasBtns = live && (mu.player.on || atOn) && mu.player.controls !== 'off' && (!atOn || !!view.canControl);
+    var hasLyr = !!(live && (mu.lyrics.on || atOn));
+    var t2 = (tiles.length || hasBtns || hasLyr || atOn)
       ? 'OK = Auswahl  ·  Pfeile = Navigieren  ·  Zurück = Beenden'
       : 'Keine Kacheln – sende ein Design aus RoomDeck Studio.';
-    if (hasLyr) t += '  ·  Songtext: OK = Vergrößern';
-    el.textContent = t;
+    if (hasLyr) t2 += '  ·  Songtext: OK = Vergrößern';
+    if (atOn) t2 += '  ·  Zurück = ArchiveTune schließen';
+    el.textContent = t2;
   }
 
   // ------------------------------------------------------------------ actions
@@ -1195,6 +1615,7 @@
     var t = (d.tiles || [])[i];
     if (!t) return;
     if (t.kind === 'hdmi') openHdmi(t.hdmi, t.label);
+    else if (t.kind === 'at') openArchiveTune(i);
     else launchApp(t);
   }
 
@@ -1273,6 +1694,17 @@
 
   function sendMusicCmd(cmd) {
     if (cmd !== 'prev' && cmd !== 'toggle' && cmd !== 'next' && cmd !== 'stop') return;
+    if (atOpen()) {
+      if (cmd === 'stop') return;
+      var av = atView();
+      if (!state.at || !state.at.canControl || !state.at.partId) {
+        showToast('Im Handy unter „Musik zusammen hören“ erlauben, dass Gäste steuern', 3500);
+        return;
+      }
+      var action = cmd === 'prev' ? { type: 'skip_previous' } : (cmd === 'next' ? { type: 'skip_next' } : (av && av.playing ? { type: 'pause' } : { type: 'play' }));
+      atSend({ type: 'control_request', sessionId: state.at.sid, participantId: state.at.partId, action: action });
+      return;
+    }
     if (!musicPaired()) {
       showToast('Zuerst RoomDeck Music in der Handy-App unter TV mit diesem Code verbinden', 4000);
       return;
@@ -1311,6 +1743,7 @@
     else if (k === 10009) {
       e.preventDefault();
       if (state.lyrExpanded) setLyricsExpanded(false);
+      else if (atOpen()) closeArchiveTune();
       else exitApp();
     }
   }, true);

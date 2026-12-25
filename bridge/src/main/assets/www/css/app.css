@@ -169,6 +169,7 @@ input[type="text"]:focus { border-color: var(--accent); }
 .ic-browser { background: #1c5fd0; }
 .ic-ps5 { background: #1753c8; }
 .ic-roomdeck { background: var(--surface-3); color: var(--accent); }
+.ic-archivetune { background: linear-gradient(150deg, #ff8fc7 0%, #c04bd6 60%, #6d28d9 100%); }
 
 /* ---------- Start: remote ---------- */
 .remote-top { display: flex; align-items: stretch; gap: 8px; margin: 4px 0 12px; }

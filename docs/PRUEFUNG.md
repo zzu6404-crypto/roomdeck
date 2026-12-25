@@ -1,6 +1,16 @@
 # Prüfung & Testliste
 
-Stand: Version 4.1.1 (25.12.2026), RoomDeck Studio 5.1.0, RoomDeck TV 3.2.1, RoomDeck Music 1.5.2 (Music TV 1.5.2), RoomDeck 4.1.1. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 4.2.0 (25.12.2026), RoomDeck Studio 5.2.0, RoomDeck TV 3.3.0, RoomDeck Music 1.5.2 (Music TV 1.5.2), RoomDeck 4.1.1. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+
+### ArchiveTune-Verknüpfung: RoomDeck TV 3.3.0 & Studio 5.2.0 (Release 4.2.0)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| ArchiveTune-Kachel | `node scratch/at-check.js` (Headless-Chromium; Studio-Demo-Brücke; RoomDeck TV mit nachgebautem Sitzungs-WebSocket über `routeWebSocket` und LRCLIB-Attrappe; Nachrichtenformat aus ArchiveTune v16.1.0, `TogetherServer.kt`/`TogetherClient.kt`) | **30 passed, 0 failed**: Studio hat + ArchiveTune, Link-Feld nur für ArchiveTune-Kacheln, leerer/ungültiger Link wird abgelehnt, gültiger Link landet als `{kind:"at", link}` im Design-JSON, Kachel-Liste und Vorschau zeigen ArchiveTune-Icon; TV liest den Link aus dem Design, sendet `client_hello` (protocolVersion 1, sessionId `sess-1`, sessionKey `abc+def`, displayName „RoomDeck TV“), zeigt Player (Sonne/Rammstein/Cover, 0:10 → 0:11, 3:20) und Songtext-Widget (3 LRCLIB-Zeilen, aktive Zeile „Sonne scheint“ bei 10 s) auch bei ausgeschalteten Widgets, Knöpfe Zurück/Play-Pause/Weiter nur bei `allowGuestsToControlPlayback`, sendet `control_request` (`skip_next`, `pause`), blendet Knöpfe bei Verbot aus und wieder ein, OK auf Songtext vergrößert (lyr-open/expanded), erste Zurück verkleinert, zweite Zurück schließt (Chip aus, Widgets aus, Socket zu), erneutes Öffnen verbindet neu, Server-Abbruch zeigt „nicht erreichbar“ und verbindet nach 4 s neu, `isPending` zeigt „warte auf Freigabe“, `join_decision` approved zeigt Widgets, `kick` beendet mit Grund; keine JS-Fehler |
+| Regression | `node scratch/test.js` (Studio 5.2.0 + RoomDeck TV, 185 Prüfungen), `node scratch/studio-check.js`, `node scratch/clock-check.js` | **ALL UI CHECKS OK (185)**, **18 passed, 0 failed**, **18 passed, 0 failed** |
+| Builds | `RoomDeck-TV-3.3.0.wgt` 128 835 B `099c1bab89b4577e1ec51674cb436b4482402df52ad5b1e1a00062477438a7d0` (config.xml 3.3.0; `tv.js`, `tv.css`, `index.html` byte-gleich), `RoomDeck-Studio-5.2.0.apk` 706 276 B `fad0cb91184e34c0b1ad863c9b9084de05eced8fee8c3bb67a965f94d56b90f1` (versionCode 13, versionName 5.2.0; `app.js`, `index.html`, `app.css` byte-gleich), `RoomDeck-4.1.1.apk` unverändert 497 552 B `3b8cf8ca11dc033c753d153d5c7ca23843596deffddbe8835490e675fec6b48f` | `apksigner` v2/v3 OK, Signer `1ac986fe…f019b66`; `aapt2` Badging 5.2.0/13 |
+
+**Nicht geprüft (4.2.0):** kein echtes Handy, kein echter Samsung-TV, ArchiveTune nicht ausgeführt. Der Test-Server spricht das Format aus ArchiveTunes Quelltext nach; ob die echte App den TV als Gast annimmt, ob der TV den Host-Port im WLAN erreicht, ob `i.ytimg.com`-Cover laden und ob LRCLIB im Tizen-3.0-Browser antwortet (CORS `*` per `curl` geprüft), zeigt erst das Gerät. Die Kachel startet ArchiveTune nicht – ArchiveTune muss auf dem Handy „Musik zusammen hören“ hosten.
 
 ### Uhr-Fix: RoomDeck TV 3.2.1 & RoomDeck Music TV 1.5.2, RoomDeck 4.1.1 (Release 4.1.1 / Music 1.5.2)
 
