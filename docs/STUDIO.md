@@ -1,8 +1,22 @@
-# RoomDeck Studio 4.2.0 & RoomDeck TV 3.0.2
+# RoomDeck Studio 5.0.0 & RoomDeck TV 3.1.2
 
-Stand: 25.12.2026. Release 3.0.2 (Musik-Widgets: größter Bereich, freie Größe, Songtext-Sync).
+Stand: 25.12.2026. Release 4.0.0: RoomDeck Studio 5.0.0 (TV-App-Seite neu gebaut, Vollbild-Editor, scroll-sichere Bedienung).
 
-RoomDeck Studio ist die neue Glas-Version der bisherigen Bridge-App (gleiches Paket `de.roomdeck.bridge`, gleicher Signaturschlüssel, Chat-Code und TV-Verknüpfung bleiben erhalten). RoomDeck TV ist die eigene App für den Samsung-TV (Tizen). Beide gehören zusammen, funktionieren aber auch einzeln.
+RoomDeck Studio ist die Handy-App für Samsung-TV (gleiches Paket `de.roomdeck.bridge` wie die frühere Bridge, gleicher Signaturschlüssel, Chat-Code und TV-Verknüpfung bleiben erhalten). RoomDeck TV ist die eigene App für den Samsung-TV (Tizen). Beide gehören zusammen, funktionieren aber auch einzeln.
+
+## Nachtrag 5.0.0 (Release 4.0.0) – TV-App-Seite neu gebaut
+
+Die Abschnitte weiter unten beschreiben Studio 4.x; für 5.0.0 gilt zusätzlich:
+
+- **Aufbau der TV-App-Seite:** Statt vieler Karten mit Reglern gibt es nur noch: TV-Code verbinden, **„Dein TV-Bild“** (16:9-Vorschau, **nur Bild**), die **Baustein-Leiste** (Uhr, Datum, Kacheln, Player, Songtext, Hintergrund, TV-Code – je mit An/Aus-Punkt und Kurzstatus), TV-Einstellungen, Apps vom Fernseher und „An TV senden“. Jeder Baustein ist mit **einem Tipp** erreichbar.
+- **Vollbild-Editor:** „Im Vollbild bearbeiten“ (oder ein Tipp auf einen Baustein) öffnet einen bildschirmfüllenden Editor (`#fullEditor`): große 16:9-Bühne, Elemente-Leiste, darunter (auf breiten Bildschirmen seitlich) ein flaches Bedienfeld mit allen Einstellungen des gewählten Bausteins – ohne Untermenüs. „Fertig“ schließt, „An TV senden“ sendet direkt aus dem Editor.
+- **Nur im Vollbild anpassen:** Verschieben und Größe ändern (Ecke unten rechts) geht ausschließlich im Vollbild und nur für den gewählten Baustein. Uhr, Datum, Kacheln, Player und Songtext lassen sich per Tipp auf der Bühne oder über die Leiste wählen; „Uhr & Datum zusammen“ bleibt (Ziehen des Datums verschiebt dann den Block).
+- **Nichts verstellt sich beim Scrollen:** Es gibt keine `input[type=range]` mehr. Zahlen (Uhr-Größe 40–260 %, Uhr-Breite 60–200 %, Datum 50–250 %, Kacheln seitlich −200…300 / höher-tiefer −100…400, Player Breite 300–1920 / Höhe 120–1080 / Deckkraft 40–100 %, Songtext Breite 300–1920 / Höhe 200–1080 / Schrift 28–72 / Deckkraft 40–100 %) stellt man mit **−/+ Schaltflächen** ein (gedrückt halten wiederholt, 44 px Ziel); daneben zeigt ein nicht-interaktiver Balken den Wert. Farben und Schalter reagieren nur auf Tippen. Scrollen mit Mausrad oder Wischen über Vorschau, Leiste oder Bedienfeld ändert nichts – auch nicht, wenn die Wischgeste auf einem + Knopf beginnt (mit echten Wheel-/Touch-Gesten geprüft).
+- **Neues Aussehen:** Graphit-Oberfläche mit einer Limetten-Akzentfarbe (`#9cff8f`, RoomDeck-Marke), Inter, tabellarische Zahlen (`tabular-nums`), sichtbare Limetten-Auswahl; keine lila/blauen Verläufe, Glows oder Hintergrund-Blobs. Start- und Chat-Tab sowie Kachel-Editor sind mit umgestellt; alle Funktionen und IDs bleiben.
+- **Vertrag unverändert:** Design-JSON (v2), Defaults, Feldnamen und Grenzen in `normalizeDesign`/`normalizeMusic` sind unverändert; RoomDeck TV 3.1.2 funktioniert weiter. „Musik-Widgets zurücksetzen“ steht im Player- und Songtext-Bedienfeld (im Player weiter als `#mReset`). Die Fernbedienungs-Tasten `[data-key]` unter „TV-Einstellungen“ senden jetzt genau einmal pro Tipp.
+- **Versionen:** RoomDeck Studio 5.0.0 (versionCode 11, Paket `de.roomdeck.bridge`); Defaults in `scripts/build-bridge-apk.sh`, `MainActivity.appVersion`, Demo- und Anzeigeversion auf 5.0.0.
+- **Geprüft:** `node scratch/test.js` → **ALL UI CHECKS OK (185)** (111 Studio-Prüfungen inkl. Vollbild-Editor, Elemente-Leiste, −/+, Halte-Wiederholung, Grenzen, Ziehen/Größe nur im Vollbild, Scroll-Sicherheit mit Mausrad und Touch, eigenes Foto, Kachel-Editor, TV-Menüs, Apps vom TV, Senden aus Editor und Seite, Chat; 74 RoomDeck-TV-Prüfungen unverändert grün); `node scratch/css-parity.js` → 16 824 Werte, 0 Unterschiede. Screenshots: `shots/studio-1-start.png` … `shots/studio-12-chat.png` (angesehen: Start, TV-App, Vollbild, Songtext, Kacheln, Player, fertige TV-App, TV-Einstellungen, Chat).
+- **Grenzen:** Kein echtes Android-Handy; geprüft wurde in Headless-Chromium (390 × 844, Touch/mobil) mit der Demo-Brücke. Ein Lauf auf echtem Gerät (WebView, Fokus, Scrollgefühl) steht aus.
 
 ## Was die Apps können
 

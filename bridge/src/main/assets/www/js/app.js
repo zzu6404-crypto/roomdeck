@@ -1,5 +1,8 @@
-/* RoomDeck Studio 4.1.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
- * Three tabs: Start (connect + remote), TV-App (pair, live preview, free clock/date, music widgets, tiles, TV menus, TV apps, send), Chat (assistant code). */
+/* RoomDeck Studio 5.0.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+ * Three tabs: Start (connect + remote), TV-App (pair, read-only preview, fullscreen editor with
+ * element rail + flat inspector, tiles, TV menus, TV apps, send), Chat (assistant code).
+ * On every scrollable surface there are no range inputs and no draggable preview elements;
+ * numbers use −/+ steppers, dragging/resizing only works inside the fullscreen editor. */
 (function () {
   'use strict';
 
@@ -97,7 +100,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '4.2.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.0.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {},
@@ -216,6 +219,7 @@
   var lastFound = '', lastLog = '', lastCode = '', copiedTimer = 0;
   var lastBgSig = '', lastTileSig = '', lastAppsSig = '';
   var pvDrag = null;
+  var fullEdit = false, selEl = 'clock', lastRailSig = '';
   var toastTimer = 0;
 
   function toast(msg, ms) {
@@ -386,9 +390,11 @@
 
   // ------------------------------------------------------------------ render: TV-App tab
   function updateBgPicker() {
+    if (!$('bgpicker')) return;
     var btns = document.querySelectorAll('#bgpicker [data-bg]');
     for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', design.bg === btns[i].getAttribute('data-bg'));
     var own = $('bg-own'), sw = $('bg-own-sw');
+    if (!own || !sw) return;
     var isOwn = String(design.bg).indexOf('img/') === 0;
     own.classList.toggle('on', isOwn);
     sw.classList.toggle('has', isOwn);
@@ -397,6 +403,7 @@
   }
 
   function renderTileList() {
+    if (!$('tilelist')) return;
     var html = '';
     for (var i = 0; i < design.tiles.length; i++) {
       var t = design.tiles[i];
@@ -409,18 +416,12 @@
         + '</span></div>';
     }
     $('tilelist').innerHTML = html || '<p class="hint">Noch keine Kacheln. Füge unten YouTube, PS5 oder eine eigene App hinzu.</p>';
-    $('tilecount').textContent = design.tiles.length + (design.tiles.length === 1 ? ' Kachel' : ' Kacheln');
+    if ($('tilecount')) $('tilecount').textContent = design.tiles.length + (design.tiles.length === 1 ? ' Kachel' : ' Kacheln');
   }
 
   function markSeg(id, attr, val) {
     var bs = document.querySelectorAll('#' + id + ' [' + attr + ']');
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].getAttribute(attr) === val);
-  }
-  function setRange(id, v) {
-    var el = $(id);
-    if (el && String(el.value) !== String(v)) el.value = v;
-    var lab = $(id + '-val');
-    if (lab) lab.textContent = v;
   }
   function formatNow(d, now) {
     var daysShort = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
@@ -661,7 +662,7 @@
     centerPreviewLyrics();
   }
 
-  /* 4.2.0: clock/date layout – clock can be stretched (scaleX), date can join the clock as one block. */
+  /* Clock/date layout – clock can be stretched (scaleX), date can join the clock as one block. */
   function layoutPreviewCD() {
     var cw = $('pvClock'), dw = $('pvDate');
     cw.style.left = design.clockX + 'px';
@@ -704,7 +705,7 @@
     var cw = $('pvClock'), dw = $('pvDate');
     cw.className = 'pv-w pv-clock ink-' + design.ink + (design.clock === 'off' ? ' off' : '');
     dw.className = 'pv-w pv-date ink-' + design.ink + (design.date === 'off' ? ' off' : '');
-    $('pvStage').className = 'pv-stage' + (design.clockDate === 'joined' ? ' joined' : '');
+    $('pvStage').className = 'pv-stage' + (design.clockDate === 'joined' ? ' joined' : '') + (fullEdit ? ' sel-' + selEl : '');
     renderPreviewClock();
     layoutPreviewCD();
     $('pvCode').className = 'pv-code' + (design.hideCode ? ' off' : '');
@@ -720,11 +721,6 @@
     $('pvTiles').style.left = (96 + design.tileX) + 'px';
     $('pvTiles').style.bottom = (126 + design.tileY) + 'px';
     $('pvTiles').innerHTML = html;
-    $('pvClockSize').value = Math.round(design.clockScale * 100);
-    $('pvDateSize').value = Math.round(design.dateScale * 100);
-    $('pvClockStretch').value = Math.round(design.clockStretch * 100);
-    $('pvTileX').value = design.tileX;
-    $('pvTileY').value = design.tileY;
     layoutPreviewCD();
   }
 
@@ -738,6 +734,7 @@
   var PV_MUSIC_MIN = { player: { w: 300, h: 120 }, lyrics: { w: 300, h: 200 } };
   var PV_MUSIC_MAX = { player: { w: 1920, h: 1080 }, lyrics: { w: 1920, h: 1080 } };
   function pvStart(el, x, y) {
+    if (!fullEdit) return;
     var kind = el.getAttribute('data-drag');
     if (!kind || !design) return;
     if (el.classList.contains('off')) { toast(PV_OFF_MSG[kind] || 'Dieses Element ist aus.'); return; }
@@ -750,13 +747,14 @@
     pvDrag = { kind: kind, el: el, sx: x, sy: y, ox: ox, oy: oy, s: s, moved: false };
     el.classList.add('drag');
   }
-  /* Corner grip (bottom right) of the music widgets: drag to resize. */
+  /* Corner grip (bottom right): only inside the fullscreen editor and only for the selected element. */
   function pvDown(el, e) {
+    if (!fullEdit) return;
     var t = e && e.target;
     var rz = (t && t.closest) ? t.closest('.pv-rsz') : null;
     if (rz && design) {
       var kind = rz.getAttribute('data-rsz');
-      if (!kind) return;
+      if (!kind || kind !== selEl) return;
       if (el.classList.contains('off')) { toast(PV_OFF_MSG[kind] || 'Dieses Element ist aus.'); return; }
       var s = pvScale();
       if (!(s > 0)) s = 1;
@@ -789,9 +787,7 @@
       }
       renderPreviewClock();
       layoutPreviewCD();
-      $('pvClockSize').value = Math.round(design.clockScale * 100);
-      $('pvDateSize').value = Math.round(design.dateScale * 100);
-      $('pvClockStretch').value = Math.round(design.clockStretch * 100);
+      syncInspector();
       return;
     }
     if (pvDrag.size) {
@@ -802,6 +798,7 @@
       pvDrag.el.style.width = nw + 'px';
       pvDrag.el.style.height = nh + 'px';
       renderPreviewMusic();
+      syncInspector();
       return;
     }
     var nx = Math.round(clampNum(pvDrag.ox + dx, -300, 2200, pvDrag.ox));
@@ -812,8 +809,7 @@
       design.tileX = tx; design.tileY = ty;
       pvDrag.el.style.left = (96 + tx) + 'px';
       pvDrag.el.style.bottom = (126 + ty) + 'px';
-      $('pvTileX').value = tx;
-      $('pvTileY').value = ty;
+      syncInspector();
       return;
     }
     if (pvDrag.kind === 'player' || pvDrag.kind === 'lyrics') {
@@ -826,105 +822,127 @@
     if (pvDrag.kind === 'clock') {
       renderPreviewClock();
       layoutPreviewCD();
+      syncInspector();
       return;
     }
     pvDrag.el.style.left = nx + 'px';
     pvDrag.el.style.top = ny + 'px';
+    syncInspector();
   }
   function pvEnd() {
     if (!pvDrag) return;
     var d = pvDrag;
     pvDrag = null;
-    d.el.classList.remove('drag');
+    if (d.el && d.el.classList) d.el.classList.remove('drag');
     if (d.moved) { persistDesign(); if (ST) renderStudio(ST); }
   }
-  (function () {
-    var els = [$('pvClock'), $('pvDate'), $('pvPlayer'), $('pvLyrics'), $('pvTiles')];
-    for (var i = 0; i < els.length; i++) {
-      (function (el) {
-        if (window.PointerEvent) {
-          el.addEventListener('pointerdown', function (e) {
-            if (e.pointerType === 'mouse' && e.button !== 0) return;
-            pvDown(el, e);
-            if (pvDrag) { try { el.setPointerCapture(e.pointerId); } catch (er) {} }
-            e.preventDefault();
-          });
-          el.addEventListener('pointermove', function (e) { if (pvDrag && pvDrag.el === el) pvMove(e.clientX, e.clientY); });
-          el.addEventListener('pointerup', function () { pvEnd(); });
-          el.addEventListener('pointercancel', function () { pvEnd(); });
-        } else {
-          el.addEventListener('mousedown', function (e) { pvDown(el, e); e.preventDefault(); });
-          el.addEventListener('touchstart', function (e) { var t = e.touches[0]; if (t) { pvDown(el, { target: e.target, clientX: t.clientX, clientY: t.clientY }); e.preventDefault(); } }, { passive: false });
-        }
-      })(els[i]);
-    }
-    if (window.PointerEvent) {
-      window.addEventListener('pointermove', function (e) { if (pvDrag && e.target !== pvDrag.el) pvMove(e.clientX, e.clientY); });
-      window.addEventListener('pointerup', function () { pvEnd(); });
-      window.addEventListener('pointercancel', function () { pvEnd(); });
-    } else {
-      window.addEventListener('mousemove', function (e) { pvMove(e.clientX, e.clientY); });
-      window.addEventListener('mouseup', function () { pvEnd(); });
-      window.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t && pvDrag) { pvMove(t.clientX, t.clientY); e.preventDefault(); } }, { passive: false });
-      window.addEventListener('touchend', function () { pvEnd(); });
-    }
-  })();
 
-  $('pvClockSize').addEventListener('input', function () {
-    design.clock = 'on';
-    design.clockScale = Math.round(clampNum(parseFloat(this.value) / 100, 0.35, 3, 1) * 100) / 100;
-    persistDesign();
-    if (ST) renderStudio(ST); else renderPreview();
-  });
-  $('pvDateSize').addEventListener('input', function () {
-    if (design.date === 'off') design.date = 'short';
-    design.dateScale = Math.round(clampNum(parseFloat(this.value) / 100, 0.4, 2.5, 1) * 100) / 100;
-    persistDesign();
-    if (ST) renderStudio(ST); else renderPreview();
-  });
-  $('pvClockStretch').addEventListener('input', function () {
-    design.clock = 'on';
-    design.clockStretch = Math.round(clampNum(parseFloat(this.value) / 100, 0.6, 2, 1) * 100) / 100;
-    persistDesign();
-    renderPreviewClock();
-    layoutPreviewCD();
-  });
-  $('pvTileX').addEventListener('input', function () {
-    design.tileX = Math.round(clampNum(parseFloat(this.value), -200, 300, 0));
-    persistDesign();
-    renderPreview();
-  });
-  $('pvTileY').addEventListener('input', function () {
-    design.tileY = Math.round(clampNum(parseFloat(this.value), -100, 400, 0));
-    persistDesign();
-    renderPreview();
-  });
-  $('pvReset').addEventListener('click', function () {
-    design.clockX = 96; design.clockY = 62; design.clockScale = 1; design.clockStretch = 1; design.clockDate = 'separate';
-    design.dateX = 96; design.dateY = 240; design.dateScale = 1;
-    design.tileX = 0; design.tileY = 0;
-    persistDesign();
-    if (ST) renderStudio(ST); else renderPreview();
-    toast('Uhr und Datum zurückgesetzt.');
-  });
+  /* ================================================================== fullscreen editor (5.0.0)
+     The page preview is read-only. Only here (body.full-edit) can elements be moved/resized.
+     All numeric settings use −/+ steppers (press and hold repeats) instead of range inputs, so
+     scrolling over the page or the inspector never changes a value. */
+  var EL_NAMES = { clock: 'Uhr', date: 'Datum', tiles: 'Kacheln', player: 'Player', lyrics: 'Songtext', bg: 'Hintergrund', code: 'TV-Code' };
+  var EL_ORDER = ['clock', 'date', 'tiles', 'player', 'lyrics', 'bg', 'code'];
+  var INK_OPTS = [['white', 'Weiß'], ['warm', 'Warm'], ['ice', 'Eis'], ['mint', 'Mint'], ['rose', 'Rosé'], ['gold', 'Gold']];
+  var ACCENT_OPTS = [['mint', 'Mint'], ['blue', 'Blau'], ['pink', 'Rosa'], ['amber', 'Bernstein'], ['violet', 'Violett'], ['red', 'Rot'], ['cyan', 'Cyan'], ['lime', 'Limette'], ['orange', 'Orange'], ['white', 'Weiß']];
+  var PRESET_OPTS = [['aurora', 'Aurora'], ['midnight', 'Mitternacht'], ['sunset', 'Abendrot'], ['ocean', 'Ozean'], ['forest', 'Wald'], ['ember', 'Glut'], ['blossom', 'Blüte'], ['frost', 'Frost']];
+  var inspBuilt = { el: '', tileSig: '', bgSig: '' };
+  var hold = { timer: 0, interval: 0, key: '', dir: 0, held: false, x: 0, y: 0, btn: null, skipClick: 0 };
 
-  function renderStudio(st) {
-    var paired = !!st.tvCode;
-    var pp = $('pairPill');
-    pp.textContent = paired ? 'Verbunden' : 'Nicht verbunden';
-    pp.className = 'pill' + (paired ? ' ok' : '');
-    if (!pairEditing && document.activeElement !== $('tvcode')) {
-      var want = String(st.tvCode || '').toUpperCase();
-      if ($('tvcode').value.toUpperCase() !== want) $('tvcode').value = want;
+  function elState(k) {
+    if (k === 'clock') return design.clock === 'off' ? 'Aus' : 'An';
+    if (k === 'date') return design.date === 'off' ? 'Aus' : (design.date === 'num' ? 'Zahlen' : (design.date === 'long' ? 'Lang' : 'Kurz'));
+    if (k === 'tiles') return design.tiles.length + (design.tiles.length === 1 ? ' Kachel' : ' Kacheln');
+    if (k === 'player') return design.music.player.on ? 'An' : 'Aus';
+    if (k === 'lyrics') return design.music.lyrics.on ? 'An' : 'Aus';
+    if (k === 'bg') { var b = String(design.bg || ''); return b.indexOf('img/') === 0 ? 'Foto' : (b.split(':')[1] || 'Aurora'); }
+    if (k === 'code') return design.hideCode ? 'Aus' : 'An';
+    return '';
+  }
+  function elOn(k) {
+    if (k === 'clock') return design.clock !== 'off';
+    if (k === 'date') return design.date !== 'off';
+    if (k === 'player') return !!design.music.player.on;
+    if (k === 'lyrics') return !!design.music.lyrics.on;
+    if (k === 'code') return !design.hideCode;
+    return true;
+  }
+  function railSig() {
+    var s = (fullEdit ? selEl : '') + '|';
+    for (var i = 0; i < EL_ORDER.length; i++) {
+      var k = EL_ORDER[i];
+      s += k + ':' + elState(k) + ':' + (elOn(k) ? '1' : '0') + '|';
     }
-    $('pair-hint').textContent = paired
-      ? 'Code gespeichert: ' + String(st.tvCode).toUpperCase() + '. „An TV senden“ schickt dein Design an RoomDeck TV.'
-      : 'Noch kein Code gespeichert. Der Code steht in RoomDeck TV oben rechts.';
+    return s;
+  }
+  function renderRail() {
+    var html = '';
+    for (var i = 0; i < EL_ORDER.length; i++) {
+      var k = EL_ORDER[i];
+      html += '<button type="button" class="elchip' + (fullEdit && selEl === k ? ' on' : '') + (elOn(k) ? '' : ' off') + '" data-el="' + k + '"><i></i><span class="elname">' + EL_NAMES[k] + '</span><em data-elstate="' + k + '">' + esc(elState(k)) + '</em></button>';
+    }
+    if ($('elRail')) $('elRail').innerHTML = html;
+    if ($('fsRail')) $('fsRail').innerHTML = html;
+    lastRailSig = railSig();
+  }
+  function syncRail() { if (railSig() !== lastRailSig) renderRail(); }
 
-    var bgSig = design.bg + '|' + imgVersion;
-    if (bgSig !== lastBgSig) { lastBgSig = bgSig; updateBgPicker(); }
-    var tileSig = JSON.stringify(design.tiles) + '|' + imgVersion;
-    if (tileSig !== lastTileSig) { lastTileSig = tileSig; renderTileList(); }
+  function segHtml(id, attr, opts, cur, cls) {
+    var h = '<div class="seg' + (cls ? ' ' + cls : '') + '" id="' + id + '">';
+    for (var i = 0; i < opts.length; i++) {
+      h += '<button type="button" ' + attr + '="' + opts[i][0] + '"' + (String(cur) === String(opts[i][0]) ? ' class="on"' : '') + '>' + esc(opts[i][1]) + '</button>';
+    }
+    return h + '</div>';
+  }
+  function fgroup(label, inner) {
+    return '<div class="fgroup"><div class="flabel">' + label + '</div>' + inner + '</div>';
+  }
+  function stepper(key) {
+    return '<div class="stepper" data-stepper="' + key + '"><button type="button" class="stepbtn" data-dec="' + key + '" aria-label="Kleiner">−</button><div class="stepmid"><output class="stepout" data-out="' + key + '"></output><div class="meter"><i data-meter="' + key + '"></i></div></div><button type="button" class="stepbtn" data-inc="' + key + '" aria-label="Größer">+</button></div>';
+  }
+  var STEPS = {
+    clockScale: { min: 35, max: 300, step: 5, unit: '%', get: function () { return Math.round(design.clockScale * 100); }, set: function (v) { design.clock = 'on'; design.clockScale = Math.round(clampNum(v / 100, 0.35, 3, 1) * 100) / 100; } },
+    dateScale: { min: 50, max: 250, step: 5, unit: '%', get: function () { return Math.round(design.dateScale * 100); }, set: function (v) { if (design.date === 'off') design.date = 'short'; design.dateScale = Math.round(clampNum(v / 100, 0.4, 2.5, 1) * 100) / 100; } },
+    clockStretch: { min: 60, max: 200, step: 5, unit: '%', get: function () { return Math.round(design.clockStretch * 100); }, set: function (v) { design.clock = 'on'; design.clockStretch = Math.round(clampNum(v / 100, 0.6, 2, 1) * 100) / 100; } },
+    tileX: { min: -200, max: 300, step: 10, unit: 'px', get: function () { return design.tileX; }, set: function (v) { design.tileX = Math.round(clampNum(v, -200, 300, 0)); } },
+    tileY: { min: -100, max: 400, step: 10, unit: 'px', get: function () { return design.tileY; }, set: function (v) { design.tileY = Math.round(clampNum(v, -100, 400, 0)); } },
+    pW: { min: 300, max: 1920, step: 20, unit: 'px', music: true, get: function () { return design.music.player.w; }, set: function (v) { design.music.player.w = Math.round(clampNum(v, 300, 1920, 680)); } },
+    pH: { min: 120, max: 1080, step: 10, unit: 'px', music: true, get: function () { return design.music.player.h; }, set: function (v) { design.music.player.h = Math.round(clampNum(v, 120, 1080, 250)); } },
+    pOpacity: { min: 40, max: 100, step: 5, unit: '%', music: true, get: function () { return design.music.player.opacity; }, set: function (v) { design.music.player.opacity = Math.round(clampNum(v, 40, 100, 100)); } },
+    lW: { min: 300, max: 1920, step: 20, unit: 'px', music: true, get: function () { return design.music.lyrics.w; }, set: function (v) { design.music.lyrics.w = Math.round(clampNum(v, 300, 1920, 760)); } },
+    lH: { min: 200, max: 1080, step: 10, unit: 'px', music: true, get: function () { return design.music.lyrics.h; }, set: function (v) { design.music.lyrics.h = Math.round(clampNum(v, 200, 1080, 430)); } },
+    lSize: { min: 28, max: 72, step: 2, unit: 'px', music: true, get: function () { return design.music.lyrics.size; }, set: function (v) { design.music.lyrics.size = Math.round(clampNum(v, 28, 72, 44)); } },
+    lOpacity: { min: 40, max: 100, step: 5, unit: '%', music: true, get: function () { return design.music.lyrics.opacity; }, set: function (v) { design.music.lyrics.opacity = Math.round(clampNum(v, 40, 100, 100)); } }
+  };
+  function stepBy(key, dir) {
+    var s = STEPS[key];
+    if (!s) return;
+    var cur = s.get();
+    var next = Math.round(clampNum(cur + dir * s.step, s.min, s.max, cur));
+    if (next === cur) return;
+    s.set(next);
+    if (s.music) applyMusicChange();
+    else { persistDesign(); if (ST) renderStudio(ST); else renderPreview(); }
+  }
+  function syncInspector() {
+    var ins = $('fsInspector');
+    if (!ins) return;
+    for (var key in STEPS) {
+      if (!Object.prototype.hasOwnProperty.call(STEPS, key)) continue;
+      var s = STEPS[key];
+      var out = ins.querySelector('[data-out="' + key + '"]');
+      if (!out) continue;
+      var v = s.get();
+      out.textContent = v + ' ' + s.unit;
+      var met = ins.querySelector('[data-meter="' + key + '"]');
+      if (met) met.style.width = Math.max(0, Math.min(100, Math.round((v - s.min) / (s.max - s.min) * 100))) + '%';
+    }
+    var cp = $('clock-preview');
+    if (cp) cp.textContent = clockPreview();
+    var stEl = $('fsElState');
+    if (stEl) { stEl.textContent = elState(selEl); stEl.className = 'pill' + (elOn(selEl) || selEl === 'date' ? ' ok' : ''); }
+  }
+  function syncSegs() {
     markSeg('clockseg', 'data-clock', design.clock === 'off' ? 'off' : 'on');
     markSeg('timeseg', 'data-time', design.time);
     markSeg('secseg', 'data-seconds', design.seconds);
@@ -954,13 +972,411 @@
     markSeg('ml-radius', 'data-ml-radius', ml.radius);
     markSeg('ml-align', 'data-ml-align', ml.align);
     markSeg('ml-title', 'data-ml-title', ml.title);
-    setRange('mp-w', mp.w); setRange('mp-h', mp.h); setRange('mp-opacity', mp.opacity);
-    setRange('ml-w', ml.w); setRange('ml-h', ml.h); setRange('ml-size', ml.size); setRange('ml-opacity', ml.opacity);
-    var mpPill = $('mpState'), mlPill = $('mlState');
-    if (mpPill) { mpPill.textContent = mp.on ? 'An' : 'Aus'; mpPill.className = 'pill' + (mp.on ? ' ok' : ''); }
-    if (mlPill) { mlPill.textContent = ml.on ? 'An' : 'Aus'; mlPill.className = 'pill' + (ml.on ? ' ok' : ''); }
-    $('clock-preview').textContent = clockPreview();
+  }
+
+  function inspectorHtml(k) {
+    var html = '', mp = design.music.player, ml = design.music.lyrics, i;
+    if (k === 'clock') {
+      html += fgroup('Uhr anzeigen', segHtml('clockseg', 'data-clock', [['on', 'Uhr an'], ['off', 'Uhr aus']], design.clock === 'off' ? 'off' : 'on'));
+      html += fgroup('Uhrzeit', segHtml('timeseg', 'data-time', [['24', '24 Stunden'], ['12', '12 Stunden']], design.time));
+      html += fgroup('Sekunden', segHtml('secseg', 'data-seconds', [['off', 'Ohne Sekunden'], ['on', 'Mit Sekunden']], design.seconds));
+      html += fgroup('Uhr &amp; Datum', segHtml('joinseg', 'data-join', [['separate', 'Getrennt'], ['joined', 'Zusammen (ein Block)']], design.clockDate));
+      html += fgroup('Größe', stepper('clockScale'));
+      html += fgroup('Breite (länglich)', stepper('clockStretch'));
+      html += fgroup('Textfarbe für Uhr &amp; Datum', segHtml('inkseg', 'data-ink', INK_OPTS, design.ink, 'tight'));
+      html += '<p class="hint" id="clock-preview" aria-live="polite"></p>';
+      html += '<p class="hint">Ziehe die Uhr im Bild oben, um sie zu verschieben. Die Ecke unten rechts macht sie größer (nach unten) und breiter (nach rechts). Uhrzeit und Datum stellt der TV selbst.</p>';
+      html += '<div class="pactions"><button type="button" class="btn ghost sm" id="pvReset">Uhr &amp; Datum zurücksetzen</button></div>';
+      return html;
+    }
+    if (k === 'date') {
+      html += fgroup('Datum', segHtml('dateseg', 'data-date', [['off', 'Aus'], ['short', 'Kurz'], ['long', 'Lang'], ['num', 'Zahlen']], design.date));
+      html += fgroup('Größe', stepper('dateScale'));
+      html += fgroup('Textfarbe für Uhr &amp; Datum', segHtml('inkseg', 'data-ink', INK_OPTS, design.ink, 'tight'));
+      html += '<p class="hint" id="clock-preview" aria-live="polite"></p>';
+      html += '<p class="hint">Ziehe das Datum im Bild oben, um es zu verschieben. Die Ecke unten rechts ändert die Größe. Bei „Zusammen“ wandert das Datum mit der Uhr mit.</p>';
+      html += '<div class="pactions"><button type="button" class="btn ghost sm" id="pvReset">Uhr &amp; Datum zurücksetzen</button></div>';
+      return html;
+    }
+    if (k === 'tiles') {
+      html += fgroup('Kachel-Größe', segHtml('tilesizeseg', 'data-size', [['s', 'Klein'], ['m', 'Mittel'], ['l', 'Groß'], ['xl', 'Riesig']], design.tileSize));
+      html += fgroup('Ausrichtung', segHtml('tilealignseg', 'data-align', [['left', 'Links'], ['center', 'Mitte']], design.tileAlign));
+      html += fgroup('Seitlich', stepper('tileX'));
+      html += fgroup('Höher / tiefer', stepper('tileY'));
+      html += '<div class="fgroup"><div class="flabel"><span>Kacheln</span><span class="fcount" id="tilecount"></span></div><div class="tilelist" id="tilelist"></div>' +
+        '<div class="addchips"><button class="chipbtn" id="add-youtube" type="button">+ YouTube</button><button class="chipbtn" id="add-ps5" type="button">+ PS5 (HDMI)</button><button class="chipbtn" id="add-app" type="button">+ Eigene App</button></div>' +
+        '<p class="hint" id="tile-hint">Tippe eine Kachel an, um Name, App und Icon zu ändern. Mit ↑ ↓ sortierst du sie. Bekannte Apps haben ihr Icon eingebaut; für andere trägst du die App-ID ein.</p></div>';
+      html += '<p class="hint">Ziehe die Kachel-Reihe im Bild oben, um sie zu verschieben. „Riesig“ zeigt eine große Kachel pro Bild.</p>';
+      return html;
+    }
+    if (k === 'player') {
+      html += fgroup('Player anzeigen', segHtml('mp-onseg', 'data-mp-on', [['on', 'An'], ['off', 'Aus']], mp.on ? 'on' : 'off'));
+      html += fgroup('Größter Bereich', segHtml('mp-main', 'data-mp-main', [['info', 'Titel & Cover'], ['controls', 'Steuerung'], ['progress', 'Fortschritt']], mp.main));
+      html += fgroup('Breite', stepper('pW'));
+      html += fgroup('Höhe', stepper('pH'));
+      html += fgroup('Deckkraft', stepper('pOpacity'));
+      html += fgroup('Hintergrund', segHtml('mp-style', 'data-mp-style', [['glass', 'Glas'], ['dark', 'Dunkel'], ['none', 'Transparent']], mp.style, 'tight'));
+      html += fgroup('Textfarbe', segHtml('mp-ink', 'data-mp-ink', INK_OPTS, mp.ink, 'tight'));
+      html += fgroup('Akzentfarbe (Fortschritt &amp; Play)', segHtml('mp-accent', 'data-mp-accent', ACCENT_OPTS, mp.accent, 'tight wrap'));
+      html += fgroup('Ecken', segHtml('mp-radius', 'data-mp-radius', [['soft', 'Weich'], ['round', 'Rund'], ['sharp', 'Kantig']], mp.radius, 'tight'));
+      html += fgroup('Cover', segHtml('mp-cover', 'data-mp-cover', [['on', 'Anzeigen'], ['off', 'Ausblenden']], mp.cover, 'tight'));
+      html += fgroup('Fortschritt', segHtml('mp-progress', 'data-mp-progress', [['on', 'Anzeigen'], ['off', 'Ausblenden']], mp.progress, 'tight'));
+      html += fgroup('Steuerung', segHtml('mp-controls', 'data-mp-controls', [['full', 'Alle'], ['min', 'Nur Weiter & Stopp'], ['off', 'Keine']], mp.controls, 'tight'));
+      html += fgroup('Ausrichtung', segHtml('mp-align', 'data-mp-align', [['left', 'Links'], ['center', 'Mitte']], mp.align, 'tight'));
+      html += '<p class="hint">Ziehe den Player im Bild oben, um ihn zu verschieben. Die Ecke unten rechts ändert die Größe.</p>';
+      html += '<div class="pactions"><button type="button" class="btn ghost sm" id="mReset">Musik-Widgets zurücksetzen</button></div>';
+      return html;
+    }
+    if (k === 'lyrics') {
+      html += fgroup('Songtext anzeigen', segHtml('ml-onseg', 'data-ml-on', [['on', 'An'], ['off', 'Aus']], ml.on ? 'on' : 'off'));
+      html += fgroup('Breite', stepper('lW'));
+      html += fgroup('Höhe', stepper('lH'));
+      html += fgroup('Schriftgröße', stepper('lSize'));
+      html += fgroup('Deckkraft', stepper('lOpacity'));
+      html += fgroup('Schriftstil', segHtml('ml-look', 'data-ml-look', [['soft', 'Sanft'], ['clear', 'Klar']], ml.look));
+      html += '<p class="hint">Sanft: Die aktuelle Zeile leuchtet, die anderen sind gedimmt und leicht unscharf. Klar: ohne Unschärfe.</p>';
+      html += fgroup('Hintergrund', segHtml('ml-style', 'data-ml-style', [['glass', 'Glas'], ['dark', 'Dunkel'], ['none', 'Transparent']], ml.style, 'tight'));
+      html += fgroup('Textfarbe', segHtml('ml-ink', 'data-ml-ink', INK_OPTS, ml.ink, 'tight'));
+      html += fgroup('Akzentfarbe (Leuchten)', segHtml('ml-accent', 'data-ml-accent', ACCENT_OPTS, ml.accent, 'tight wrap'));
+      html += fgroup('Ecken', segHtml('ml-radius', 'data-ml-radius', [['soft', 'Weich'], ['round', 'Rund'], ['sharp', 'Kantig']], ml.radius, 'tight'));
+      html += fgroup('Ausrichtung', segHtml('ml-align', 'data-ml-align', [['left', 'Links'], ['center', 'Mitte']], ml.align, 'tight'));
+      html += fgroup('Songtitel oben', segHtml('ml-title', 'data-ml-title', [['on', 'Anzeigen'], ['off', 'Ausblenden']], ml.title, 'tight'));
+      html += '<p class="hint">Ziehe das Songtext-Widget im Bild oben, um es zu verschieben. Die Ecke unten rechts ändert die Größe.</p>';
+      html += '<div class="pactions"><button type="button" class="btn ghost sm" data-act="reset-music">Musik-Widgets zurücksetzen</button></div>';
+      return html;
+    }
+    if (k === 'bg') {
+      html += '<div class="fgroup"><div class="flabel">Hintergrund</div><div class="bgpicker" id="bgpicker">';
+      for (i = 0; i < PRESET_OPTS.length; i++) html += '<button class="bgsw" data-bg="preset:' + PRESET_OPTS[i][0] + '" type="button"><i class="sw sw-' + PRESET_OPTS[i][0] + '"></i><span>' + PRESET_OPTS[i][1] + '</span></button>';
+      html += '<button class="bgsw" id="bg-own" type="button"><i class="sw sw-own" id="bg-own-sw"></i><span>Eigenes Foto</span></button><input type="file" id="file-bg" accept="image/*" hidden></div></div>';
+      html += fgroup('Abdunkeln', segHtml('dimseg', 'data-dim', [['off', 'Aus'], ['soft', 'Leicht'], ['strong', 'Stark']], design.dim));
+      html += fgroup('Textfarbe für Uhr &amp; Datum', segHtml('inkseg', 'data-ink', INK_OPTS, design.ink, 'tight'));
+      html += '<p class="hint">Abdunkeln macht den Hintergrund dunkler, damit Uhr und Kacheln auf hellen Fotos besser lesbar sind. Ein eigenes Foto wird auf 1920 × 1080 verkleinert.</p>';
+      return html;
+    }
+    if (k === 'code') {
+      html += fgroup('TV-Code auf dem TV', segHtml('codeseg', 'data-code', [['show', 'Anzeigen'], ['hide', 'Ausblenden']], design.hideCode ? 'hide' : 'show'));
+      html += '<p class="hint">Der Code oben rechts auf dem TV. Du brauchst ihn nur zum Verbinden – danach kannst du ihn ausblenden.</p>';
+      return html;
+    }
+    return '';
+  }
+
+  function renderInspector() {
+    var ins = $('fsInspector');
+    if (!ins) return;
+    if ($('fsElTitle')) $('fsElTitle').textContent = EL_NAMES[selEl] || '';
+    ins.innerHTML = inspectorHtml(selEl);
+    if (selEl === 'tiles') renderTileList();
+    if (selEl === 'bg') updateBgPicker();
+    syncSegs();
+    syncInspector();
+    inspBuilt = { el: selEl, tileSig: selEl === 'tiles' ? (JSON.stringify(design.tiles) + '|' + imgVersion) : '', bgSig: selEl === 'bg' ? (design.bg + '|' + imgVersion) : '' };
+  }
+  function syncEditor() {
+    syncRail();
+    if (!fullEdit || !$('fsInspector')) return;
+    var ts = selEl === 'tiles' ? (JSON.stringify(design.tiles) + '|' + imgVersion) : '';
+    var bs = selEl === 'bg' ? (design.bg + '|' + imgVersion) : '';
+    if (inspBuilt.el !== selEl || inspBuilt.tileSig !== ts || inspBuilt.bgSig !== bs) { renderInspector(); return; }
+    if (selEl === 'bg') updateBgPicker();
+    syncSegs();
+    syncInspector();
+  }
+  function selectEl(k) {
+    if (EL_NAMES[k] === undefined) return;
+    if (k === 'date' && design.clockDate === 'joined') k = 'clock';
+    selEl = k;
     renderPreview();
+    renderInspector();
+    syncRail();
+    var ins = $('fsInspector');
+    if (ins) ins.scrollTop = 0;
+  }
+  function openFullEditor(el) {
+    if (el && EL_NAMES[el] !== undefined) selEl = el;
+    if (EL_NAMES[selEl] === undefined) selEl = 'clock';
+    if (selEl === 'date' && design.clockDate === 'joined') selEl = 'clock';
+    var box = $('pvBox'), slot = $('fsStageSlot');
+    if (box && slot && box.parentNode !== slot) slot.appendChild(box);
+    fullEdit = true;
+    $('fullEditor').hidden = false;
+    document.body.classList.add('full-edit');
+    renderPreview();
+    renderInspector();
+    syncRail();
+    var ins = $('fsInspector');
+    if (ins) ins.scrollTop = 0;
+    setTimeout(function () { renderPreview(); }, 60);
+  }
+  function closeFullEditor() {
+    if (!fullEdit) return;
+    pvDrag = null;
+    clearHold();
+    fullEdit = false;
+    var box = $('pvBox'), slot = $('pvSlot');
+    if (box && slot && box.parentNode !== slot) slot.appendChild(box);
+    $('fullEditor').hidden = true;
+    document.body.classList.remove('full-edit');
+    renderPreview();
+    syncRail();
+  }
+
+  function startHold(b, e) {
+    clearHold();
+    var key = b.getAttribute('data-dec') || b.getAttribute('data-inc');
+    if (!STEPS[key]) return;
+    hold.key = key; hold.dir = b.hasAttribute('data-dec') ? -1 : 1; hold.held = false;
+    hold.x = e.clientX || 0; hold.y = e.clientY || 0; hold.btn = b;
+    hold.timer = setTimeout(function () {
+      hold.timer = 0; hold.held = true;
+      b.classList.add('down');
+      stepBy(key, hold.dir);
+      hold.interval = setInterval(function () { stepBy(key, hold.dir); }, 110);
+    }, 450);
+  }
+  function clearHold() {
+    if (hold.timer) { clearTimeout(hold.timer); hold.timer = 0; }
+    if (hold.interval) { clearInterval(hold.interval); hold.interval = 0; }
+    if (hold.btn) { hold.btn.classList.remove('down'); hold.btn = null; }
+    hold.key = ''; hold.dir = 0; hold.held = false;
+  }
+  function cancelHoldIfMove(e) {
+    if (!hold.key || hold.held) return;
+    var dx = (e.clientX || 0) - hold.x, dy = (e.clientY || 0) - hold.y;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) clearHold();
+  }
+  function endHold() {
+    if (hold.key && hold.held) {
+      hold.skipClick = Date.now();
+      setTimeout(function () { hold.skipClick = 0; }, 600);
+    }
+    clearHold();
+  }
+
+  function saveChange() { persistDesign(); if (ST) renderStudio(ST); else renderPreview(); }
+  function resetClockDate() {
+    design.clockX = 96; design.clockY = 62; design.clockScale = 1; design.clockStretch = 1; design.clockDate = 'separate';
+    design.dateX = 96; design.dateY = 240; design.dateScale = 1;
+    design.tileX = 0; design.tileY = 0;
+    persistDesign();
+    if (ST) renderStudio(ST); else renderPreview();
+    toast('Uhr und Datum zurückgesetzt.');
+  }
+  function resetMusic() {
+    design.music = clone(DEFAULT_MUSIC);
+    persistDesign();
+    if (ST) renderStudio(ST); else renderPreview();
+    toast('Musik-Widgets zurückgesetzt.');
+  }
+  function setBg(v) {
+    if (!v || design.bg === v) return;
+    design.bg = v;
+    persistDesign();
+    if (ST) renderStudio(ST);
+  }
+  function addTileYoutube() {
+    var i = findTileIndex(function (t) { return t.kind === 'app' && t.app === '111299001912'; });
+    if (i < 0) {
+      design.tiles.push({ id: newId(), label: 'YouTube', kind: 'app', app: '111299001912', icon: '' });
+      i = design.tiles.length - 1;
+      persistDesign();
+      if (ST) renderStudio(ST);
+    }
+    openEditor(i);
+  }
+  function addTilePs5() {
+    var i = findTileIndex(function (t) { return t.kind === 'hdmi'; });
+    if (i < 0) {
+      var used = {};
+      for (var k = 0; k < design.tiles.length; k++) if (design.tiles[k].kind === 'hdmi') used[design.tiles[k].hdmi] = 1;
+      var port = 1;
+      while (port < 4 && used[port]) port++;
+      design.tiles.push({ id: newId(), label: 'PS5', kind: 'hdmi', hdmi: port, icon: '' });
+      i = design.tiles.length - 1;
+      persistDesign();
+      if (ST) renderStudio(ST);
+    }
+    openEditor(i);
+  }
+  function addTileApp() {
+    design.tiles.push({ id: newId(), label: 'Meine App', kind: 'app', app: '', icon: '' });
+    var i = design.tiles.length - 1;
+    persistDesign();
+    if (ST) renderStudio(ST);
+    openEditor(i);
+  }
+
+  function onInspectorClick(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var b;
+    if ((b = t.closest('[data-dec],[data-inc]'))) {
+      if (Date.now() - hold.skipClick < 500) { hold.skipClick = 0; return; }
+      stepBy(b.getAttribute('data-dec') || b.getAttribute('data-inc'), b.hasAttribute('data-dec') ? -1 : 1);
+      return;
+    }
+    if ((b = t.closest('[data-move]'))) {
+      var row = b.closest('.tilerow');
+      if (!row || b.disabled) return;
+      var i = parseInt(row.getAttribute('data-i'), 10);
+      var to = i + parseInt(b.getAttribute('data-move'), 10);
+      if (to < 0 || to >= design.tiles.length) return;
+      var tmp = design.tiles[to]; design.tiles[to] = design.tiles[i]; design.tiles[i] = tmp;
+      persistDesign();
+      if (ST) renderStudio(ST);
+      return;
+    }
+    if ((b = t.closest('.tilerow'))) { openEditor(parseInt(b.getAttribute('data-i'), 10)); return; }
+    if ((b = t.closest('#add-youtube'))) { addTileYoutube(); return; }
+    if ((b = t.closest('#add-ps5'))) { addTilePs5(); return; }
+    if ((b = t.closest('#add-app'))) { addTileApp(); return; }
+    if ((b = t.closest('#pvReset'))) { resetClockDate(); return; }
+    if ((b = t.closest('#mReset')) || (b = t.closest('[data-act="reset-music"]'))) { resetMusic(); return; }
+    if ((b = t.closest('#bg-own'))) { var f = $('file-bg'); if (f) f.click(); return; }
+    if ((b = t.closest('[data-bg]'))) { setBg(b.getAttribute('data-bg')); return; }
+    b = t.closest('[data-clock],[data-time],[data-seconds],[data-date],[data-join],[data-dim],[data-ink],[data-size],[data-align],[data-code],[data-mp-on],[data-mp-main],[data-mp-style],[data-mp-ink],[data-mp-accent],[data-mp-radius],[data-mp-cover],[data-mp-progress],[data-mp-controls],[data-mp-align],[data-ml-on],[data-ml-look],[data-ml-style],[data-ml-ink],[data-ml-accent],[data-ml-radius],[data-ml-align],[data-ml-title]');
+    if (!b) return;
+    if (b.hasAttribute('data-clock')) { design.clock = b.getAttribute('data-clock'); saveChange(); return; }
+    if (b.hasAttribute('data-time')) { design.time = b.getAttribute('data-time'); saveChange(); return; }
+    if (b.hasAttribute('data-seconds')) { design.seconds = b.getAttribute('data-seconds'); saveChange(); return; }
+    if (b.hasAttribute('data-date')) { design.date = b.getAttribute('data-date'); saveChange(); return; }
+    if (b.hasAttribute('data-join')) { design.clockDate = b.getAttribute('data-join'); saveChange(); return; }
+    if (b.hasAttribute('data-dim')) { design.dim = b.getAttribute('data-dim'); saveChange(); return; }
+    if (b.hasAttribute('data-ink')) { design.ink = b.getAttribute('data-ink'); saveChange(); return; }
+    if (b.hasAttribute('data-size')) { design.tileSize = b.getAttribute('data-size'); saveChange(); return; }
+    if (b.hasAttribute('data-align')) { design.tileAlign = b.getAttribute('data-align'); saveChange(); return; }
+    if (b.hasAttribute('data-code')) { design.hideCode = b.getAttribute('data-code') === 'hide'; saveChange(); return; }
+    if (b.hasAttribute('data-mp-on')) { design.music.player.on = b.getAttribute('data-mp-on') === 'on'; applyMusicChange(); return; }
+    if (b.hasAttribute('data-mp-main')) { design.music.player.main = b.getAttribute('data-mp-main'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-mp-style')) { design.music.player.style = b.getAttribute('data-mp-style'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-mp-ink')) { design.music.player.ink = b.getAttribute('data-mp-ink'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-mp-accent')) { design.music.player.accent = b.getAttribute('data-mp-accent'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-mp-radius')) { design.music.player.radius = b.getAttribute('data-mp-radius'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-mp-cover')) { design.music.player.cover = b.getAttribute('data-mp-cover'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-mp-progress')) { design.music.player.progress = b.getAttribute('data-mp-progress'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-mp-controls')) { design.music.player.controls = b.getAttribute('data-mp-controls'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-mp-align')) { design.music.player.align = b.getAttribute('data-mp-align'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ml-on')) { design.music.lyrics.on = b.getAttribute('data-ml-on') === 'on'; applyMusicChange(); return; }
+    if (b.hasAttribute('data-ml-look')) { design.music.lyrics.look = b.getAttribute('data-ml-look'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ml-style')) { design.music.lyrics.style = b.getAttribute('data-ml-style'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ml-ink')) { design.music.lyrics.ink = b.getAttribute('data-ml-ink'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ml-accent')) { design.music.lyrics.accent = b.getAttribute('data-ml-accent'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ml-radius')) { design.music.lyrics.radius = b.getAttribute('data-ml-radius'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ml-align')) { design.music.lyrics.align = b.getAttribute('data-ml-align'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ml-title')) { design.music.lyrics.title = b.getAttribute('data-ml-title'); applyMusicChange(); return; }
+  }
+
+  function handleBgFile(input) {
+    var file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    toast('Foto wird vorbereitet …');
+    fileToImage(file, function (img) {
+      if (!img) { toast('Bild konnte nicht gelesen werden.'); return; }
+      var data = renderJpeg(img, 1920, 1080, 0.72);
+      if (data.length > 1400000) data = renderJpeg(img, 1920, 1080, 0.5);
+      if (data.length > 1400000) data = renderJpeg(img, 1280, 720, 0.6);
+      if (!data || data.length > 1900000) { toast('Bild ist zu groß – bitte ein kleineres Foto wählen.'); return; }
+      var name = 'bg-' + stamp() + '.jpg';
+      var ok = false;
+      try { ok = A.saveImage(name, data); } catch (e) { ok = false; }
+      if (!ok) { toast('Foto konnte nicht gespeichert werden.'); return; }
+      imgCache['img/' + name] = data;
+      imgVersion++;
+      design.bg = 'img/' + name;
+      persistDesign();
+      if (ST) renderStudio(ST);
+      toast('Hintergrund gesetzt. Jetzt „An TV senden“.');
+    });
+  }
+
+  /* Stage gestures: select by tap; drag/resize only the selected element and only in fullscreen. */
+  function stagePick(e) {
+    if (!fullEdit) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var el = e.target && e.target.closest ? e.target.closest('[data-drag]') : null;
+    if (!el) return;
+    var kind = el.getAttribute('data-drag');
+    if (!kind) return;
+    if (kind === 'date' && design.clockDate === 'joined') kind = 'clock';
+    if (selEl !== kind) { selectEl(kind); return; }
+    pvDown(el, e);
+    if (pvDrag) {
+      try { el.setPointerCapture(e.pointerId); } catch (er) {}
+      e.preventDefault();
+    }
+  }
+  if (window.PointerEvent) {
+    $('pvStage').addEventListener('pointerdown', stagePick);
+    window.addEventListener('pointermove', function (e) { if (pvDrag) pvMove(e.clientX, e.clientY); });
+    window.addEventListener('pointerup', function () { pvEnd(); });
+    window.addEventListener('pointercancel', function () { pvEnd(); });
+  } else {
+    $('pvStage').addEventListener('mousedown', function (e) { if (e.button !== 0) return; stagePick(e); if (pvDrag) e.preventDefault(); });
+    $('pvStage').addEventListener('touchstart', function (e) {
+      var t = e.touches[0]; if (!t || !fullEdit) return;
+      var el = e.target && e.target.closest ? e.target.closest('[data-drag]') : null;
+      if (!el) return;
+      var kind = el.getAttribute('data-drag');
+      if (kind === 'date' && design.clockDate === 'joined') kind = 'clock';
+      if (selEl !== kind) { selectEl(kind); return; }
+      pvDown(el, { target: e.target, clientX: t.clientX, clientY: t.clientY });
+      if (pvDrag) e.preventDefault();
+    }, { passive: false });
+    window.addEventListener('mousemove', function (e) { if (pvDrag) pvMove(e.clientX, e.clientY); });
+    window.addEventListener('mouseup', function () { pvEnd(); });
+    window.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t && pvDrag) { pvMove(t.clientX, t.clientY); e.preventDefault(); } }, { passive: false });
+    window.addEventListener('touchend', function () { pvEnd(); });
+  }
+
+  $('openEditor').addEventListener('click', function () { openFullEditor(selEl); });
+  $('fsDone').addEventListener('click', closeFullEditor);
+  $('fsSend').addEventListener('click', function () { doSend(); });
+  $('elRail').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-el]') : null;
+    if (b) openFullEditor(b.getAttribute('data-el'));
+  });
+  $('fsRail').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-el]') : null;
+    if (b) selectEl(b.getAttribute('data-el'));
+  });
+  $('fsInspector').addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var b = e.target && e.target.closest ? e.target.closest('[data-dec],[data-inc]') : null;
+    if (b) startHold(b, e);
+  });
+  $('fsInspector').addEventListener('pointermove', function (e) { cancelHoldIfMove(e); });
+  document.addEventListener('pointerup', function () { endHold(); });
+  document.addEventListener('pointercancel', function () { endHold(); });
+  $('fsInspector').addEventListener('scroll', function () { if (!hold.held) clearHold(); }, true);
+  $('fsInspector').addEventListener('click', onInspectorClick);
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'file-bg') handleBgFile(e.target);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.keyCode === 27 && fullEdit && !editing) closeFullEditor();
+  });
+
+  function renderStudio(st) {
+    var paired = !!st.tvCode;
+    var pp = $('pairPill');
+    pp.textContent = paired ? 'Verbunden' : 'Nicht verbunden';
+    pp.className = 'pill' + (paired ? ' ok' : '');
+    if (!pairEditing && document.activeElement !== $('tvcode')) {
+      var want = String(st.tvCode || '').toUpperCase();
+      if ($('tvcode').value.toUpperCase() !== want) $('tvcode').value = want;
+    }
+    $('pair-hint').textContent = paired
+      ? 'Code gespeichert: ' + String(st.tvCode).toUpperCase() + '. „An TV senden“ schickt dein Design an RoomDeck TV.'
+      : 'Noch kein Code gespeichert. Der Code steht in RoomDeck TV oben rechts.';
+
+    var bgSig = design.bg + '|' + imgVersion;
+    if (bgSig !== lastBgSig) { lastBgSig = bgSig; updateBgPicker(); }
+    var tileSig = JSON.stringify(design.tiles) + '|' + imgVersion;
+    if (tileSig !== lastTileSig) { lastTileSig = tileSig; renderTileList(); }
+    renderPreview();
+    syncEditor();
     renderTvApps(st);
 
     var sendEl = $('send-hint');
@@ -1156,6 +1572,7 @@
   var keyButtons = document.querySelectorAll('[data-key]');
   for (var ki = 0; ki < keyButtons.length; ki++) {
     keyButtons[ki].addEventListener('click', function () {
+      if (this.closest && this.closest('#tvkeys')) return; // TV menu buttons have their own handler below
       var k = this.getAttribute('data-key');
       if (!k) return;
       A.sendKey(k);
@@ -1213,95 +1630,14 @@
   });
   $('tvcode').addEventListener('blur', function () { pairEditing = false; });
 
-  // ------------------------------------------------------------------ TV-App: background + look (clock, date, dim)
-  $('bgpicker').addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('button') : null;
-    if (!b) return;
-    if (b.id === 'bg-own') { $('file-bg').click(); return; }
-    var v = b.getAttribute('data-bg');
-    if (!v || design.bg === v) return;
-    design.bg = v;
-    persistDesign();
-    if (ST) renderStudio(ST);
-  });
-
-  function bindSeg(id, attr, field) {
-    $(id).addEventListener('click', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('button[' + attr + ']') : null;
-      if (!b) return;
-      design[field] = b.getAttribute(attr);
-      persistDesign();
-      if (ST) renderStudio(ST);
-    });
-  }
-  bindSeg('clockseg', 'data-clock', 'clock');
-  bindSeg('timeseg', 'data-time', 'time');
-  bindSeg('secseg', 'data-seconds', 'seconds');
-  bindSeg('dateseg', 'data-date', 'date');
-  bindSeg('joinseg', 'data-join', 'clockDate');
-  bindSeg('dimseg', 'data-dim', 'dim');
-  bindSeg('inkseg', 'data-ink', 'ink');
-  bindSeg('tilesizeseg', 'data-size', 'tileSize');
-  bindSeg('tilealignseg', 'data-align', 'tileAlign');
-  $('codeseg').addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('button[data-code]') : null;
-    if (!b) return;
-    design.hideCode = b.getAttribute('data-code') === 'hide';
-    persistDesign();
-    if (ST) renderStudio(ST);
-  });
-
-  // ------------------------------------------------------------------ TV-App: music widgets (player + lyrics)
+  // ------------------------------------------------------------------ TV-App: music widgets
+  // Every TV-App control lives in the fullscreen editor's inspector; clicks are handled
+  // by the delegated onInspectorClick() handler above.
   function applyMusicChange() {
     design.music = normalizeMusic(design.music);
     persistDesign();
     if (ST) renderStudio(ST); else renderPreview();
   }
-  function bindMusicSeg(id, attr, fn) {
-    $(id).addEventListener('click', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('button[' + attr + ']') : null;
-      if (!b) return;
-      fn(b.getAttribute(attr));
-      applyMusicChange();
-    });
-  }
-  function bindMusicRange(id, fn) {
-    $(id).addEventListener('input', function () {
-      fn(parseFloat(this.value));
-      applyMusicChange();
-    });
-  }
-  bindMusicSeg('mp-onseg', 'data-mp-on', function (v) { design.music.player.on = v === 'on'; });
-  bindMusicSeg('mp-style', 'data-mp-style', function (v) { design.music.player.style = v; });
-  bindMusicSeg('mp-ink', 'data-mp-ink', function (v) { design.music.player.ink = v; });
-  bindMusicSeg('mp-accent', 'data-mp-accent', function (v) { design.music.player.accent = v; });
-  bindMusicSeg('mp-radius', 'data-mp-radius', function (v) { design.music.player.radius = v; });
-  bindMusicSeg('mp-cover', 'data-mp-cover', function (v) { design.music.player.cover = v; });
-  bindMusicSeg('mp-progress', 'data-mp-progress', function (v) { design.music.player.progress = v; });
-  bindMusicSeg('mp-controls', 'data-mp-controls', function (v) { design.music.player.controls = v; });
-  bindMusicSeg('mp-align', 'data-mp-align', function (v) { design.music.player.align = v; });
-  bindMusicSeg('mp-main', 'data-mp-main', function (v) { design.music.player.main = v; });
-  bindMusicSeg('ml-onseg', 'data-ml-on', function (v) { design.music.lyrics.on = v === 'on'; });
-  bindMusicSeg('ml-look', 'data-ml-look', function (v) { design.music.lyrics.look = v; });
-  bindMusicSeg('ml-style', 'data-ml-style', function (v) { design.music.lyrics.style = v; });
-  bindMusicSeg('ml-ink', 'data-ml-ink', function (v) { design.music.lyrics.ink = v; });
-  bindMusicSeg('ml-accent', 'data-ml-accent', function (v) { design.music.lyrics.accent = v; });
-  bindMusicSeg('ml-radius', 'data-ml-radius', function (v) { design.music.lyrics.radius = v; });
-  bindMusicSeg('ml-align', 'data-ml-align', function (v) { design.music.lyrics.align = v; });
-  bindMusicSeg('ml-title', 'data-ml-title', function (v) { design.music.lyrics.title = v; });
-  bindMusicRange('mp-w', function (v) { design.music.player.w = v; });
-  bindMusicRange('mp-h', function (v) { design.music.player.h = v; });
-  bindMusicRange('mp-opacity', function (v) { design.music.player.opacity = v; });
-  bindMusicRange('ml-w', function (v) { design.music.lyrics.w = v; });
-  bindMusicRange('ml-h', function (v) { design.music.lyrics.h = v; });
-  bindMusicRange('ml-size', function (v) { design.music.lyrics.size = v; });
-  bindMusicRange('ml-opacity', function (v) { design.music.lyrics.opacity = v; });
-  $('mReset').addEventListener('click', function () {
-    design.music = clone(DEFAULT_MUSIC);
-    persistDesign();
-    if (ST) renderStudio(ST); else renderPreview();
-    toast('Musik-Widgets zurückgesetzt.');
-  });
 
   // ------------------------------------------------------------------ TV settings (direct TV menus) + TV app list
   var TVKEY_NAMES = {
@@ -1368,61 +1704,12 @@
   }
   function newId() { return 't' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); }
 
-  $('tilelist').addEventListener('click', function (e) {
-    var mv = e.target.closest ? e.target.closest('[data-move]') : null;
-    var row = e.target.closest ? e.target.closest('.tilerow') : null;
-    if (!row) return;
-    var i = parseInt(row.getAttribute('data-i'), 10);
-    if (mv) {
-      e.stopPropagation();
-      if (mv.disabled) return;
-      var to = i + parseInt(mv.getAttribute('data-move'), 10);
-      if (to < 0 || to >= design.tiles.length) return;
-      var tmp = design.tiles[to]; design.tiles[to] = design.tiles[i]; design.tiles[i] = tmp;
-      persistDesign();
-      if (ST) renderStudio(ST);
-      return;
-    }
-    openEditor(i);
-  });
-  $('tilelist').addEventListener('keydown', function (e) {
+  $('fsInspector').addEventListener('keydown', function (e) {
     if (e.keyCode !== 13 && e.keyCode !== 32) return;
     var row = e.target && e.target.classList && e.target.classList.contains('tilerow') ? e.target : null;
     if (!row) return;
     e.preventDefault();
     openEditor(parseInt(row.getAttribute('data-i'), 10));
-  });
-
-  $('add-youtube').addEventListener('click', function () {
-    var i = findTileIndex(function (t) { return t.kind === 'app' && t.app === '111299001912'; });
-    if (i < 0) {
-      design.tiles.push({ id: newId(), label: 'YouTube', kind: 'app', app: '111299001912', icon: '' });
-      i = design.tiles.length - 1;
-      persistDesign();
-      if (ST) renderStudio(ST);
-    }
-    openEditor(i);
-  });
-  $('add-ps5').addEventListener('click', function () {
-    var i = findTileIndex(function (t) { return t.kind === 'hdmi'; });
-    if (i < 0) {
-      var used = {};
-      for (var k = 0; k < design.tiles.length; k++) if (design.tiles[k].kind === 'hdmi') used[design.tiles[k].hdmi] = 1;
-      var port = 1;
-      while (port < 4 && used[port]) port++;
-      design.tiles.push({ id: newId(), label: 'PS5', kind: 'hdmi', hdmi: port, icon: '' });
-      i = design.tiles.length - 1;
-      persistDesign();
-      if (ST) renderStudio(ST);
-    }
-    openEditor(i);
-  });
-  $('add-app').addEventListener('click', function () {
-    design.tiles.push({ id: newId(), label: 'Meine App', kind: 'app', app: '', icon: '' });
-    var i = design.tiles.length - 1;
-    persistDesign();
-    if (ST) renderStudio(ST);
-    openEditor(i);
   });
 
   // ------------------------------------------------------------------ tile editor
@@ -1558,30 +1845,6 @@
     try { return c.toDataURL('image/jpeg', q); } catch (e) { return ''; }
   }
 
-  $('file-bg').addEventListener('change', function () {
-    var file = this.files && this.files[0];
-    this.value = '';
-    if (!file) return;
-    toast('Foto wird vorbereitet …');
-    fileToImage(file, function (img) {
-      if (!img) { toast('Bild konnte nicht gelesen werden.'); return; }
-      var data = renderJpeg(img, 1920, 1080, 0.72);
-      if (data.length > 1400000) data = renderJpeg(img, 1920, 1080, 0.5);
-      if (data.length > 1400000) data = renderJpeg(img, 1280, 720, 0.6);
-      if (!data || data.length > 1900000) { toast('Bild ist zu groß – bitte ein kleineres Foto wählen.'); return; }
-      var name = 'bg-' + stamp() + '.jpg';
-      var ok = false;
-      try { ok = A.saveImage(name, data); } catch (e) { ok = false; }
-      if (!ok) { toast('Foto konnte nicht gespeichert werden.'); return; }
-      imgCache['img/' + name] = data;
-      imgVersion++;
-      design.bg = 'img/' + name;
-      persistDesign();
-      if (ST) renderStudio(ST);
-      toast('Hintergrund gesetzt. Jetzt „An TV senden“.');
-    });
-  });
-
   $('file-icon').addEventListener('change', function () {
     var file = this.files && this.files[0];
     this.value = '';
@@ -1604,7 +1867,7 @@
   });
 
   // ------------------------------------------------------------------ send to TV
-  $('btn-send').addEventListener('click', function () {
+  function doSend() {
     if (!ST || !ST.tvCode) {
       toast('Zuerst den TV-Code aus RoomDeck TV eintragen.');
       $('tvcode').focus();
@@ -1628,7 +1891,8 @@
     $('send-hint').textContent = 'Wird gesendet …';
     toast('Design wird an den TV gesendet …');
     setTimeout(tick, 400); setTimeout(tick, 1300); setTimeout(tick, 2800);
-  });
+  }
+  $('btn-send').addEventListener('click', doSend);
 
   // ------------------------------------------------------------------ chat tab
   $('btn-copy').addEventListener('click', function () {

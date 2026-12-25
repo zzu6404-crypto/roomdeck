@@ -1,6 +1,22 @@
 # Prüfung & Testliste
 
-Stand: Version 3.1.2 (25.12.2026), RoomDeck Studio 4.2.0, RoomDeck TV 3.1.2, RoomDeck Music 1.4.2, RoomDeck 3.1.2. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 3.1.2 (25.12.2026), RoomDeck Studio 5.0.0, RoomDeck TV 3.1.2, RoomDeck Music 1.5.0 (Music TV 1.5.0), RoomDeck 3.1.2. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+
+### RoomDeck Studio 5.0.0 & RoomDeck Music 1.5.0 (Release 4.0.0)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Musik 1.5.0 Parser | `cd roomdeck/music && node tests/test-core.js` | 43 passed, 0 failed (Log `scratch/test-core-music-1.5.0-final.log`) |
+| Musik 1.5.0 Oberfläche | `roomdeck/music/tests/test-ui.js` (Headless-Chromium, Mock-Server mit `/tvstate`, `/tvlive`, `/tvcmd`, `/tvnow`, `/tvnowcmd`; lädt die neue TV-App aus `tv/`) | 164 passed, 0 failed; kein JavaScript-Fehler (Log `scratch/test-ui-music-1.5.0-final.log`) |
+| Studio 5.0.0 + RoomDeck TV 3.1.2 | `node scratch/test.js` (Headless-Chromium, 390 × 844, Demo-Brücke; RoomDeck-TV-Teil unverändert 1920 × 1080) | ALL UI CHECKS OK (185): 111 Studio + 74 RoomDeck TV, 0 FAIL (Log `scratch/test-final-4.0.0.log`) |
+| Studio: Scroll-Sicherheit |Test mit echten Wheel- und Touch-Gesten über Vorschau, Baustein-Leiste und Bedienfeld; `input[type=range]` in `index.html`/`app.js`: 0× (auch in der APK) | Design-JSON vor/nach der Geste identisch |
+| Studio: Vollbild-Editor | Öffnen über „Im Vollbild bearbeiten“ und über Bausteine der Leiste; Bühne füllt 390 × 844; 7 Bausteine; −/+ inkl. Halte-Wiederholung und Grenzen; Ziehen/Größe nur im Vollbild; alle Einstellungen (Uhr/Datum, Hintergrund, Kacheln inkl. Kachel-Editor, Player, Songtext, TV-Code, TV-Menüs, Apps vom TV, Chat, Senden aus Editor und Seite); Touchpad/Schnellstart | bestanden |
+| Design-JSON-Vertrag | `normalizeDesign`/`normalizeMusic` unverändert; RoomDeck-TV-Teil (74 Prüfungen) unverändert grün | bestanden |
+| TV-CSS (Musik-TV) | Build-Assertion im WGT: 0 `var(--`, kein `backdrop-filter`, kein Grid, kein `gap:` (einziger Treffer der Suchmuster ist ein Kommentar); `js/tv.js` ES5 (0 Treffer für `=>`, `const`, `let`, Template-Strings) | bestanden; WGT-Einträge: `config.xml`, `index.html`, `icon.png`, `css/tv.css`, `js/core.js`, `js/tv.js`; `package="roomdeckmt"`, `id="roomdeckmt.home"`, Version 1.5.0 |
+| Builds | `RoomDeck-Studio-5.0.0.apk` 288 408 B `7b3841e775095f4b71ca7e4cbc0fc61873188aea2ab1d554b71ac8485ae28b70` (versionCode 11), `RoomDeck-Music-1.5.0.apk` 374 350 B `fc3631df3f23f9eefc502b21d740fdd087bceb57243949ba53cfc61fc0a93387` (versionCode 10), `RoomDeck-Music-TV-1.5.0.wgt` 136 364 B `3d5ab6c0cacf0f52acb2797e7d320be5cf0031ec0b22f1a495b649c23eb6775b`; `RoomDeck-TV-3.1.2.wgt` 121 439 B `fccec0e4…` und `RoomDeck-3.1.2.apk` 497 552 B `7a3bfead…` unverändert | `apksigner verify` v2/v3 OK, Signer `1ac986fe…f019b66`; Badging 5.0.0/11 bzw. 1.5.0/10; eingebettete TV-WGT in der Musik-APK = `RoomDeck-Music-TV-1.5.0.wgt`; Studio-APK-Assets `app.js` byte-gleich mit der Quelle; 0× `4.2.0` in Studio-UI |
+| Screenshots | neu erzeugt: `roomdeck/music/docs/screens/tv-*.png` (10 Bilder), `shots/studio-*.png`; kopiert nach `roomdeck/docs/studio-5-*.png` | angesehen: `tv-home`, `tv-player`, `tv-lyrics`, `tv-handoff`; `studio-1-start`, `studio-2-tv-app`, `studio-3-vollbild`, `studio-4-hintergrund`, `studio-6-player`, `studio-7-songtext` |
+
+**Nicht geprüft (4.0.0):** kein echtes Android-Handy und kein echter Samsung-TV (UE55M6399, Tizen 3.0 / Chromium M47). Die neue Musik-TV-App, die automatische Übernahme per `/tvstate` (`autoplay:true`), der 250-ms-Songtext-Ticker, die Fernbedienung vom Handy (`/tvcmd`), „Aufs Handy holen“ und der Studio-Vollbild-Editor liefen nur in Headless-Chromium gegen Attrappen. Ob Tizen 3.0 die Oberfläche und den Songtext flüssig darstellt, ob `audio.play()` ohne Tastendruck startet (Rückfall: Knopf „Ton starten“) und wie sich der Editor auf einem echten Touchscreen anfühlt, zeigen erst die Geräte.
 
 ### RoomDeck TV 3.1.2, RoomDeck Music 1.4.2 & RoomDeck 3.1.2 (Release 3.1.2)
 
