@@ -1,6 +1,21 @@
 # Prüfung & Testliste
 
-Stand: Version 3.1.0 (25.12.2026), RoomDeck Studio 4.2.0, RoomDeck TV 3.1.0, RoomDeck Music 1.4.0, RoomDeck 3.1.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 3.1.1 (25.12.2026), RoomDeck Studio 4.2.0, RoomDeck TV 3.1.1, RoomDeck Music 1.4.1, RoomDeck 3.1.1. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+
+### RoomDeck TV 3.1.1, RoomDeck Music 1.4.1 & RoomDeck 3.1.1 (Release 3.1.1)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Musik 1.4.1 Parser | `music/tests/test-core.js` | 43 passed, 0 failed |
+| Musik 1.4.1 Oberfläche | `music/tests/test-ui.js` (Headless-Chromium, Brücken-Attrappe `AndroidMusic`) | 126 passed, 0 failed; kein JavaScript-Fehler |
+| Musik 1.4.1 Wiedergabe-Fix | `PlaybackService.java` ohne `AudioFocusRequest`/`requestAudioFocus`/`abandonAudioFocus` gebaut; `classes.dex` mit `strings` geprüft: 0 Treffer für `AudioFocus` | gebaut und statisch geprüft; kein Lauf auf echtem Handy |
+| TV-CSS für Chromium M47 | `scripts/tv-css.py`: 131 `var(--…)`-Stellen aufgelöst, 676 Theme-Zusatzregeln, 0 `var(--` im WGT-CSS; `scratch/css-parity.js` vergleicht 8 Theme-Kombinationen auf Fixture + echter `index.html` (49 Elemente): 16 824 Werte, 0 Unterschiede zur modernen `app.css` | bestanden |
+| RoomDeck TV 3.1.1 | `scratch/test.js` (Headless-Chromium, 1920 × 1080) | siehe Lauf unten |
+| RoomDeck 3.1.1 | `helperVersion()` in DEX und Asset-`app.js`; `apksigner verify` (v2/v3, Signer `1ac986fe…`) | bestanden; kein Lauf auf echtem Handy |
+| Builds | `RoomDeck-Music-1.4.1.apk` 390 734 B `7560e6e4…` (versionCode 8), `RoomDeck-Music-TV-1.4.1.wgt` 159 022 B `7534664f…`, `RoomDeck-TV-3.1.1.wgt` 121 362 B `714ba623…`, `RoomDeck-3.1.1.apk` 497 552 B `386f3e50…` (versionCode 12), `RoomDeck-Studio-4.2.0.apk` 284 312 B `68376971…` (unverändert) | bestanden |
+| Fehler 118 | Befund aus den Screenshots: `app_id[ZO5f4f49b34C2ecR.home]` / `app_id[PoKa1ridstO.home]` = Zufalls-IDs von Apps2Samsung „Install under a new package id“ (Quelle: `PackageIdPolicy.NewId`, `PackageIdRewriter.RandomizeAsync`), Länge = ursprüngliche Paket-ID; Apps2Samsung 3.3.3-beta Release Notes: „Sign a renamed or patched package again on Tizen 4.1 to 6.x“ (#1143); UE55M6399 = T-KTS (KantS, 2017) → Tizen 3.0 / Chromium M47 | Ursache belegt; Gerätetest steht aus |
+
+**Nicht geprüft (3.1.1):** kein echtes Handy (Ton, Audio-Fokus, Hintergrund-Wiedergabe), kein echter Fernseher (Installation über Apps2Samsung 3.3.3-beta, Darstellung in Chromium M47, Fernbedienung). Die CSS-Gleichheit wurde in modernem Chromium mit deaktivierten Übergängen gemessen, nicht in Chromium 47 selbst.
 
 ## Was automatisch geprüft wurde
 

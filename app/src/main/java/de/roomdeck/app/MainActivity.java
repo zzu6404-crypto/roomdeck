@@ -773,6 +773,15 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String helperVersion() {
+            try {
+                return getPackageManager().getPackageInfo(HELPER_PACKAGE, 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
         public boolean openHelper() {
             try {
                 Intent launch = getPackageManager().getLaunchIntentForPackage(HELPER_PACKAGE);

@@ -424,7 +424,8 @@ var SETUP_STEPS = [
     points: [
       '<b>„Laden &amp; installieren“</b> antippen. Die APK ist etwa 42 MB groß.',
       '<b>Android fragt</b>, ob RoomDeck „unbekannte Apps installieren“ darf. Für die Installation erlauben.',
-      '<b>Im Installer</b> „Installieren“ tippen. Warnt Google Play Protect: „Trotzdem installieren“ wählen.'
+      '<b>Im Installer</b> „Installieren“ tippen. Warnt Google Play Protect: „Trotzdem installieren“ wählen.',
+      '<b>Wichtig:</b> In Apps2Samsung muss <b>3.3.3-beta</b> laufen (ältere Versionen wie 3.3.1 scheitern beim Installieren), und auf dem App-Blatt <b>„Unter neuer Paket-ID installieren“ aus</b> bleiben.'
     ],
     note: 'Apps2Samsung ist ein unabhängiges Community-Projekt (GPL-3.0), nicht von Samsung. RoomDeck prüft die Datei vor dem Öffnen gegen die bekannte SHA-256-Prüfsumme.'
   },
@@ -557,11 +558,19 @@ function ipBoxHTML() {
   else hint = info.hint || 'Keine WLAN-IP gefunden. Verbinde dein Handy mit dem WLAN.';
   return '<div class="ip-box"><div><small>Handy-IP im WLAN</small><strong id="ipValue">' + (ip ? esc(ip) : '—') + '</strong><em id="ipHint">' + esc(hint) + '</em></div><span class="pill-state' + (ip ? ' is-ok' : '') + '">' + (ip ? 'Bereit' : (native ? 'Offen' : 'Browser')) + '</span></div>';
 }
+function installedHelperVersion() { var v = callNative('helperVersion'); return typeof v === 'string' ? v : ''; }
+function helperOutdated() {
+  var v = installedHelperVersion();
+  if (!/^\d/.test(v)) return false;
+  var p = v.split(/[^0-9]+/);
+  var a = parseInt(p[0], 10) || 0, b = parseInt(p[1], 10) || 0, c = parseInt(p[2], 10) || 0;
+  return a < 3 || (a === 3 && (b < 3 || (b === 3 && c < 3)));
+}
 function helperPillHTML() {
   if (!isNativeApp()) return '<span class="pill-state">Browser-Vorschau · Helfer nur in der App</span>';
-  return callNative('isHelperInstalled') === true
-    ? '<span class="pill-state is-ok">Apps2Samsung ist installiert</span>'
-    : '<span class="pill-state">Apps2Samsung noch nicht installiert</span>';
+  if (callNative('isHelperInstalled') !== true) return '<span class="pill-state">Apps2Samsung noch nicht installiert</span>';
+  if (helperOutdated()) return '<span class="pill-state" style="background:#FFE9E5;color:#9B1C1C">Apps2Samsung ' + esc(installedHelperVersion()) + ' ist veraltet – bitte 3.3.3-beta installieren</span>';
+  return '<span class="pill-state is-ok">Apps2Samsung ist installiert</span>';
 }
 function mbText(bytes) {
   return (Math.max(0, bytes) / 1048576).toFixed(1).replace('.', ',') + ' MB';
@@ -573,6 +582,7 @@ function helperMessage() {
   }
   if (helperState.message) return helperState.message;
   if (!isNativeApp()) return 'Browser-Vorschau: In der Android-App lädt RoomDeck die Helfer-APK hier herunter und prüft sie.';
+  if (installed && helperOutdated()) return 'Auf dem Handy ist Apps2Samsung ' + installedHelperVersion() + ' installiert. Bitte „Neu installieren“ antippen: 3.3.1 signiert umbenannte Pakete falsch und scheitert mit Fehler 118.';
   if (installed) return 'Apps2Samsung ist auf diesem Handy installiert.';
   return 'Noch nicht installiert. RoomDeck lädt die APK von GitHub und prüft die SHA-256-Prüfsumme.';
 }
@@ -583,7 +593,7 @@ function helperBoxHTML() {
   var cls = helperState.phase === 'error' ? ' is-err' : ((helperState.phase === 'ready' || helperState.phase === 'installer' || (installed && helperState.phase !== 'progress')) ? ' is-ok' : '');
   var pct = helperState.phase === 'idle' ? 0 : helperState.percent;
   var busy = helperState.phase === 'progress' || helperState.phase === 'ready' || helperState.phase === 'permission' || helperState.phase === 'installer';
-  var dlLabel = installed ? 'Neu installieren' : (native ? 'Laden &amp; installieren' : 'APK herunterladen');
+  var dlLabel = installed ? (helperOutdated() ? 'Auf 3.3.3-beta aktualisieren' : 'Neu installieren') : (native ? 'Laden &amp; installieren' : 'APK herunterladen');
   return '<div class="helper-box" id="helperBox">' +
     '<div class="helper-head"><span class="helper-ico">' + ic('download') + '</span><div><b>Apps2Samsung 3.3.3-beta</b><span>Helfer-APK · ca. 42 MB · SHA-256 geprüft</span></div></div>' +
     '<div class="helper-bar" role="progressbar" aria-label="Download-Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i id="helperBar" style="width:' + pct + '%"></i></div>' +
@@ -611,7 +621,7 @@ function updateHelperUI() {
   var busy = helperState.phase === 'progress' || helperState.phase === 'ready' || helperState.phase === 'permission' || helperState.phase === 'installer';
   if (dl) {
     dl.disabled = busy;
-    var label = installed ? 'Neu installieren' : (native ? 'Laden & installieren' : 'APK herunterladen');
+    var label = installed ? (helperOutdated() ? 'Auf 3.3.3-beta aktualisieren' : 'Neu installieren') : (native ? 'Laden & installieren' : 'APK herunterladen');
     dl.innerHTML = ic('download') + label;
   }
   if (open) open.disabled = !(native && installed);
@@ -835,6 +845,12 @@ function openHelpSheet() {
         'RoomDeck muss „Unbekannte Apps installieren“ dürfen. Nach dem Erlauben öffnet sich der Installer automatisch.',
         'Warnt Google Play Protect: <b>„Trotzdem installieren“</b> wählen.',
         'Die Datei wird vor dem Öffnen per SHA-256 geprüft. Schlägt der Download fehl: Internetverbindung prüfen und noch einmal tippen.'
+      ]) +
+      helpItem('Fehler 118 beim Installieren der TV-App', [
+        '<b>Zuerst die App-ID im Protokoll lesen:</b> Steht dort <span class="mono">app_id[ZO5f4f49b34C2ecR.home]</span> oder <span class="mono">app_id[PoKa1ridstO.home]</span> statt <span class="mono">roomdecktv3.home</span> bzw. <span class="mono">roomdeckmusictv3.home</span>, hat Apps2Samsung eine <b>Zufalls-Paket-ID</b> vergeben. Ursache: Auf dem App-Blatt war <b>„Unter neuer Paket-ID installieren“</b> an. Schalte den Schalter <b>aus</b> (erscheint „Eigene Paket-ID verwenden“, schalte den <b>ein</b>), lösche die alte Kopie am TV und installiere neu.',
+        '<b>Apps2Samsung muss 3.3.3-beta sein:</b> 3.3.1 signierte ein umbenanntes Paket mit der alten Signatur – der TV lehnt das sofort mit <span class="mono">install failed[118]</span> ab. In Schritt 2 auf „Auf 3.3.3-beta aktualisieren“ tippen. Welche Version läuft, steht in Apps2Samsung unter Einstellungen ganz unten.',
+        '<b>Alte Kopie löschen:</b> Am TV Apps öffnen, die alte App halten, Entfernen wählen. Danach in Apps2Samsung erneut installieren.',
+        '<b>Dein TV (UE55M6399, Tizen 3.0):</b> Er lehnt nur das Paket ab, nicht die Signaturart. Die TV-Apps 3.1.1 / 1.4.1 sind für Chromium M47 gebaut (keine CSS-Variablen, ES5) und behalten die IDs <span class="mono">roomdecktv3</span> / <span class="mono">roomdeckmusictv3</span>.'
       ]) +
       helpItem('Design kommt nicht auf den TV', [
         'Am TV: Couch TV öffnen → Zahnrad (Home settings) → <b>More</b> → <b>Designs</b> → <b>Get a design</b>. Bei neueren Versionen: Zahnrad → <b>couch-tv Studio</b> → <b>Get a design</b>.',
