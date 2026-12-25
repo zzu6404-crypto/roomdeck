@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.0.1 – Glass start screen for Samsung TVs (Tizen).
+/* RoomDeck TV 3.0.2 – Glass start screen for Samsung TVs (Tizen).
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -8,6 +8,8 @@
  *   RoomDeck Music pairing over ntfy (RDMUSIC <base> <key>) and LAN polling (/tvnow, /tvnowcmd)
  * - 3.0.1: player widget "main" area (title/controls/progress) + free size; lyrics stay in sync even when the
  *   TV clock is off (extrapolation starts at the local receive time), poll loop self-heals
+ * - 3.0.2: clock stretch (scaleX) and joined clock+date block, tile size "xl" (one per screen, slides
+ *   with left/right), free tile position (tileX/tileY); fewer privileges, lowercase package id
  */
 (function () {
   'use strict';
@@ -53,10 +55,10 @@
 
   var DEFAULT_DESIGN = {
     v: 2, bg: 'preset:aurora', dim: 'off',
-    clock: 'on', clockX: 96, clockY: 62, clockScale: 1,
+    clock: 'on', clockX: 96, clockY: 62, clockScale: 1, clockStretch: 1, clockDate: 'separate',
     time: '24', seconds: 'off', ink: 'white',
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
-    tileSize: 'm', tileAlign: 'left', hideCode: false,
+    tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
     music: defaultMusic(),
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
@@ -164,6 +166,37 @@
     else if (d.date === 'short') dateText = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
     else if (d.date === 'num') dateText = pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
     $('date').textContent = dateText;
+    layoutClockDate();
+  }
+
+  /* 3.0.2: clock stretch (scaleX) + joined clock/date block with fixed proportional spacing. */
+  function layoutClockDate() {
+    var d = state.design || DEFAULT_DESIGN;
+    var cw = $('clock'), dw = $('date');
+    if (!cw || !dw) return;
+    var st = (typeof d.clockStretch === 'number') ? d.clockStretch : 1;
+    cw.style.left = d.clockX + 'px';
+    cw.style.top = d.clockY + 'px';
+    var ct = 'scale(' + d.clockScale + ') scaleX(' + st + ')';
+    cw.style.webkitTransform = ct;
+    cw.style.transform = ct;
+    if (d.clockDate === 'joined' && d.clock !== 'off' && d.date !== 'off') {
+      var dsc = Math.round(d.dateScale * d.clockScale * 1000) / 1000;
+      var dt = 'scale(' + dsc + ')';
+      dw.style.webkitTransform = dt;
+      dw.style.transform = dt;
+      var cww = cw.offsetWidth, cwh = cw.offsetHeight, dww = dw.offsetWidth;
+      var x = Math.round(d.clockX + (cww * d.clockScale * st - dww * dsc) / 2);
+      var y = Math.round(d.clockY + cwh * d.clockScale + 34 * d.clockScale);
+      dw.style.left = x + 'px';
+      dw.style.top = y + 'px';
+    } else {
+      var dt2 = 'scale(' + d.dateScale + ')';
+      dw.style.webkitTransform = dt2;
+      dw.style.transform = dt2;
+      dw.style.left = d.dateX + 'px';
+      dw.style.top = d.dateY + 'px';
+    }
   }
 
   function showToast(msg, ms) {
@@ -254,10 +287,10 @@
     if (!raw.tiles || typeof raw.tiles.length !== 'number') return null;
     var d = {
       v: 2, bg: 'preset:aurora', dim: 'off',
-      clock: 'on', clockX: 96, clockY: 62, clockScale: 1,
+      clock: 'on', clockX: 96, clockY: 62, clockScale: 1, clockStretch: 1, clockDate: 'separate',
       time: '24', seconds: 'off', ink: 'white',
       date: 'short', dateX: 96, dateY: 240, dateScale: 1,
-      tileSize: 'm', tileAlign: 'left', hideCode: false,
+      tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
       music: normalizeMusic(raw.music),
       tiles: []
     };
@@ -273,6 +306,8 @@
     }
     d.clockX = Math.round(clampNum(raw.clockX, -300, 2200, 96));
     d.clockY = Math.round(clampNum(raw.clockY, -200, 1300, 62));
+    d.clockStretch = Math.round(clampNum(raw.clockStretch, 0.6, 2, 1) * 100) / 100;
+    if (raw.clockDate === 'joined') d.clockDate = 'joined';
     if (raw.time === '12') d.time = '12';
     if (raw.seconds === 'on') d.seconds = 'on';
     if (INKS.indexOf(String(raw.ink || '')) >= 0) d.ink = String(raw.ink);
@@ -280,8 +315,10 @@
     d.dateX = Math.round(clampNum(raw.dateX, -300, 2200, d.clockX));
     d.dateY = Math.round(clampNum(raw.dateY, -200, 1300, d.clockY + Math.round(178 * d.clockScale)));
     d.dateScale = Math.round(clampNum(raw.dateScale, 0.4, 2.5, 1) * 100) / 100;
-    if (raw.tileSize === 's' || raw.tileSize === 'l') d.tileSize = raw.tileSize;
+    if (raw.tileSize === 's' || raw.tileSize === 'l' || raw.tileSize === 'xl') d.tileSize = raw.tileSize;
     if (raw.tileAlign === 'center') d.tileAlign = 'center';
+    d.tileX = Math.round(clampNum(raw.tileX, -200, 300, 0));
+    d.tileY = Math.round(clampNum(raw.tileY, -100, 400, 0));
     if (raw.hideCode === true || raw.hideCode === 'on' || raw.hideCode === 1) d.hideCode = true;
     var tiles = raw.tiles;
     for (var i = 0; i < tiles.length && d.tiles.length < 9; i++) {
@@ -828,6 +865,32 @@
     for (var i = 0; i < all.length; i++) all[i].className = trim(all[i].className.replace(/\bfocused\b/g, ''));
     el.className = (' ' + el.className + ' ').indexOf(' focused ') >= 0 ? trim(el.className) : trim(el.className + ' focused');
     state.focus = fid;
+    slideTiles();
+  }
+
+  /* 3.0.2: tile size "xl" shows one tile per screen; the row slides to the focused tile. */
+  function slideTiles() {
+    var d = state.design || DEFAULT_DESIGN;
+    var box = $('tiles');
+    if (!box) return;
+    if (d.tileSize !== 'xl') {
+      box.style.webkitTransition = '';
+      box.style.transition = '';
+      box.style.webkitTransform = '';
+      box.style.transform = '';
+      return;
+    }
+    var cur = currentFocusEl();
+    var idx = 0;
+    if (cur) {
+      var i = parseInt(cur.getAttribute('data-i'), 10);
+      if (!isNaN(i)) idx = i;
+    }
+    var tr = 'translateX(' + (-idx * 644) + 'px)';
+    box.style.webkitTransition = 'transform .28s ease';
+    box.style.transition = 'transform .28s ease';
+    box.style.webkitTransform = tr;
+    box.style.transform = tr;
   }
 
   function restoreFocus() {
@@ -913,19 +976,14 @@
 
     var cw = $('clock');
     cw.className = 'w-clock ink-' + d.ink + (d.clock === 'off' ? ' off' : '');
-    cw.style.left = d.clockX + 'px';
-    cw.style.top = d.clockY + 'px';
-    cw.style.webkitTransform = 'scale(' + d.clockScale + ')';
-    cw.style.transform = 'scale(' + d.clockScale + ')';
     var dw = $('date');
     dw.className = 'w-date ink-' + d.ink + (d.date === 'off' ? ' off' : '');
-    dw.style.left = d.dateX + 'px';
-    dw.style.top = d.dateY + 'px';
-    dw.style.webkitTransform = 'scale(' + d.dateScale + ')';
-    dw.style.transform = 'scale(' + d.dateScale + ')';
+    layoutClockDate();
     $('brandMini').className = 'brand-mini' + (d.clock === 'off' ? ' on' : '');
     $('pairChip').className = 'pair-chip' + (d.hideCode ? ' off' : '');
     $('tiles').className = 'tiles ts-' + d.tileSize + ' align-' + d.tileAlign;
+    $('tiles').style.left = (96 + d.tileX) + 'px';
+    $('tiles').style.bottom = (126 + d.tileY) + 'px';
 
     var tiles = d.tiles || [];
     var html = '';

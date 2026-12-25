@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-    id="https://github.com/zzu6404-crypto/roomdeck/tv" version="3.0.1" viewmodes="maximized">
-  <tizen:application id="RoomDeckTV.Home" package="RoomDeckTV" required_version="2.3"/>
+    id="https://github.com/zzu6404-crypto/roomdeck/tv" version="3.0.2" viewmodes="maximized">
+  <tizen:application id="roomdeck.tv.home" package="roomdeck.tv" required_version="2.4"/>
   <content src="index.html"/>
   <name>RoomDeck TV</name>
   <description>Glas-Startbildschirm fuer Samsung-TVs: frei platzierbare Uhr und Datum, Hintergrund, Kacheln fuer Apps und HDMI.</description>
@@ -9,8 +9,6 @@
   <access origin="*" subdomains="true"/>
   <tizen:privilege name="http://tizen.org/privilege/internet"/>
   <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
-  <tizen:privilege name="http://tizen.org/privilege/application.info"/>
-  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
   <tizen:privilege name="http://tizen.org/privilege/tv.window"/>
   <tizen:profile name="tv-samsung"/>
   <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"

@@ -112,20 +112,23 @@
             <div class="pv-bg pvp-aurora" id="pvBg"></div>
             <div class="pv-tint"></div>
             <div class="pv-dim" id="pvDim"></div>
-            <div class="pv-w pv-clock ink-white" id="pvClock" data-drag="clock"><span id="pvTimeText">--:--</span><span class="pv-ampm" id="pvAmpm"></span></div>
-            <div class="pv-w pv-date ink-white" id="pvDate" data-drag="date"></div>
+            <div class="pv-w pv-clock ink-white" id="pvClock" data-drag="clock"><span id="pvTimeText">--:--</span><span class="pv-ampm" id="pvAmpm"></span><span class="pv-rsz pv-rsz-sm" data-rsz="clock" aria-hidden="true"></span></div>
+            <div class="pv-w pv-date ink-white" id="pvDate" data-drag="date"><span id="pvDateText"></span><span class="pv-rsz pv-rsz-sm" data-rsz="date" aria-hidden="true"></span></div>
             <div class="pv-code" id="pvCode"><i></i><span>TV-Code</span><b id="pvCodeText">K7M2QX</b></div>
             <div class="pv-w pv-music pv-player off" id="pvPlayer" data-drag="player"></div>
             <div class="pv-w pv-music pv-lyrics off" id="pvLyrics" data-drag="lyrics"></div>
-            <div class="pv-tiles" id="pvTiles"></div>
+            <div class="pv-tiles" id="pvTiles" data-drag="tiles"></div>
             <div class="pv-foot-hint">OK = Öffnen · ◀ ▶ = Kachel wählen</div>
           </div>
         </div>
         <div class="pvctl">
           <label class="pvrange"><span>Uhr-Größe</span><input type="range" id="pvClockSize" min="40" max="260" step="5" value="100" aria-label="Uhr-Größe"></label>
           <label class="pvrange"><span>Datum-Größe</span><input type="range" id="pvDateSize" min="50" max="250" step="5" value="100" aria-label="Datum-Größe"></label>
+          <label class="pvrange"><span>Uhr-Breite (länglich)</span><input type="range" id="pvClockStretch" min="60" max="200" step="5" value="100" aria-label="Uhr-Breite"></label>
+          <label class="pvrange"><span>Kacheln seitlich</span><input type="range" id="pvTileX" min="-200" max="300" step="10" value="0" aria-label="Kacheln seitlich"></label>
+          <label class="pvrange"><span>Kacheln höher / tiefer</span><input type="range" id="pvTileY" min="-100" max="400" step="10" value="0" aria-label="Kacheln höher / tiefer"></label>
         </div>
-        <p class="pvnote">So sieht es auf dem Fernseher aus. <b>Ziehe Uhr, Datum, Player oder Songtext mit dem Finger</b> im Bild, um sie zu verschieben. Gesendet wird erst mit „An TV senden“ unten.</p>
+        <p class="pvnote">So sieht es auf dem Fernseher aus. <b>Ziehe Uhr, Datum, Kacheln, Player oder Songtext mit dem Finger</b> im Bild, um sie zu verschieben. An der <b>Ecke unten rechts</b> von Uhr, Datum und Widgets ziehst du die Größe (bei der Uhr nach rechts = breiter). Gesendet wird erst mit „An TV senden“ unten.</p>
         <div class="row">
           <button class="btn ghost sm" id="pvReset" type="button">Uhr &amp; Datum zurücksetzen</button>
         </div>
@@ -177,6 +180,11 @@
           <button data-seconds="off" type="button">Ohne Sekunden</button>
           <button data-seconds="on" type="button">Mit Sekunden</button>
         </div>
+        <div class="fieldlabel mtl">Uhr &amp; Datum</div>
+        <div class="seg" id="joinseg" aria-label="Uhr und Datum">
+          <button data-join="separate" type="button">Getrennt</button>
+          <button data-join="joined" type="button">Zusammen (ein Block)</button>
+        </div>
         <h2 class="mt">Datum</h2>
         <div class="seg" id="dateseg">
           <button data-date="off" type="button">Aus</button>
@@ -185,7 +193,7 @@
           <button data-date="num" type="button">Zahlen</button>
         </div>
         <p class="hint" id="clock-preview" aria-live="polite"></p>
-        <p class="hint"><b>Verschieben:</b> Ziehe Uhr oder Datum oben im Vorschau-Bild mit dem Finger. <b>Größe:</b> mit den Reglern über dem Bild. Uhrzeit und Datum stellt der TV selbst – sie laufen also immer richtig, auch ohne Internet.</p>
+        <p class="hint"><b>Verschieben:</b> Ziehe Uhr oder Datum oben im Vorschau-Bild mit dem Finger. <b>Größe und Form:</b> Ecke unten rechts ziehen oder die Regler über dem Bild (Uhr-Breite macht die Uhr länglich). <b>Zusammen:</b> Datum steht dann mit festem Abstand mittig unter der Uhr und wandert mit ihr; ein Fingerzug verschiebt den ganzen Block. Uhrzeit und Datum stellt der TV selbst – sie laufen also immer richtig, auch ohne Internet.</p>
       </section>
 
       <section class="glass card" id="musicCard">
@@ -344,7 +352,9 @@
           <button data-size="s" type="button">Klein</button>
           <button data-size="m" type="button">Mittel</button>
           <button data-size="l" type="button">Groß</button>
+          <button data-size="xl" type="button">Riesig</button>
         </div>
+        <p class="hint">Riesig zeigt auf dem TV eine große Kachel pro Bild; mit ◀ ▶ scrollst du durch die anderen Apps. Die Kacheln verschiebst du im Vorschau-Bild mit dem Finger oder mit den Reglern „Kacheln seitlich / höher / tiefer“.</p>
         <div class="fieldlabel mtl">Ausrichtung</div>
         <div class="seg" id="tilealignseg">
           <button data-align="left" type="button">Links</button>

@@ -1,6 +1,6 @@
 # Prüfung & Testliste
 
-Stand: Version 3.0.1 (24.12.2026), RoomDeck Studio 4.1.0, RoomDeck TV 3.0.1, RoomDeck Music 1.3.1. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 3.0.2 (25.12.2026), RoomDeck Studio 4.2.0, RoomDeck TV 3.0.2, RoomDeck Music 1.3.2. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
 
 ## Was automatisch geprüft wurde
 
@@ -18,6 +18,25 @@ Stand: Version 3.0.1 (24.12.2026), RoomDeck Studio 4.1.0, RoomDeck TV 3.0.1, Roo
 | Veröffentlichung | Release-APK heruntergeladen, SHA-256 mit lokalem Build verglichen | identisch |
 
 Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen. 1.1.0 ändert an RoomDeck nur die Versionsnummer; der Inhalt der Oberfläche ist der von 1.0.9.
+
+### RoomDeck Studio 4.2.0, RoomDeck TV 3.0.2 & RoomDeck Music 1.3.2 (Release 3.0.2)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Musik 1.3.2 | `music/tests/test-core.js`; `music/tests/test-ui.js` (ungeänderte App-Logik, nur WGT neu verpackt) | 43 passed, 0 failed; 123 passed, 0 failed |
+| Studio 4.2.0 | `scratch/test.js` (Playwright, 390 × 844 @2x): Zieh-Ecke der Uhr ändert Größe und Breite (`clockScale`, `clockStretch`), Uhr-Breite-Regler, **Zusammen** setzt das Datum mittig unter die Uhr (Abstand ~34 × Uhrgröße) und blendet den Datum-Griff aus, Ziehen des Datums bewegt den ganzen Block, zurück auf **Getrennt**; Kacheln-Gruppe im Vorschau-Bild ziehen sowie Regler „Kacheln seitlich / höher / tiefer“, Größe **Riesig** (`tileSize: xl`); alte Prüfungen weiter grün | im Gesamtlauf enthalten |
+| RoomDeck TV 3.0.2 | `scratch/test.js` (Playwright, 1920 × 1080): Uhr mit `scale(1.2) scaleX(1.4)`, Datum mittig darunter (Abstand ~41 px), `.tiles.ts-xl` mit 600-px-Kacheln, freie Position `left: 96 + tileX`, `bottom: 126 + tileY`, Zeile rutscht mit ◀ ▶ (`translateX(±644px)`), Fokus folgt; Junk-Werte weiter geklemmt (unbekannte Größe → `ts-m`) | im Gesamtlauf enthalten |
+| Gesamt | `scratch/test.js`: 146 Browser-Prüfungen (Studio + TV) | `146/146 PASS` |
+| Builds | `RoomDeck-Music-1.3.2.apk` (378 446 B, `06136e18…`), `RoomDeck-Music-TV-1.3.2.wgt` (154 131 B, `38fc95e5…`), `RoomDeck-Studio-4.2.0.apk` (284 312 B, `4af324ba…`), `RoomDeck-TV-3.0.2.wgt` (119 455 B, `b52d2475…`), `RoomDeck-3.0.0.apk` unverändert | signiert (v2/v3, `1ac986fe…f019b66`), Badging: Musik 1.3.2 / versionCode 6, Studio 4.2.0 / versionCode 10; WGTs mit `config.xml` 1.3.2 bzw. 3.0.2, Paket-IDs `roomdeck.musictv` / `roomdeck.tv` (klein), Rechte: Musik-TV nur `internet`, TV `internet`, `application.launch`, `tv.window` |
+| Angesehen | Screenshots `shots/fix420-tv-joined.png` (Uhr länglich + Datum zusammen + Riesig-Kacheln), `fix420-tv-xl-next.png` (nach ▶: PS5 im Fokus, Zeile gerutscht), `fix420-studio-preview.png`, `fix420-studio-card.png` | wie erwartet |
+
+**Nicht geprüft (3.0.2):** echte Geräte. Ob die neue Paket-ID und die reduzierten Rechte den Apps2Samsung-Fehler `install failed[118]` beheben, ist **offen** – die Ursache von 118 lässt sich ohne den TV nicht feststellen (Apps2Samsung nennt für 118 einen Paket-ID-/Konfigurationskonflikt; Tizen nennt u. a. Speicher, Zertifikat oder Manifest als Grund). Die Bedienung der neuen Kachel-Größe mit der Fernbedienung ist nur mit Tastatur-Ereignissen im Browser geprüft.
+
+**Zusatz-Testliste 3.0.2 am echten Gerät:**
+
+1. `RoomDeck-TV-3.0.2.wgt` in Apps2Samsung installieren. Klappt es weiter nicht (`install failed[118]`): Schritte in der README unter „Wenn Apps2Samsung install failed[118] meldet“ der Reihe nach testen und notieren, welcher Schritt geholfen hat.
+2. In Studio Uhr-Breite auf 150 % stellen, „Zusammen“ wählen → am TV muss die Uhr breiter sein und das Datum mittig mit festem Abstand darunter stehen.
+3. Kachel-Größe „Riesig“ wählen, Design senden → auf dem TV mit ◀ ▶ durch die Apps blättern; die Zeile muss ruhig zur nächsten Kachel rutschen.
 
 ### RoomDeck Studio 4.1.0, RoomDeck TV 3.0.1 & RoomDeck Music 1.3.1 (Release 3.0.1)
 

@@ -517,3 +517,16 @@ input[type="text"]:focus { border-color: rgba(157,183,255,.7); background: rgba(
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* 4.2.0: clock/date size + shape grips, joined clock+date block, tile size xl and free tile position */
+.pv-clock, .pv-date { z-index: 2; }
+.pv-tiles { z-index: 1; pointer-events: auto; cursor: grab; touch-action: none; }
+.pv-tiles.drag { cursor: grabbing; }
+.pv-music { z-index: 3; }
+.pv-clock .pv-rsz.pv-rsz-sm { width: 150px; height: 110px; right: -24px; bottom: -34px; }
+.pv-date .pv-rsz.pv-rsz-sm { width: 110px; height: 80px; right: -56px; bottom: -30px; }
+.pv-rsz-sm::after { right: 24px; bottom: 24px; width: 40px; height: 40px; border-right-width: 8px; border-bottom-width: 8px; }
+.pv-stage.joined .pv-date .pv-rsz { display: none; }
+.pv-tiles.ts-xl { flex-wrap: nowrap; overflow: hidden; align-items: flex-end; }
+.pv-tiles.ts-xl .pv-tile { flex: 0 0 auto; width: 600px; padding: 96px 28px 40px; border-radius: 84px; margin: 0 44px 0 0; }
+.pv-tiles.ts-xl .pv-label { font-size: 54px; margin-top: 96px; }

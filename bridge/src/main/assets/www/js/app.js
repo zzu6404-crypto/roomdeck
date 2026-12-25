@@ -32,10 +32,10 @@
 
   var DEFAULT_DESIGN = {
     v: 2, bg: 'preset:aurora', dim: 'off',
-    clock: 'on', clockX: 96, clockY: 62, clockScale: 1,
+    clock: 'on', clockX: 96, clockY: 62, clockScale: 1, clockStretch: 1, clockDate: 'separate',
     time: '24', seconds: 'off', ink: 'white',
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
-    tileSize: 'm', tileAlign: 'left', hideCode: false,
+    tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
     music: DEFAULT_MUSIC,
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
@@ -97,7 +97,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '4.1.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '4.2.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {},
@@ -251,6 +251,8 @@
     }
     d.clockX = Math.round(clampNum(raw.clockX, -300, 2200, 96));
     d.clockY = Math.round(clampNum(raw.clockY, -200, 1300, 62));
+    d.clockStretch = Math.round(clampNum(raw.clockStretch, 0.6, 2, 1) * 100) / 100;
+    if (raw.clockDate === 'joined') d.clockDate = 'joined';
     if (raw.time === '12') d.time = '12';
     if (raw.seconds === 'on') d.seconds = 'on';
     if (INKS.indexOf(String(raw.ink || '')) >= 0) d.ink = String(raw.ink);
@@ -258,8 +260,10 @@
     d.dateX = Math.round(clampNum(raw.dateX, -300, 2200, d.clockX));
     d.dateY = Math.round(clampNum(raw.dateY, -200, 1300, d.clockY + Math.round(178 * d.clockScale)));
     d.dateScale = Math.round(clampNum(raw.dateScale, 0.4, 2.5, 1) * 100) / 100;
-    if (raw.tileSize === 's' || raw.tileSize === 'l') d.tileSize = raw.tileSize;
+    if (raw.tileSize === 's' || raw.tileSize === 'l' || raw.tileSize === 'xl') d.tileSize = raw.tileSize;
     if (raw.tileAlign === 'center') d.tileAlign = 'center';
+    d.tileX = Math.round(clampNum(raw.tileX, -200, 300, 0));
+    d.tileY = Math.round(clampNum(raw.tileY, -100, 400, 0));
     d.hideCode = (raw.hideCode === true || raw.hideCode === 'on' || raw.hideCode === 1);
     for (var i = 0; i < raw.tiles.length && d.tiles.length < 9; i++) {
       var t = raw.tiles[i] || {};
@@ -469,7 +473,7 @@
     $('pvTimeText').textContent = f.time;
     $('pvAmpm').textContent = f.ampm;
     $('pvAmpm').style.display = f.ampm ? 'inline-block' : 'none';
-    $('pvDate').textContent = f.date;
+    $('pvDateText').textContent = f.date;
   }
 
   // ------------------------------------------------------------------ music widgets in the preview (same look as RoomDeck TV 3.0)
@@ -657,6 +661,30 @@
     centerPreviewLyrics();
   }
 
+  /* 4.2.0: clock/date layout – clock can be stretched (scaleX), date can join the clock as one block. */
+  function layoutPreviewCD() {
+    var cw = $('pvClock'), dw = $('pvDate');
+    cw.style.left = design.clockX + 'px';
+    cw.style.top = design.clockY + 'px';
+    cw.style.webkitTransform = 'scale(' + design.clockScale + ') scaleX(' + design.clockStretch + ')';
+    cw.style.transform = cw.style.webkitTransform;
+    if (design.clockDate === 'joined' && design.clock !== 'off' && design.date !== 'off') {
+      var dsc = Math.round(design.dateScale * design.clockScale * 1000) / 1000;
+      dw.style.webkitTransform = 'scale(' + dsc + ')';
+      dw.style.transform = dw.style.webkitTransform;
+      var cww = cw.offsetWidth, cwh = cw.offsetHeight, dww = dw.offsetWidth;
+      var x = Math.round(design.clockX + (cww * design.clockScale * design.clockStretch - dww * dsc) / 2);
+      var y = Math.round(design.clockY + cwh * design.clockScale + 34 * design.clockScale);
+      dw.style.left = x + 'px';
+      dw.style.top = y + 'px';
+    } else {
+      dw.style.left = design.dateX + 'px';
+      dw.style.top = design.dateY + 'px';
+      dw.style.webkitTransform = 'scale(' + design.dateScale + ')';
+      dw.style.transform = dw.style.webkitTransform;
+    }
+  }
+
   function renderPreview() {
     if (!design || !$('pvStage')) return;
     pvFit();
@@ -675,29 +703,29 @@
     $('pvDim').className = 'pv-dim' + (design.dim === 'soft' ? ' soft' : (design.dim === 'strong' ? ' strong' : ''));
     var cw = $('pvClock'), dw = $('pvDate');
     cw.className = 'pv-w pv-clock ink-' + design.ink + (design.clock === 'off' ? ' off' : '');
-    cw.style.left = design.clockX + 'px';
-    cw.style.top = design.clockY + 'px';
-    cw.style.webkitTransform = 'scale(' + design.clockScale + ')';
-    cw.style.transform = 'scale(' + design.clockScale + ')';
     dw.className = 'pv-w pv-date ink-' + design.ink + (design.date === 'off' ? ' off' : '');
-    dw.style.left = design.dateX + 'px';
-    dw.style.top = design.dateY + 'px';
-    dw.style.webkitTransform = 'scale(' + design.dateScale + ')';
-    dw.style.transform = 'scale(' + design.dateScale + ')';
+    $('pvStage').className = 'pv-stage' + (design.clockDate === 'joined' ? ' joined' : '');
+    renderPreviewClock();
+    layoutPreviewCD();
     $('pvCode').className = 'pv-code' + (design.hideCode ? ' off' : '');
     $('pvCodeText').textContent = String((ST && ST.tvCode) || 'K7M2QX').toUpperCase();
     renderPreviewMusic();
-    var px = design.tileSize === 's' ? 100 : (design.tileSize === 'l' ? 149 : 124);
+    var px = design.tileSize === 's' ? 100 : (design.tileSize === 'l' ? 149 : (design.tileSize === 'xl' ? 320 : 124));
     var html = '';
     for (var i = 0; i < design.tiles.length; i++) {
       var t = design.tiles[i];
       html += '<div class="pv-tile">' + iconBoxHtml(t, px) + '<span class="pv-label">' + esc(t.label) + '</span></div>';
     }
     $('pvTiles').className = 'pv-tiles ts-' + design.tileSize + ' align-' + design.tileAlign;
+    $('pvTiles').style.left = (96 + design.tileX) + 'px';
+    $('pvTiles').style.bottom = (126 + design.tileY) + 'px';
     $('pvTiles').innerHTML = html;
     $('pvClockSize').value = Math.round(design.clockScale * 100);
     $('pvDateSize').value = Math.round(design.dateScale * 100);
-    renderPreviewClock();
+    $('pvClockStretch').value = Math.round(design.clockStretch * 100);
+    $('pvTileX').value = design.tileX;
+    $('pvTileY').value = design.tileY;
+    layoutPreviewCD();
   }
 
   // Drag clock/date/music widgets in the preview (pointer events, with mouse/touch fallback for older WebViews)
@@ -713,11 +741,12 @@
     var kind = el.getAttribute('data-drag');
     if (!kind || !design) return;
     if (el.classList.contains('off')) { toast(PV_OFF_MSG[kind] || 'Dieses Element ist aus.'); return; }
+    if (kind === 'date' && design.clockDate === 'joined') { kind = 'clock'; el = $('pvClock'); }
     var s = pvScale();
     if (!(s > 0)) s = 1;
     var music = (kind === 'player' || kind === 'lyrics');
-    var ox = music ? design.music[kind].x : design[kind + 'X'];
-    var oy = music ? design.music[kind].y : design[kind + 'Y'];
+    var ox = music ? design.music[kind].x : (kind === 'tiles' ? design.tileX : design[kind + 'X']);
+    var oy = music ? design.music[kind].y : (kind === 'tiles' ? design.tileY : design[kind + 'Y']);
     pvDrag = { kind: kind, el: el, sx: x, sy: y, ox: ox, oy: oy, s: s, moved: false };
     el.classList.add('drag');
   }
@@ -725,12 +754,20 @@
   function pvDown(el, e) {
     var t = e && e.target;
     var rz = (t && t.closest) ? t.closest('.pv-rsz') : null;
-    if (rz && design && el.classList.contains('pv-music')) {
+    if (rz && design) {
       var kind = rz.getAttribute('data-rsz');
-      if (!kind || !design.music[kind]) return;
+      if (!kind) return;
       if (el.classList.contains('off')) { toast(PV_OFF_MSG[kind] || 'Dieses Element ist aus.'); return; }
       var s = pvScale();
       if (!(s > 0)) s = 1;
+      if (kind === 'clock' || kind === 'date') {
+        pvDrag = { size: true, kind: kind, el: el, sx: e.clientX, sy: e.clientY,
+          oscale: kind === 'clock' ? design.clockScale : design.dateScale,
+          ostretch: kind === 'clock' ? design.clockStretch : 1, s: s, moved: false };
+        el.classList.add('drag');
+        return;
+      }
+      if (!design.music[kind]) return;
       pvDrag = { size: true, kind: kind, el: el, sx: e.clientX, sy: e.clientY, ow: design.music[kind].w, oh: design.music[kind].h, s: s, moved: false };
       el.classList.add('drag');
       return;
@@ -741,6 +778,22 @@
     if (!pvDrag) return;
     var dx = (x - pvDrag.sx) / pvDrag.s, dy = (y - pvDrag.sy) / pvDrag.s;
     if (Math.abs(dx) + Math.abs(dy) > 2) pvDrag.moved = true;
+    if (pvDrag.size && (pvDrag.kind === 'clock' || pvDrag.kind === 'date')) {
+      if (pvDrag.kind === 'clock') {
+        design.clock = 'on';
+        design.clockScale = Math.round(clampNum(pvDrag.oscale * (1 + dy / 260), 0.35, 3, pvDrag.oscale) * 100) / 100;
+        design.clockStretch = Math.round(clampNum(pvDrag.ostretch * (1 + dx / 420), 0.6, 2, pvDrag.ostretch) * 100) / 100;
+      } else {
+        if (design.date === 'off') design.date = 'short';
+        design.dateScale = Math.round(clampNum(pvDrag.oscale * (1 + dy / 180), 0.4, 2.5, pvDrag.oscale) * 100) / 100;
+      }
+      renderPreviewClock();
+      layoutPreviewCD();
+      $('pvClockSize').value = Math.round(design.clockScale * 100);
+      $('pvDateSize').value = Math.round(design.dateScale * 100);
+      $('pvClockStretch').value = Math.round(design.clockStretch * 100);
+      return;
+    }
     if (pvDrag.size) {
       var k = pvDrag.kind, lim = PV_MUSIC_MIN[k], mx = PV_MUSIC_MAX[k];
       var nw = Math.round(clampNum(pvDrag.ow + dx, lim.w, mx.w, pvDrag.ow));
@@ -753,12 +806,27 @@
     }
     var nx = Math.round(clampNum(pvDrag.ox + dx, -300, 2200, pvDrag.ox));
     var ny = Math.round(clampNum(pvDrag.oy + dy, -200, 1300, pvDrag.oy));
+    if (pvDrag.kind === 'tiles') {
+      var tx = Math.round(clampNum(pvDrag.ox + dx, -200, 300, pvDrag.ox));
+      var ty = Math.round(clampNum(pvDrag.oy - dy, -100, 400, pvDrag.oy));
+      design.tileX = tx; design.tileY = ty;
+      pvDrag.el.style.left = (96 + tx) + 'px';
+      pvDrag.el.style.bottom = (126 + ty) + 'px';
+      $('pvTileX').value = tx;
+      $('pvTileY').value = ty;
+      return;
+    }
     if (pvDrag.kind === 'player' || pvDrag.kind === 'lyrics') {
       design.music[pvDrag.kind].x = nx;
       design.music[pvDrag.kind].y = ny;
     } else {
       design[pvDrag.kind + 'X'] = nx;
       design[pvDrag.kind + 'Y'] = ny;
+    }
+    if (pvDrag.kind === 'clock') {
+      renderPreviewClock();
+      layoutPreviewCD();
+      return;
     }
     pvDrag.el.style.left = nx + 'px';
     pvDrag.el.style.top = ny + 'px';
@@ -771,7 +839,7 @@
     if (d.moved) { persistDesign(); if (ST) renderStudio(ST); }
   }
   (function () {
-    var els = [$('pvClock'), $('pvDate'), $('pvPlayer'), $('pvLyrics')];
+    var els = [$('pvClock'), $('pvDate'), $('pvPlayer'), $('pvLyrics'), $('pvTiles')];
     for (var i = 0; i < els.length; i++) {
       (function (el) {
         if (window.PointerEvent) {
@@ -814,9 +882,27 @@
     persistDesign();
     if (ST) renderStudio(ST); else renderPreview();
   });
+  $('pvClockStretch').addEventListener('input', function () {
+    design.clock = 'on';
+    design.clockStretch = Math.round(clampNum(parseFloat(this.value) / 100, 0.6, 2, 1) * 100) / 100;
+    persistDesign();
+    renderPreviewClock();
+    layoutPreviewCD();
+  });
+  $('pvTileX').addEventListener('input', function () {
+    design.tileX = Math.round(clampNum(parseFloat(this.value), -200, 300, 0));
+    persistDesign();
+    renderPreview();
+  });
+  $('pvTileY').addEventListener('input', function () {
+    design.tileY = Math.round(clampNum(parseFloat(this.value), -100, 400, 0));
+    persistDesign();
+    renderPreview();
+  });
   $('pvReset').addEventListener('click', function () {
-    design.clockX = 96; design.clockY = 62; design.clockScale = 1;
+    design.clockX = 96; design.clockY = 62; design.clockScale = 1; design.clockStretch = 1; design.clockDate = 'separate';
     design.dateX = 96; design.dateY = 240; design.dateScale = 1;
+    design.tileX = 0; design.tileY = 0;
     persistDesign();
     if (ST) renderStudio(ST); else renderPreview();
     toast('Uhr und Datum zurückgesetzt.');
@@ -843,6 +929,7 @@
     markSeg('timeseg', 'data-time', design.time);
     markSeg('secseg', 'data-seconds', design.seconds);
     markSeg('dateseg', 'data-date', design.date);
+    markSeg('joinseg', 'data-join', design.clockDate);
     markSeg('dimseg', 'data-dim', design.dim);
     markSeg('inkseg', 'data-ink', design.ink);
     markSeg('tilesizeseg', 'data-size', design.tileSize);
@@ -1151,6 +1238,7 @@
   bindSeg('timeseg', 'data-time', 'time');
   bindSeg('secseg', 'data-seconds', 'seconds');
   bindSeg('dateseg', 'data-date', 'date');
+  bindSeg('joinseg', 'data-join', 'clockDate');
   bindSeg('dimseg', 'data-dim', 'dim');
   bindSeg('inkseg', 'data-ink', 'ink');
   bindSeg('tilesizeseg', 'data-size', 'tileSize');

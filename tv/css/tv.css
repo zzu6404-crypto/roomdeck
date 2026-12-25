@@ -333,3 +333,10 @@ html, body {
   0%, 100% { opacity: .45; -webkit-transform: scale(.72); transform: scale(.72); }
   40% { opacity: 1; -webkit-transform: scale(1.12); transform: scale(1.12); }
 }
+
+/* 3.0.2: tile size xl (one big tile per screen; the row slides with left/right) */
+.tiles.ts-xl { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; overflow: hidden; }
+.tiles.ts-xl .tile { -webkit-flex: 0 0 auto; flex: 0 0 auto; width: 600px; padding: 100px 28px 44px; border-radius: 84px; margin: 0 44px 0 0; }
+.tiles.ts-xl .ic { -webkit-transform: scale(2.5); transform: scale(2.5); margin: 0 auto; }
+.tiles.ts-xl .tile .label { font-size: 54px; margin-top: 100px; }
+.tiles.ts-xl.align-center { -webkit-justify-content: flex-start; justify-content: flex-start; }

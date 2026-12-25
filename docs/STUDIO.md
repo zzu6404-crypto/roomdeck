@@ -1,6 +1,6 @@
-# RoomDeck Studio 4.1.0 & RoomDeck TV 3.0.1
+# RoomDeck Studio 4.2.0 & RoomDeck TV 3.0.2
 
-Stand: 24.12.2026. Release 3.0.1 (Musik-Widgets: größter Bereich, freie Größe, Songtext-Sync).
+Stand: 25.12.2026. Release 3.0.2 (Musik-Widgets: größter Bereich, freie Größe, Songtext-Sync).
 
 RoomDeck Studio ist die neue Glas-Version der bisherigen Bridge-App (gleiches Paket `de.roomdeck.bridge`, gleicher Signaturschlüssel, Chat-Code und TV-Verknüpfung bleiben erhalten). RoomDeck TV ist die eigene App für den Samsung-TV (Tizen). Beide gehören zusammen, funktionieren aber auch einzeln.
 
@@ -41,7 +41,7 @@ RoomDeck Studio ist die neue Glas-Version der bisherigen Bridge-App (gleiches Pa
 ## Installieren
 
 1. **RoomDeck Studio 4.0.0** auf dem Handy installieren (`RoomDeck-Studio-4.0.0.apk`). Über RoomDeck Studio 2.x/3.x oder die bisherige RoomDeck Bridge installieren; Paket und Schlüssel sind gleich, die alten Einstellungen bleiben.
-2. **RoomDeck TV 3.0.1** herunterladen (`RoomDeck-TV-3.0.1.wgt`).
+2. **RoomDeck TV 3.0.2** herunterladen (`RoomDeck-TV-3.0.2.wgt`).
 3. Am TV in **Apps2Samsung** „Install a file…“ wählen und die `.wgt` auswählen (oder die Quell-URL in Apps2Samsung eintragen). Apps2Samsung signiert und installiert die App. Meldet der TV „Die installierte Kopie wurde mit einem anderen Zertifikat signiert“, **Entfernen und installieren** tippen (alte Kopie + Daten auf dem TV werden gelöscht), neu installieren und den neuen TV-Code in Studio eintragen; in Apps2Samsung „Immer neues Zertifikat“ ausschalten.
 4. RoomDeck TV auf dem TV öffnen → Code oben rechts. In Studio unten auf **TV-App** tippen, Code eingeben, **Speichern**.
 5. In Studio oben in der **Vorschau** Uhr/Datum zurechtschieben und die Größe mit den Reglern wählen, darunter Stil, Kacheln und TV-Code einstellen → **An TV senden**. Der TV aktualisiert sich in wenigen Sekunden (gleiches WLAN, Studio offen).
@@ -85,3 +85,10 @@ RoomDeck Studio ist die neue Glas-Version der bisherigen Bridge-App (gleiches Pa
 - **Freie Größe:** Breite 300–1920 px, Höhe Player 120–1080 px, Songtext 200–1080 px (vorher 360–1400 / 160–520 bzw. 380–1400 / 240–760). In der Vorschau haben beide Widgets eine Zieh-Ecke unten rechts (`.pv-rsz`), die live Größe und Vorschau ändert und beim Loslassen speichert; die Regler ziehen mit.
 - **Songtext-Sync auf dem TV:** RoomDeck TV 3.0.1 rechnet die Position ab dem lokalen Empfangszeitpunkt hoch und schätzt den Uhren-Versatz Handy↔TV (bester Wert, alle 60 s neu). Eine TV-Uhr, die hinter der Handy-Uhr liegt, hält den Songtext nicht mehr auf der ersten Zeile fest; der Poll-Loop plant den nächsten Abruf vor dem Zeichnen und startet sich über einen Watchdog selbst neu. RoomDeck Music 1.3.1 schickt alle 0,7 s.
 - **Grenzen:** Weiterhin kein Test auf echtem TV/Handy; neue Varianten und der Uhren-Versatz sind in Chromium mit Mock-Handy-Server geprüft (siehe [PRUEFUNG.md](PRUEFUNG.md)).
+
+## Nachtrag 4.2.0 / 3.0.2 (Release 3.0.2)
+
+- **Uhr & Datum:** Beide haben in der Vorschau eine Zieh-Ecke unten rechts (`.pv-rsz[data-rsz="clock|date"]`). Uhr: senkrecht = Größe (40–260 %), waagerecht = Breite (60–200 %, neues Feld `clockStretch`, macht die Uhr länglich). Datum: Größe (50–250 %). Regler über dem Bild: Uhr-Größe, Datum-Größe, Uhr-Breite.
+- **Uhr & Datum zusammen:** Segment `#joinseg` (Design-JSON `clockDate`: `separate` | `joined`). Bei `joined` steht das Datum mittig unter der Uhr: `dateX = clockX + (clockBreite·clockScale·clockStretch − dateBreite·dateScale·clockScale)/2`, `dateY = clockY + clockHöhe·clockScale + 34·clockScale`. Der Datum-Griff wird ausgeblendet; Ziehen des Datums verschiebt den Block (`clockX/clockY`). Die Auflösung passiert auf dem TV in `layoutClockDate()` bei jedem `updateClock()` und `render()`.
+- **Kacheln:** Neue Größe `xl` („Riesig“): Kachel 600 px, Icon 2,5-fach, Label 54 px, eine Kachel pro Bild; der TV schiebt die Reihe per `translateX(−i·644px)` zur fokussierten Kachel (`slideTiles()`). Freie Position: `tileX` (−200…300, `left = 96 + tileX`), `tileY` (−100…400, `bottom = 126 + tileY`); in der Vorschau zieht man die Kachel-Gruppe mit dem Finger (`#pvTiles[data-drag="tiles"]`) oder über die Regler „Kacheln seitlich / höher / tiefer“.
+- **TV-Pakete:** `RoomDeckTV` → `roomdeck.tv` (App-ID `roomdeck.tv.home`), Rechte nur noch `internet`, `application.launch`, `tv.window`; `RoomDeckMusic` → `roomdeck.musictv` (App-ID `roomdeck.musictv.home`), Recht nur `internet`. `required_version="2.4"`. Ziel: Apps2Samsung-Fehler 118 (Paket-ID-/Konfigurationskonflikt) vermeiden. Nicht auf einem TV bestätigt.

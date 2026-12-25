@@ -62,3 +62,12 @@ Stand: 24.12.2026. Kein neues Vorbild; die Korrekturen folgen dem üblichen Play
 - **Songtext-Sync:** Player-Anzeigen rechnen die Position aus der zuletzt empfangenen Meldung und der lokal vergangenen Zeit hoch, nicht aus der Uhr des Absenders. RoomDeck TV schätzt zusätzlich den Versatz Handy-Uhr↔TV-Uhr (bester Messwert, alle 60 s erneuert) – so bleibt die aktive Zeile auch bei falsch gehender TV-Uhr richtig.
 - **Widget-Größen und Hauptbereich:** Wie bei Widgets auf Smartphones wählbar, welcher Bereich dominiert (Kopf mit Cover/Titel, Steuerung oder Fortschritt) und wie groß das Widget ist; Größe per Ziehen an der Ecke oder Regler.
 - **Systemleisten:** Android 15 zeichnet Apps randlos (Edge-to-Edge); Inhalte müssen zwischen Status- und Navigationsleiste liegen (Insets). RoomDeck Studio machte das schon, RoomDeck Music 1.3.1 zieht nach.
+
+
+## Nachtrag 3.0.2: Uhr-Form, ein Uhr-Datum-Block, große Kacheln
+
+Stand: 25.12.2026. Kein neues Vorbild; bekannte Muster:
+
+- **Uhr streckbar und mit dem Datum als ein Block:** Wie bei Widgets auf Smartphones lässt sich die Uhr in der Breite ziehen (länglich) und mit dem Datum zu einer Einheit verbinden, bei der der Abstand proportional bleibt (iOS-Sperrbildschirm: Uhr oben, Datum direkt darunter, zusammen zentriert).
+- **Eine große App-Kachel pro Bild, mit Pfeilen weiterblättern:** Wie auf Apple TV (tvOS) und Android TV: Der Fokus wandert, die Reihe schiebt sich mit.
+- **Installationsfehler 118:** Apps2Samsung beschreibt `[118]` als Paket-ID-/Konfigurationskonflikt; Samsung nennt u. a. Speicher, Zertifikat, Manifest und eingeschränkte Rechte. Deshalb: kleingeschriebene Paket-ID und nur öffentliche Rechte.
