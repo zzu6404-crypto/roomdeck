@@ -412,3 +412,108 @@ html, body {
 .w-lyrics.expanded .lp-line { font-size: 72px !important; line-height: 1.22; }
 .w-lyrics.expanded .lp-exp { right: 44px; bottom: 36px; font-size: 28px; padding: 14px 24px 14px 18px; }
 .w-lyrics.expanded .lp-exp svg { width: 34px; height: 34px; }
+
+
+/* 3.5.0: clock looks (faces, card, pill, accent line) and saved looks menu */
+.w-clock.cf-thin .time { font-weight: 200; letter-spacing: -5px; }
+.w-clock.cf-black .time { font-weight: 900; letter-spacing: -6px; }
+.w-clock.cf-slant .time { font-style: italic; font-weight: 700; letter-spacing: -4px; }
+.w-clock.look-card { padding: 28px 44px 24px 40px; border-radius: 34px; border: 2px solid rgba(255,255,255,.24); border-bottom: 5px solid rgba(255,255,255,.5);
+  background: linear-gradient(155deg, rgba(22,28,44,.62), rgba(22,28,44,.40)); box-shadow: 0 26px 70px rgba(0,0,0,.32), inset 0 2px 0 rgba(255,255,255,.28); text-shadow: 0 6px 26px rgba(0,0,0,.35); }
+.w-clock.look-card.noshade { text-shadow: none; }
+.w-date.look-card { display: none; }
+.w-clock.look-card .time { font-size: 112px; line-height: 1; letter-spacing: -3px !important; }
+.w-clock.look-card .ampm { display: inline-block; font-size: 30px; margin-left: 4px; vertical-align: top; }
+.w-clock.look-card .cc-date { display: block; margin-top: 10px; font-size: 28px; font-weight: 600; letter-spacing: .2px; opacity: .92; font-family: "SamsungOne", "SamsungOneUI", "Inter", "Helvetica Neue", Arial, sans-serif; }
+.w-clock.look-card .cc-date:empty { display: none; }
+.w-clock.look-card.ac-mint { border-bottom-color: #9cffd6; } .w-clock.look-card.ac-blue { border-bottom-color: #8fb8ff; }
+.w-clock.look-card.ac-pink { border-bottom-color: #ff9ecb; } .w-clock.look-card.ac-amber { border-bottom-color: #ffd58a; }
+.w-clock.look-card.ac-violet { border-bottom-color: #c7adff; } .w-clock.look-card.ac-red { border-bottom-color: #ff9b8f; }
+.w-clock.look-card.ac-cyan { border-bottom-color: #7fe7f5; } .w-clock.look-card.ac-lime { border-bottom-color: #c8f57a; }
+.w-clock.look-card.ac-orange { border-bottom-color: #ffb37a; } .w-clock.look-card.ac-white { border-bottom-color: #ffffff; }
+.w-clock.look-card.cardoff-on .cc-date { display: none; margin-top: 0; }
+.w-clock.look-pill { padding: 6px 34px 8px; border-radius: 999px; border: 2px solid rgba(255,255,255,.2); background: linear-gradient(150deg, rgba(22,28,44,.42), rgba(22,28,44,.24)); box-shadow: inset 0 2px 0 rgba(255,255,255,.22), 0 16px 40px rgba(0,0,0,.26); }
+.w-clock.look-pill .time { font-size: 126px; }
+.w-date.look-pill { display: none; }
+.w-clock.look-pill .ampm { display: inline-block; font-size: 32px; margin-left: 6px; vertical-align: top; }
+.w-clock.look-pill .cc-date { display: inline-block; margin-left: 18px; font-size: 26px; font-weight: 600; opacity: .9; vertical-align: middle; }
+.w-clock.look-glass { padding: 6px 26px 8px; border-radius: 26px; background: linear-gradient(160deg, rgba(255,255,255,.18), rgba(255,255,255,.06)); border: 2px solid rgba(255,255,255,.2); box-shadow: inset 0 2px 0 rgba(255,255,255,.24); }
+.w-clock.look-glass .cc-date { display: block; font-size: 24px; font-weight: 600; opacity: .9; margin-top: 2px; }
+.w-clock.look-glass.cardoff-on .cc-date { display: none; }
+.w-date.look-pill, .w-date.look-card { display: none !important; }
+.w-clock .cc-date { display: none; }
+#time::after { content: ""; }
+
+/* saved looks menu (OK on the clock chip is not possible; sent from Studio) */
+.looks-menu { position: absolute; left: 50%; top: 50%; width: 1180px; margin-left: -590px; margin-top: -300px; padding: 34px 40px 30px; border-radius: 40px; border: 2px solid rgba(255,255,255,.24);
+  background: linear-gradient(155deg, rgba(20,26,44,.86), rgba(12,16,30,.9)); box-shadow: 0 40px 120px rgba(0,0,0,.5); display: none; z-index: 40; }
+.looks-menu.on { display: block; }
+.looks-menu h3 { margin: 0 0 4px; font-size: 34px; font-weight: 700; }
+.looks-menu p { margin: 0 0 18px; font-size: 22px; opacity: .7; }
+.looks-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: -8px; }
+.looks-chip { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin: 8px; padding: 16px 26px; border-radius: 999px; font-size: 26px; font-weight: 600; color: #fff;
+  background: rgba(255,255,255,.10); border: 2px solid rgba(255,255,255,.22); }
+.looks-chip.on { background: rgba(156,255,143,.2); border-color: #9cff8f; }
+.looks-chip.focused { box-shadow: 0 0 0 4px rgba(255,255,255,.75); }
+.looks-empty { font-size: 24px; opacity: .7; padding: 8px 8px 0; }
+
+/* 3.6.0: Apple-TV-inspired options – clock looks tv / neon / outline, wide face, Apple-TV tiles, icon shape + size */
+.w-clock.cf-wide { font-weight: 600; }
+.w-clock.cf-wide .time { letter-spacing: 7px !important; }
+.w-clock.look-tv { padding: 30px 42px 26px 40px; border-radius: 56px; border: 2px solid rgba(255,255,255,.22); border-bottom: 5px solid rgba(255,255,255,.5);
+  background: linear-gradient(160deg, rgba(46,52,68,.80), rgba(13,16,25,.74)); box-shadow: 0 30px 80px rgba(0,0,0,.42), inset 0 2px 0 rgba(255,255,255,.30); }
+.w-clock.look-tv.noshade { text-shadow: none; }
+.w-clock.look-tv .time { font-size: 116px; line-height: 1; letter-spacing: -3px !important; }
+.w-clock.look-tv .ampm { display: inline-block; font-size: 30px; margin-left: 4px; vertical-align: top; }
+.w-clock.look-tv .cc-date { display: block; margin-top: 8px; font-size: 28px; font-weight: 600; letter-spacing: .2px; opacity: .92; font-family: "SamsungOne", "SamsungOneUI", "Inter", "Helvetica Neue", Arial, sans-serif; }
+.w-clock.look-tv .cc-date:empty { display: none; }
+.w-date.look-tv { display: none !important; }
+.w-clock.look-tv.cardoff-on .cc-date { display: none; margin-top: 0; }
+.w-clock.look-tv.ac-mint { border-bottom-color: #9cffd6; }
+.w-clock.look-tv.ac-blue { border-bottom-color: #8fb8ff; }
+.w-clock.look-tv.ac-pink { border-bottom-color: #ff9ecb; }
+.w-clock.look-tv.ac-amber { border-bottom-color: #ffd58a; }
+.w-clock.look-tv.ac-violet { border-bottom-color: #c7adff; }
+.w-clock.look-tv.ac-red { border-bottom-color: #ff9b8f; }
+.w-clock.look-tv.ac-cyan { border-bottom-color: #7fe7f5; }
+.w-clock.look-tv.ac-lime { border-bottom-color: #c8f57a; }
+.w-clock.look-tv.ac-orange { border-bottom-color: #ffb37a; }
+.w-clock.look-tv.ac-white { border-bottom-color: #ffffff; }
+.w-clock.look-neon { text-shadow: 0 0 24px currentColor, 0 0 64px currentColor; }
+.w-clock.look-neon.noshade { text-shadow: 0 0 22px currentColor, 0 0 54px currentColor; }
+.w-clock.look-neon.ac-mint { color: #9cffd6; }
+.w-clock.look-neon.ac-blue { color: #8fb8ff; }
+.w-clock.look-neon.ac-pink { color: #ff9ecb; }
+.w-clock.look-neon.ac-amber { color: #ffd58a; }
+.w-clock.look-neon.ac-violet { color: #c7adff; }
+.w-clock.look-neon.ac-red { color: #ff9b8f; }
+.w-clock.look-neon.ac-cyan { color: #7fe7f5; }
+.w-clock.look-neon.ac-lime { color: #c8f57a; }
+.w-clock.look-neon.ac-orange { color: #ffb37a; }
+.w-clock.look-neon.ac-white { color: #ffffff; }
+.w-clock.look-outline .time { color: transparent; -webkit-text-stroke: 3px #fff; text-shadow: none !important; }
+.w-clock.look-outline .ampm, .w-clock.look-outline .cc-date { color: transparent; -webkit-text-stroke: 1.5px #fff; text-shadow: none !important; }
+.w-clock.look-outline.ac-mint .time, .w-clock.look-outline.ac-mint .ampm, .w-clock.look-outline.ac-mint .cc-date { -webkit-text-stroke-color: #9cffd6; }
+.w-clock.look-outline.ac-blue .time, .w-clock.look-outline.ac-blue .ampm, .w-clock.look-outline.ac-blue .cc-date { -webkit-text-stroke-color: #8fb8ff; }
+.w-clock.look-outline.ac-pink .time, .w-clock.look-outline.ac-pink .ampm, .w-clock.look-outline.ac-pink .cc-date { -webkit-text-stroke-color: #ff9ecb; }
+.w-clock.look-outline.ac-amber .time, .w-clock.look-outline.ac-amber .ampm, .w-clock.look-outline.ac-amber .cc-date { -webkit-text-stroke-color: #ffd58a; }
+.w-clock.look-outline.ac-violet .time, .w-clock.look-outline.ac-violet .ampm, .w-clock.look-outline.ac-violet .cc-date { -webkit-text-stroke-color: #c7adff; }
+.w-clock.look-outline.ac-red .time, .w-clock.look-outline.ac-red .ampm, .w-clock.look-outline.ac-red .cc-date { -webkit-text-stroke-color: #ff9b8f; }
+.w-clock.look-outline.ac-cyan .time, .w-clock.look-outline.ac-cyan .ampm, .w-clock.look-outline.ac-cyan .cc-date { -webkit-text-stroke-color: #7fe7f5; }
+.w-clock.look-outline.ac-lime .time, .w-clock.look-outline.ac-lime .ampm, .w-clock.look-outline.ac-lime .cc-date { -webkit-text-stroke-color: #c8f57a; }
+.w-clock.look-outline.ac-orange .time, .w-clock.look-outline.ac-orange .ampm, .w-clock.look-outline.ac-orange .cc-date { -webkit-text-stroke-color: #ffb37a; }
+.w-clock.look-outline.ac-white .time, .w-clock.look-outline.ac-white .ampm, .w-clock.look-outline.ac-white .cc-date { -webkit-text-stroke-color: #ffffff; }
+.tiles.tint-tv .tile { background: transparent; border-color: transparent; box-shadow: none; }
+.tiles.tint-tv .tile.focused { background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.32); box-shadow: 0 26px 70px rgba(0,0,0,.42), 0 0 0 6px rgba(255,255,255,.14); }
+.tiles.tint-tv .ic { width: 152px; height: 152px; border-radius: 36px; line-height: 148px; box-shadow: 0 18px 42px rgba(0,0,0,.48), inset 0 2px 0 rgba(255,255,255,.25); }
+.tiles.tint-tv .tile .label { margin-top: 18px; font-size: 28px; font-weight: 500; }
+.tiles.ics-circle .ic { border-radius: 50%; }
+.tiles.ics-square .ic { border-radius: 12px; }
+.tiles.icsz-s .ic { -webkit-transform: scale(.8); transform: scale(.8); margin: -12px auto -13px; }
+.tiles.icsz-l .ic { -webkit-transform: scale(1.2); transform: scale(1.2); margin: -12px auto -12px; }
+.tiles.ts-s.icsz-s .ic { -webkit-transform: scale(.64); transform: scale(.64); }
+.tiles.ts-s.icsz-l .ic { -webkit-transform: scale(.96); transform: scale(.96); }
+.tiles.ts-l.icsz-s .ic { -webkit-transform: scale(.96); transform: scale(.96); }
+.tiles.ts-l.icsz-l .ic { -webkit-transform: scale(1.44); transform: scale(1.44); }
+.tiles.ts-xl.icsz-s .ic { -webkit-transform: scale(2); transform: scale(2); margin: 0 auto; }
+.tiles.ts-xl.icsz-l .ic { -webkit-transform: scale(3); transform: scale(3); margin: 0 auto; }

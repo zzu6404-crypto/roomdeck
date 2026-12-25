@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.4.0 – Glass start screen for Samsung TVs (Tizen) and Roku TVs (TCL etc., tv/config-roku.xml).
+/* RoomDeck TV 3.6.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -22,12 +22,10 @@
  *   ArchiveTune app hosts on the phone (WebSocket ws://host:port/together, ArchiveTune's own
  *   protocol) and shows the RoomDeck player + lyrics widgets for what ArchiveTune plays; lyrics
  *   come from LRCLIB. Back closes the ArchiveTune view
- * - 3.4.0: same file also builds as a Roku TV channel (tv/config-roku.xml + roku/ host): on a Roku the
- *   state lives in fixdata (no localStorage), OK on an app tile asks the Roku host to open the entry
- *   in the Roku's own app list (a channel cannot start another channel), Back goes to the Roku home
- * - 3.4.0: tiles kind "app" may carry an optional "app2" (Android/Tizen id) and "rid" (Roku channel
- *   id, taken from the Roku's own installed-app snapshot at build time): "app" = Tizen, "app2" = Android,
- *   "rid" = Roku. Old designs without app2/rid stay valid
+ * - 3.4.0: the Roku TV has its own native channel (roomdeck/roku/, BrightScript/SceneGraph) and does
+ *   not use this file. Tiles kind "app" may carry an optional "app2" (Android id) and "rid" (Roku
+ *   channel id, from the Roku's own installed-app snapshot): "app" = Tizen, "app2" = Android, "rid" =
+ *   Roku. Old designs without app2/rid stay valid
  */
 (function () {
   'use strict';
@@ -37,9 +35,14 @@
   var INKS = ['white', 'warm', 'ice', 'mint', 'rose', 'gold'];
   var MUSIC_ACCENTS = ['mint', 'blue', 'pink', 'amber', 'violet', 'red', 'cyan', 'lime', 'orange', 'white'];
   // 3.2.0: extra look settings from RoomDeck Studio 5.1 (clock face, tile tint/shape/labels, background blur/tone).
-  var CLOCK_FACES = ['sans', 'serif', 'mono', 'light', 'heavy'];
-  var TILE_TINTS = ['glass', 'dark', 'light', 'accent'];
+  var CLOCK_FACES = ['sans', 'serif', 'mono', 'light', 'heavy', 'thin', 'black', 'slant', 'wide'];
+  // 3.5.0: more clock looks: worn presets (saved looks) and the clock card (glass panel behind time + date)
+  // 3.6.0: Apple-TV-inspired looks – tv (dark squircle tile with date), neon (glow), outline (stroke)
+  var CLOCK_WEAR = ['none', 'glass', 'pill', 'card', 'tv', 'neon', 'outline'];
+  var TILE_TINTS = ['glass', 'dark', 'light', 'accent', 'tv'];
   var TILE_SHAPES = ['soft', 'round', 'sharp'];
+  var TILE_ICON_SHAPES = ['soft', 'circle', 'square'];
+  var TILE_ICON_SIZES = ['s', 'm', 'l'];
   var BG_TONES = ['normal', 'warm', 'cool', 'bw'];
   var INK_HEX = { white: '#ffffff', warm: '#ffe6c7', ice: '#bfe6ff', mint: '#b8ffe0', rose: '#ffc9de', gold: '#ffe39a' };
   var ACCENT = {
@@ -85,8 +88,9 @@
     time: '24', seconds: 'off', ink: 'white',
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
     tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
-    clockFace: 'sans', clockShadow: 'on',
-    tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on',
+    clockFace: 'sans', clockShadow: 'on', clockLook: 'none', clockAccent: 'white',
+    looks: [], lookActive: -1,
+    tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm',
     bgBlur: 0, bgTone: 'normal',
     music: defaultMusic(),
     tiles: [
@@ -98,7 +102,7 @@
   var APP_RE = /^[A-Za-z0-9_.]{3,100}$/;
 
   var state = {
-    code: '', since: 'all', design: null, images: {}, paired: false, at: null,
+    code: '', since: 'all', design: null, images: {}, paired: false, at: null, looks: [], lookActive: -1, saving: false, looksOn: false,
     focus: 'tile:0', welcome: false, hdmiOn: false, applying: false,
     mx: null, my: null, pollTimer: 0, polling: false, toastTimer: 0,
     musicBase: '', musicKey: '', music: null, musicFail: 0, musicPolling: false, musicTimer: 0,
@@ -123,18 +127,6 @@
       try { window.localStorage.setItem('rdtv.' + k, v); return true; } catch (e) { return false; }
     }
   };
-
-  /* 3.4.0: one source for both Roku TV packages (tv/config.xml and tv/config-roku.xml). A Roku has no
-     localStorage (roSGNode has no JS bridge) and no touch/mouse; state then lives in fixdata, which the
-     Roku host (roku/components/Main.brs) loads with loadFixData and saves with the saveFixData call in
-     the pathFilter field. Tile-only Roku: OK starts the entry in the Roku's own app list (launchApp),
-     because a Roku channel cannot start other channels. */
-  var FIX = (typeof window.fixdata === 'object' && window.fixdata) ? window.fixdata : null;
-  var ROKU = !!FIX;
-  if (FIX) {
-    LS.get = function (k, d) { var v = FIX['rdtv.' + k]; return (v === undefined || v === null) ? d : String(v); };
-    LS.set = function (k, v) { FIX['rdtv.' + k] = String(v); var f = $('pathFilter'); if (f && f.subtype && f.subtype() === 'saveFixData') f.fixData = FIX; return true; };
-  }
 
   function trim(s) { return String(s == null ? '' : s).replace(/^\s+|\s+$/g, ''); }
 
@@ -267,12 +259,27 @@
     else if (d.date === 'short') dateText = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
     else if (d.date === 'num') dateText = pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
     if (dEl && dEl.textContent !== dateText) { dEl.textContent = dateText; changed = true; }
+    var cd = $('clockDate');
+    if (cd) {
+      var worn = (d.clockLook === 'card' || d.clockLook === 'pill' || d.clockLook === 'glass' || d.clockLook === 'tv');
+      var cdt = (worn && d.date !== 'off') ? dateText : '';
+      if (cd.textContent !== cdt) cd.textContent = cdt;
+    }
     if (changed || force) layoutClockDate();
   }
 
   /* 3.0.2: clock stretch (scaleX) + joined clock/date block with fixed proportional spacing.
      3.2.1: only write a style when its value changes – rewriting the transform every second can
      keep old Tizen WebViews from repainting the text inside. */
+  function dateText(d) {
+    var dt = new Date();
+    var wd = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][dt.getDay()];
+    var mo = ['Januar', 'Februar', 'M\u00e4rz', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][dt.getMonth()];
+    if (d.date === 'long') return wd + ', ' + dt.getDate() + '. ' + mo;
+    if (d.date === 'num') return pad2(dt.getDate()) + '.' + pad2(dt.getMonth() + 1) + '.' + dt.getFullYear();
+    return pad2(dt.getDate()) + '.' + pad2(dt.getMonth() + 1) + '.';
+  }
+
   function layoutClockDate() {
     var d = state.design || DEFAULT_DESIGN;
     var cw = $('clock'), dw = $('date');
@@ -408,6 +415,19 @@
     return out;
   }
 
+  function normalizeLooks(raw) {
+    var out = [];
+    if (!raw || typeof raw.length !== 'number') return out;
+    for (var i = 0; i < raw.length && out.length < 16; i++) {
+      var it = raw[i] || {};
+      var name = trim(String(it.name || '').replace(/[\u000c-\u001f]/g, ' ')).slice(0, 26);
+      if (!name) continue;
+      var dd = normalizeDesign(it.design);
+      if (dd) out.push({ name: name, design: dd, sig: Math.floor(Number(it.sig) || 0) });
+    }
+    return out;
+  }
+
   function normalizeDesign(raw) {
     if (!raw || typeof raw !== 'object') return null;
     if (!raw.tiles || typeof raw.tiles.length !== 'number') return null;
@@ -418,7 +438,7 @@
       date: 'short', dateX: 96, dateY: 240, dateScale: 1,
       tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
       clockFace: 'sans', clockShadow: 'on',
-      tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on',
+      tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm',
       bgBlur: 0, bgTone: 'normal',
       music: normalizeMusic(raw.music),
       tiles: []
@@ -451,9 +471,13 @@
     if (raw.hideCode === true || raw.hideCode === 'on' || raw.hideCode === 1) d.hideCode = true;
     if (CLOCK_FACES.indexOf(String(raw.clockFace || '')) >= 0) d.clockFace = String(raw.clockFace);
     if (raw.clockShadow === 'off') d.clockShadow = 'off';
+    if (CLOCK_WEAR.indexOf(String(raw.clockLook || '')) >= 0) d.clockLook = String(raw.clockLook);
+    if (MUSIC_ACCENTS.indexOf(String(raw.clockAccent || '')) >= 0) d.clockAccent = String(raw.clockAccent);
     if (TILE_TINTS.indexOf(String(raw.tileTint || '')) >= 0) d.tileTint = String(raw.tileTint);
     if (MUSIC_ACCENTS.indexOf(String(raw.tileAccent || '')) >= 0) d.tileAccent = String(raw.tileAccent);
     if (TILE_SHAPES.indexOf(String(raw.tileShape || '')) >= 0) d.tileShape = String(raw.tileShape);
+    if (TILE_ICON_SHAPES.indexOf(String(raw.tileIconShape || '')) >= 0) d.tileIconShape = String(raw.tileIconShape);
+    if (TILE_ICON_SIZES.indexOf(String(raw.tileIconSize || '')) >= 0) d.tileIconSize = String(raw.tileIconSize);
     if (raw.tileLabels === 'off') d.tileLabels = 'off';
     d.bgBlur = Math.round(clampNum(raw.bgBlur, 0, 24, 0));
     if (BG_TONES.indexOf(String(raw.bgTone || '')) >= 0) d.bgTone = String(raw.bgTone);
@@ -1418,9 +1442,16 @@
 
   function focusables() {
     var out = [], i;
+    if (state.looksOn) {
+      var chips = document.querySelectorAll('#looksMenu .looks-chip');
+      for (i = 0; i < chips.length; i++) out.push(chips[i]);
+      return out;
+    }
     var lyr = $('wLyrics');
     var lyrShown = !!(lyr && isShown(lyr) && (' ' + lyr.className + ' ').indexOf(' off ') < 0);
     if (state.lyrExpanded) { if (lyrShown) out.push(lyr); return out; }
+    var pc = $('pairChip');
+    if (pc && state.looks.length && isShown(pc)) out.push(pc);
     var tiles = document.querySelectorAll('#tiles .tile');
     for (i = 0; i < tiles.length; i++) if (isShown(tiles[i])) out.push(tiles[i]);
     var btns = document.querySelectorAll('.w-music .wbtn');
@@ -1433,6 +1464,7 @@
     var list = focusables();
     for (var i = 0; i < list.length; i++) {
       if (list[i].getAttribute('data-fid') === state.focus) return list[i];
+      if (list[i] === $('pairChip') && state.focus === 'pair') return list[i];
     }
     return null;
   }
@@ -1440,6 +1472,7 @@
   function setFocusEl(el) {
     if (!el) return;
     var fid = el.getAttribute('data-fid');
+    if (el === $('pairChip')) fid = 'pair';
     if (!fid) return;
     if (state.focus === fid && (' ' + el.className + ' ').indexOf(' focused ') >= 0) return;
     var all = document.querySelectorAll('.focused');
@@ -1480,6 +1513,7 @@
     if (state.focus) {
       for (i = 0; i < list.length; i++) {
         if (list[i].getAttribute('data-fid') === state.focus) { cur = list[i]; break; }
+        if (state.focus === 'pair' && list[i] === $('pairChip')) { cur = list[i]; break; }
       }
     }
     if (!cur && list.length) cur = list[0];
@@ -1495,6 +1529,7 @@
   }
 
   function navMove(dir) {
+    if (state.looksOn) { if (dir === 37 || dir === 39) looksNav(dir === 37 ? -1 : 1); else if (dir === 38 || dir === 40) looksNav(dir === 38 ? -1 : 1); return; }
     var list = focusables();
     if (!list.length) return;
     var cur = currentFocusEl() || list[0];
@@ -1533,6 +1568,7 @@
         if (cn.indexOf(' wbtn ') >= 0) return el;
         if (cn.indexOf(' tile ') >= 0) return el;
         if (cn.indexOf(' w-lyrics ') >= 0) return el;
+        if (cn.indexOf(' pair-chip ') >= 0) return el;
       }
       el = el.parentNode;
     }
@@ -1562,15 +1598,25 @@
 
     var cw = $('clock');
     var cface = (d.clockFace !== 'sans' ? ' cf-' + d.clockFace : '') + (d.clockShadow === 'off' ? ' noshade' : '');
-    cw.className = 'w-clock ink-' + d.ink + cface + (d.clock === 'off' ? ' off' : '');
+    var acc = (ACCENT[d.clockAccent] || ACCENT.white)[0];
+    var wear = (d.clockLook && d.clockLook !== 'none') ? ' look-' + d.clockLook + ' ac-' + (d.clockAccent || 'white') : '';
+    if (d.clockLook === 'card' || d.clockLook === 'tv') wear += ' cardoff-' + (d.date === 'off' ? 'on' : 'off');
+    var look = d.clockLook || 'none';
+    if ((look === 'card' || look === 'pill' || look === 'glass' || look === 'tv') && d.clock !== 'off') {
+      var cdEl = $('clockDate');
+      if (cdEl) cdEl.textContent = (d.date === 'off') ? '' : dateText(d);
+      if (look !== 'glass') { var dateEl = $('date'); if (dateEl) dateEl.className = 'w-date off'; }
+    }
+    cw.className = 'w-clock ink-' + d.ink + cface + wear + (d.clock === 'off' ? ' off' : '');
     var dw = $('date');
-    dw.className = 'w-date ink-' + d.ink + cface + (d.date === 'off' ? ' off' : '');
+    dw.className = 'w-date ink-' + d.ink + cface + wear + (d.date === 'off' ? ' off' : '');
     layoutClockDate();
     $('brandMini').className = 'brand-mini' + (d.clock === 'off' ? ' on' : '');
-    $('pairChip').className = 'pair-chip' + (d.hideCode ? ' off' : '');
+    $('pairChip').className = 'pair-chip' + (d.hideCode ? ' off' : '') + (state.looks.length ? ' haslooks' : '');
     $('tiles').className = 'tiles ts-' + d.tileSize + ' align-' + d.tileAlign
       + (d.tileTint !== 'glass' ? ' tint-' + d.tileTint : '') + (d.tileShape !== 'soft' ? ' shape-' + d.tileShape : '')
-      + (d.tileLabels === 'off' ? ' nolabels' : '');
+      + (d.tileLabels === 'off' ? ' nolabels' : '')
+      + (d.tileIconShape !== 'soft' ? ' ics-' + d.tileIconShape : '') + (d.tileIconSize !== 'm' ? ' icsz-' + d.tileIconSize : '');
     $('tiles').style.left = (96 + d.tileX) + 'px';
     $('tiles').style.bottom = (126 + d.tileY) + 'px';
 
@@ -1597,6 +1643,7 @@
   function updateHint() {
     var el = $('hint');
     if (!el) return;
+    if (state.looksOn) { el.textContent = 'Looks: Links/Rechts wählt  ·  OK = Wechseln  ·  Zurück = Schließen'; return; }
     if (state.lyrExpanded) { el.textContent = 'OK = Verkleinern  ·  Zurück = Verkleinern'; return; }
     var d = state.design || DEFAULT_DESIGN;
     var tiles = d.tiles || [];
@@ -1610,8 +1657,9 @@
       ? 'OK = Auswahl  ·  Pfeile = Navigieren  ·  Zurück = Beenden'
       : 'Keine Kacheln – sende ein Design aus RoomDeck Studio.';
     if (hasLyr) t2 += '  ·  Songtext: OK = Vergrößern';
+    if (state.looks.length) t2 += '  ·  Looks: OK auf TV-Code';
+    if (state.looks.length) t2 += '  ·  Looks: OK auf TV-Code';
     if (atOn) t2 += '  ·  Zurück = ArchiveTune schließen';
-    if (ROKU) t2 = 'OK = App öffnen (die Roku-App muss installiert sein)  ·  Pfeile = Navigieren  ·  Zurück = Roku-Startseite';
     el.textContent = t2;
   }
 
@@ -1622,14 +1670,6 @@
   }
 
   function exitApp() {
-    if (ROKU) {
-      var node = $('pathFilter');
-      if (node && node.subtype && node.subtype() === 'exitToHome' && node.exitToHome) {
-        try { node.exitToHome(); return; } catch (e) { /* fall through */ }
-      }
-      showToast('Zurück zur Roku-Startseite', 1200);
-      return;
-    }
     try {
       if (window.tizen && tizen.application && tizen.application.getCurrentApplication) {
         tizen.application.getCurrentApplication().exit();
@@ -1647,30 +1687,16 @@
   }
 
   function openArchiveTuneOn(i) {
-    if (!ROKU) { openArchiveTune(i); return; }
-    showToast('ArchiveTune ist auf einem Roku nicht verfügbar – das ist eine Android-App.', 3500);
-  }
-
-  /* Roku 3.4.0: a channel cannot start another channel. OK asks the Roku host to open the entry in the
-     Roku's own app list (launchApp, a roSGNode in the host); if there is no host (plain browser test),
-     the demo toast is shown. */
-  function launchRokuTile(t) {
-    var name = t.label || 'App';
-    var id = String(t.app || '');
-    var node = $('pathFilter');
-    var hostOk = !!(node && node.subtype && node.subtype() === 'launchApp' && node.launchApp);
-    if (!hostOk) { launchApp(t); return; }
-    showToast(name + ' wird geöffnet …', 2000);
-    try {
-      var ok = node.launchApp(id, name, t.kind);
-      if (ok) hideToast();
-      else showToast(name + ' nicht gefunden. In Roku: Start → Apps – dort steht die App.', 4000);
-    } catch (e) {
-      showToast(name + ' konnte nicht geöffnet werden: ' + errText(e), 4000);
-    }
+    openArchiveTune(i);
   }
 
   function activateFocused() {
+    if (state.looksOn) {
+      var i0 = parseInt(state.looksFocus, 10);
+      if (i0 >= 0 && i0 < state.looks.length) applyLook(i0, false);
+      closeLooks();
+      return;
+    }
     var el = currentFocusEl();
     if (!el) {
       var list = focusables();
@@ -1679,6 +1705,7 @@
       setFocusEl(el);
     }
     if (el === $('wLyrics')) { toggleLyricsExpand(); return; }
+    if (el === $('pairChip')) { openLooks(); return; }
     var mact = el.getAttribute('data-mact');
     if (mact) { sendMusicCmd(mact); return; }
     var i = parseInt(el.getAttribute('data-i'), 10);
@@ -1686,7 +1713,6 @@
   }
 
   function launchApp(t) {
-    if (ROKU) { launchRokuTile(t); return; }
     var id = String(t.app || '');
     var name = t.label || 'App';
     if (!APP_RE.test(id)) { showToast('Für „' + name + '“ fehlt die App-ID'); return; }
@@ -1708,7 +1734,6 @@
     port = parseInt(port, 10);
     if (!(port >= 1 && port <= 4)) port = 1;
     name = name || ('HDMI ' + port);
-    if (ROKU) { showToast(name + ' öffnet sich auf einem Roku über die Eingabe-Taste der Fernbedienung (Start → Eingänge).'); return; }
     if (!window.tizen || !tizen.tvwindow || !tizen.systeminfo) {
       showToast('Demo: ' + name + ' (HDMI ' + port + ') würde jetzt Vollbild öffnen');
       return;
@@ -1791,6 +1816,14 @@
       if (k === 13 || k === 10009 || k === 415) { e.preventDefault(); closeWelcome(); }
       return;
     }
+    if (state.looksOn) {
+      e.preventDefault();
+      if (k === 37) navMove(37);
+      else if (k === 39) navMove(39);
+      else if (k === 13) activateFocused();
+      else if (k === 10009 || k === 415) closeLooks();
+      return;
+    }
     if (k === 37 || k === 38 || k === 39 || k === 40) { e.preventDefault(); navMove(k); }
     else if (k === 13) { e.preventDefault(); activateFocused(); }
     else if (k === 10009) {
@@ -1863,7 +1896,7 @@
 
   function handleLines(body) {
     var lines = String(body || '').split('\n');
-    var latest = '', designUrl = '', cmd = '', musicMsg = '';
+    var latest = '', designUrl = '', cmd = '', musicMsg = '', looksMsg = '';
     var now = Math.floor(new Date().getTime() / 1000);
     for (var i = 0; i < lines.length; i++) {
       var line = trim(lines[i]);
@@ -1879,12 +1912,15 @@
         if (!m.time || now - m.time <= 120) cmd = trim(msg.substring(6));
       } else if (msg.indexOf('RDMUSIC ') === 0) {
         if (!m.time || now - m.time <= 120) musicMsg = trim(msg.substring(8));
+      } else if (msg.indexOf('LOOKS ') === 0) {
+        looksMsg = msg;
       }
     }
     if (latest && latest !== state.since) { state.since = latest; LS.set('since', latest); }
     if (designUrl) applyDesign(designUrl);
     if (cmd) handleCmd(cmd);
     if (musicMsg) handleMusicMsg(musicMsg);
+    if (looksMsg) applyLooksMsg(looksMsg);
   }
 
   function handleCmd(text) {
@@ -1930,6 +1966,117 @@
     try { x.send(); } catch (e) { cb(''); }
   }
 
+  // ------------------------------------------------------------------ saved looks (3.5.0)
+  // A look is a complete design (background, clock, date, tiles, widgets) saved under a name.
+  // The TV keeps up to 16 looks (design + known images in localStorage) and can switch between them
+  // without the phone: OK on the TV-code chip opens the list, left/right chooses, OK applies, Back closes.
+  function lookSig(d) {
+    var c = JSON.parse(JSON.stringify(d));
+    c.looks = []; c.lookActive = -1;
+    var str = JSON.stringify(c), h = 0;
+    for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 100000007;
+    return h;
+  }
+  function loadLooks() {
+    try { state.looks = normalizeLooks(JSON.parse(LS.get('looks', '[]'))); } catch (e) { state.looks = []; }
+    var a = parseInt(LS.get('lookActive', '-1'), 10);
+    state.lookActive = (a >= 0 && a < state.looks.length) ? a : -1;
+  }
+  function saveLooks() {
+    try {
+      if (!LS.set('looks', JSON.stringify(state.looks))) showToast('Looks konnten nicht gespeichert werden (Speicher voll)', 4000);
+      LS.set('lookActive', String(state.lookActive));
+    } catch (e) { /* keep in memory */ }
+  }
+  function mergeImages(extra) {
+    if (!extra || typeof extra !== 'object') return {};
+    var out = {};
+    for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k) && /^img\/[a-z0-9][a-z0-9-]{1,60}\.(jpg|jpeg|png)$/i.test(k)) out[k] = extra[k];
+    for (var k2 in state.images) if (Object.prototype.hasOwnProperty.call(state.images, k2) && !out[k2]) out[k2] = state.images[k2];
+    return out;
+  }
+  function applyLook(i, silent) {
+    var it = state.looks[i];
+    if (!it) return;
+    state.design = it.design;
+    state.lookActive = i;
+    state.focus = 'pair';
+    if (!state.looks.length) state.focus = 'tile:0';
+    LS.set('design', JSON.stringify(state.design));
+    saveLooks();
+    render();
+    if (!silent) showToast('Look: ' + it.name, 2200);
+  }
+  function applyLooksMsg(text) {
+    // "LOOKS <json>" from Studio: { looks: [{ name, design, sig }], active, images }
+    var m = null;
+    try { m = JSON.parse(text.substring(6)); } catch (e) { m = null; }
+    if (!m || typeof m !== 'object') return;
+    if (m.images && typeof m.images === 'object') {
+      state.images = mergeImages(m.images);
+      LS.set('images', JSON.stringify(state.images));
+    }
+    if (m.looks && typeof m.looks.length === 'number') {
+      var arr = normalizeLooks(m.looks);
+      if (arr.length !== state.looks.length) state.looksOn = false;
+      var next = [];
+      for (var i = 0; i < arr.length && next.length < 16; i++) {
+        if (!arr[i].sig) arr[i].sig = lookSig(arr[i].design);
+        var keepItem = arr[i];
+        for (var j = 0; j < state.looks.length; j++) if (state.looks[j].sig === arr[i].sig) { keepItem = state.looks[j]; break; }
+        next.push(keepItem);
+      }
+      state.looks = next;
+    }
+    if (typeof m.active === 'number' && m.active >= 0 && m.active < state.looks.length) {
+      state.lookActive = m.active;
+      state.design = state.looks[m.active].design;
+      LS.set('design', JSON.stringify(state.design));
+      render();
+    }
+    saveLooks();
+    if (state.looksOn) { state.looksOn = false; openLooks(); }
+  }
+  function looksMenuEl() {
+    var el = $('looksMenu');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'looksMenu'; el.className = 'looks-menu';
+      var ui = $('ui') || document.body;
+      ui.appendChild(el);
+    }
+    return el;
+  }
+  function renderLooks() {
+    var el = looksMenuEl();
+    if (!state.looksOn) { el.className = 'looks-menu'; return; }
+    var html = '<h3>Gespeicherte Looks</h3><p>Links/Rechts wählt · OK wechselt · Zurück schließt</p><div class="looks-row">';
+    for (var i = 0; i < state.looks.length; i++) {
+      html += '<div class="looks-chip' + (i === state.lookActive ? ' on' : '') + (i === state.looksFocus ? ' focused' : '') + '" data-fid="look:' + i + '" data-look="' + i + '" role="button">' + escHtml(state.looks[i].name) + '</div>';
+    }
+    if (!state.looks.length) html += '<div class="looks-empty">Noch keine Looks gespeichert. Speichere einen Look in RoomDeck Studio.</div>';
+    el.innerHTML = html + '</div>';
+    el.className = 'looks-menu on';
+  }
+  function openLooks() {
+    state.looksOn = true;
+    state.looksFocus = (state.lookActive >= 0) ? state.lookActive : 0;
+    state.focus = 'look:' + state.looksFocus;
+    renderLooks();
+  }
+  function closeLooks() {
+    state.looksOn = false;
+    renderLooks();
+    restoreFocus();
+  }
+  function looksNav(dir) {
+    var n = state.looks.length;
+    if (!n) return;
+    state.looksFocus = (state.looksFocus + dir + n) % n;
+    state.focus = 'look:' + state.looksFocus;
+    renderLooks();
+  }
+
   function applyDesign(url) {
     if (state.applying) return;
     if (!/^https?:\/\/[^\s]+$/.test(url)) return;
@@ -1959,6 +2106,10 @@
         state.applying = false;
         state.design = d; state.images = images; state.paired = true;
         state.focus = 'tile:0'; state.welcome = false;
+        var sg = lookSig(d), known = -1;
+        for (var li = 0; li < state.looks.length; li++) if (state.looks[li].sig === sg) { known = li; break; }
+        state.lookActive = known;
+        saveLooks();
         LS.set('design', JSON.stringify(d));
         LS.set('paired', '1');
         if (!LS.set('images', JSON.stringify(images))) {
@@ -2034,6 +2185,7 @@
     var saved = null;
     try { saved = JSON.parse(LS.get('design', '')); } catch (e) { saved = null; }
     state.design = normalizeDesign(saved) || DEFAULT_DESIGN;
+    loadLooks();
     try {
       var imgs = JSON.parse(LS.get('images', '{}'));
       state.images = (imgs && typeof imgs === 'object') ? imgs : {};
@@ -2045,14 +2197,10 @@
     state.musicKey = LS.get('musicKey', '') || '';
     if (!musicPaired()) { state.musicBase = ''; state.musicKey = ''; }
 
-    if (ROKU) {
-      /* 3.4.0: a Roku keeps no localStorage: the host (roku/components/Main.brs) reads the registry, a
-         state file or the design code from the build, then calls init(data) through this field. */
-      var rf = $('pathFilter');
-      if (rf && rf.subtype && rf.subtype() === 'rokuInit' && rf.rokuInit) { try { rf.rokuInit(); } catch (e) { /* ignore */ } }
-    }
+    if (state.lookActive >= 0 && state.looks[state.lookActive]) state.design = state.looks[state.lookActive].design;
     fit();
     render();
+    if (state.lookActive >= 0 && state.looks[state.lookActive]) { state.focus = 'pair'; restoreFocus(); }
     clockKick();
     setInterval(musicTick, 250);
     window.addEventListener('resize', fit);

@@ -656,3 +656,51 @@ body.full-edit .pv-stage { -webkit-user-select: none; user-select: none; }
 .updrow { display: flex; gap: 8px; }
 .updrow .btn { flex: 1 1 auto; }
 .updrow .btn[hidden] { display: none; }
+
+/* 5.5.0: Apple-TV-inspired options – clock looks tv / neon / outline, wide face, Apple-TV tiles, icon shape + size */
+.pv-clock.cf-wide { font-weight: 600; letter-spacing: 5px; }
+.pv-clock.look-tv { padding: 22px 34px 20px; border-radius: 44px; border: 2px solid rgba(255,255,255,.22); border-bottom: 5px solid rgba(255,255,255,.5); background: linear-gradient(160deg, rgba(46,52,68,.80), rgba(13,16,25,.74)); box-shadow: 0 24px 60px rgba(0,0,0,.4), inset 0 2px 0 rgba(255,255,255,.3); font-size: 118px; letter-spacing: -2px; }
+.pv-clock.look-tv .pv-cdate { display: block; font-size: 28px; font-weight: 600; letter-spacing: 0; opacity: .92; margin-top: 8px; }
+.pv-clock.look-tv .pv-ampm { display: inline-block; font-size: 30px; margin-left: 4px; vertical-align: top; }
+.pv-clock.look-tv .pv-rsz { display: none; }
+.pv-clock.look-tv.ac-mint { border-bottom-color: #9cffd6; }
+.pv-clock.look-tv.ac-blue { border-bottom-color: #8fb8ff; }
+.pv-clock.look-tv.ac-pink { border-bottom-color: #ff9ecb; }
+.pv-clock.look-tv.ac-amber { border-bottom-color: #ffd58a; }
+.pv-clock.look-tv.ac-violet { border-bottom-color: #c7adff; }
+.pv-clock.look-tv.ac-red { border-bottom-color: #ff9b8f; }
+.pv-clock.look-tv.ac-cyan { border-bottom-color: #7fe7f5; }
+.pv-clock.look-tv.ac-lime { border-bottom-color: #c8f57a; }
+.pv-clock.look-tv.ac-orange { border-bottom-color: #ffb37a; }
+.pv-clock.look-tv.ac-white { border-bottom-color: #ffffff; }
+.pv-clock.look-neon { text-shadow: 0 0 22px currentColor, 0 0 58px currentColor; }
+.pv-clock.look-neon.noshade { text-shadow: 0 0 20px currentColor; }
+.pv-clock.look-neon.ac-mint { color: #9cffd6; }
+.pv-clock.look-neon.ac-blue { color: #8fb8ff; }
+.pv-clock.look-neon.ac-pink { color: #ff9ecb; }
+.pv-clock.look-neon.ac-amber { color: #ffd58a; }
+.pv-clock.look-neon.ac-violet { color: #c7adff; }
+.pv-clock.look-neon.ac-red { color: #ff9b8f; }
+.pv-clock.look-neon.ac-cyan { color: #7fe7f5; }
+.pv-clock.look-neon.ac-lime { color: #c8f57a; }
+.pv-clock.look-neon.ac-orange { color: #ffb37a; }
+.pv-clock.look-neon.ac-white { color: #ffffff; }
+.pv-clock.look-outline, .pv-clock.look-outline .pv-time-t { color: transparent !important; -webkit-text-stroke: 3px #fff; text-shadow: none !important; }
+.pv-clock.look-outline .pv-ampm, .pv-clock.look-outline .pv-cdate { color: transparent !important; -webkit-text-stroke: 1.5px #fff; text-shadow: none !important; }
+.pv-clock.look-outline.ac-mint, .pv-clock.look-outline.ac-mint .pv-time-t, .pv-clock.look-outline.ac-mint .pv-ampm, .pv-clock.look-outline.ac-mint .pv-cdate { -webkit-text-stroke-color: #9cffd6; }
+.pv-clock.look-outline.ac-blue, .pv-clock.look-outline.ac-blue .pv-time-t, .pv-clock.look-outline.ac-blue .pv-ampm, .pv-clock.look-outline.ac-blue .pv-cdate { -webkit-text-stroke-color: #8fb8ff; }
+.pv-clock.look-outline.ac-pink, .pv-clock.look-outline.ac-pink .pv-time-t, .pv-clock.look-outline.ac-pink .pv-ampm, .pv-clock.look-outline.ac-pink .pv-cdate { -webkit-text-stroke-color: #ff9ecb; }
+.pv-clock.look-outline.ac-amber, .pv-clock.look-outline.ac-amber .pv-time-t, .pv-clock.look-outline.ac-amber .pv-ampm, .pv-clock.look-outline.ac-amber .pv-cdate { -webkit-text-stroke-color: #ffd58a; }
+.pv-clock.look-outline.ac-violet, .pv-clock.look-outline.ac-violet .pv-time-t, .pv-clock.look-outline.ac-violet .pv-ampm, .pv-clock.look-outline.ac-violet .pv-cdate { -webkit-text-stroke-color: #c7adff; }
+.pv-clock.look-outline.ac-red, .pv-clock.look-outline.ac-red .pv-time-t, .pv-clock.look-outline.ac-red .pv-ampm, .pv-clock.look-outline.ac-red .pv-cdate { -webkit-text-stroke-color: #ff9b8f; }
+.pv-clock.look-outline.ac-cyan, .pv-clock.look-outline.ac-cyan .pv-time-t, .pv-clock.look-outline.ac-cyan .pv-ampm, .pv-clock.look-outline.ac-cyan .pv-cdate { -webkit-text-stroke-color: #7fe7f5; }
+.pv-clock.look-outline.ac-lime, .pv-clock.look-outline.ac-lime .pv-time-t, .pv-clock.look-outline.ac-lime .pv-ampm, .pv-clock.look-outline.ac-lime .pv-cdate { -webkit-text-stroke-color: #c8f57a; }
+.pv-clock.look-outline.ac-orange, .pv-clock.look-outline.ac-orange .pv-time-t, .pv-clock.look-outline.ac-orange .pv-ampm, .pv-clock.look-outline.ac-orange .pv-cdate { -webkit-text-stroke-color: #ffb37a; }
+.pv-clock.look-outline.ac-white, .pv-clock.look-outline.ac-white .pv-time-t, .pv-clock.look-outline.ac-white .pv-ampm, .pv-clock.look-outline.ac-white .pv-cdate { -webkit-text-stroke-color: #ffffff; }
+.pv-tiles.tint-tv .pv-tile { background: transparent; border-color: transparent; box-shadow: none; }
+.pv-tiles.tint-tv .pv-label { font-weight: 500; }
+.pv-tiles.tint-tv .icbox { box-shadow: 0 18px 42px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.25); }
+.pv-tiles.ics-circle .icbox { border-radius: 50% !important; }
+.pv-tiles.ics-square .icbox { border-radius: 12px !important; }
+.pv-tiles.icsz-s .icbox { -webkit-transform: scale(.8); transform: scale(.8); }
+.pv-tiles.icsz-l .icbox { -webkit-transform: scale(1.16); transform: scale(1.16); }
