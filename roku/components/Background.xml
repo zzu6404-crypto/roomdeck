@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- RoomDeck TV 3.4.0 for Roku: background preset as a field of flat, extra-blurred ovals over the
+     preset colour (the Roku has no CSS gradients) plus a vertical shade like RoomDeck TV's .bg-tint. -->
+<component name="Background" extends="Group">
+  <interface>
+    <field id="color" type="colorString" value="0xFF05060EFF" />
+    <field id="zColor" type="float" value="0" />
+    <field id="showBlobs" type="boolean" value="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/Background.brs"/>
+  <children>
+    <Rectangle id="base" color="0xFF05060EFF" width="1920" height="1080" translation="[0,0]"/>
+    <Poster id="blobs" uri="pkg:/images/bg-blobs.png" width="1920" height="1080" translation="[0,0]" loadWidth="480" loadHeight="270" />
+  </children>
+</component>

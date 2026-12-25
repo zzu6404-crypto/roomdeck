@@ -1,0 +1,13 @@
+title=RoomDeck TV
+major_version=3
+minor_version=4
+build_version=0
+mm_icon_focus_hd=pkg:/icon_focus_hd.png
+mm_icon_focus_fhd=pkg:/icon_focus_fhd.png
+mm_icon_focus_sd=pkg:/icon_focus_hd.png
+splash_screen_fhd=pkg:/splash_fhd.jpg
+splash_screen_hd=pkg:/splash_fhd.jpg
+splash_color=#050914
+splash_min_time=0
+ui_resolutions=fhd
+rsg_version=1.2

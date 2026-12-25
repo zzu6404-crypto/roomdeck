@@ -1,0 +1,251 @@
+{
+  "room": "Lounge",
+  "tv": "roku",
+  "version": "3.4.0",
+  "hint": "OK = Kachel  ·  Pfeile = Navigieren  ·  Zurück = Roku-Startseite",
+  "design": {
+    "v": 2,
+    "bg": "preset:midnight",
+    "dim": "off",
+    "clock": "on",
+    "clockX": 96,
+    "clockY": 62,
+    "clockScale": 1,
+    "time": "24",
+    "seconds": "off",
+    "ink": "white",
+    "date": "long",
+    "dateX": 96,
+    "dateY": 240,
+    "dateScale": 1,
+    "tileSize": "l",
+    "tileAlign": "left",
+    "tileX": 0,
+    "tileY": 0,
+    "tiles": [
+      {
+        "id": "yt",
+        "label": "YouTube",
+        "kind": "app",
+        "app": "837",
+        "rid": "837",
+        "icon": "preset:youtube"
+      },
+      {
+        "id": "nf",
+        "label": "Netflix",
+        "kind": "app",
+        "app": "12",
+        "rid": "12",
+        "icon": "preset:netflix"
+      },
+      {
+        "id": "ps5",
+        "label": "PS5",
+        "kind": "hdmi",
+        "hdmi": 1,
+        "icon": ""
+      }
+    ],
+    "text": {
+      "lines": [
+        "OK = Kachel",
+        "Pfeile = Navigieren",
+        "Zurück = Roku-Startseite"
+      ]
+    }
+  },
+  "apps": [],
+  "roku": {
+    "name": "Lounge (TCL Roku TV)",
+    "install": "Entwicklermodus: Start x3, Hoch x2, Rechts, Links, Rechts, Links, Rechts -> Entwickler-Einstellungen -> Installer aktivieren, Neustart -> http://<Roku-IP> (rokudev) -> Development Application Installer -> Upload"
+  },
+  "backgrounds": {
+    "aurora": {
+      "color": "0xFF070C1EFF",
+      "blobs": [
+        [
+          0.12,
+          0.08,
+          0.55,
+          "0xFF38BDF8FF"
+        ],
+        [
+          0.88,
+          0.18,
+          0.62,
+          "0xFF818CF8FF"
+        ],
+        [
+          0.62,
+          0.96,
+          0.42,
+          "0xFF10B981FF"
+        ]
+      ],
+      "zColor": 1091039928063
+    },
+    "midnight": {
+      "color": "0xFF05060EFF",
+      "blobs": [
+        [
+          0.82,
+          0.06,
+          0.5,
+          "0xFF7C3AEDFF"
+        ],
+        [
+          0.08,
+          0.92,
+          0.55,
+          "0xFF1E40AFFF"
+        ]
+      ],
+      "zColor": 1091005976319
+    },
+    "sunset": {
+      "color": "0xFF160B20FF",
+      "blobs": [
+        [
+          0.15,
+          0.1,
+          0.55,
+          "0xFFF97316FF"
+        ],
+        [
+          0.85,
+          0.2,
+          0.5,
+          "0xFFEC4899FF"
+        ],
+        [
+          0.5,
+          0.95,
+          0.45,
+          "0xFF8B5CF6FF"
+        ]
+      ],
+      "zColor": 1091291521279
+    },
+    "ocean": {
+      "color": "0xFF03101BFF",
+      "blobs": [
+        [
+          0.1,
+          0.1,
+          0.55,
+          "0xFF06B6D4FF"
+        ],
+        [
+          0.9,
+          0.25,
+          0.5,
+          "0xFF2563EBFF"
+        ],
+        [
+          0.55,
+          0.95,
+          0.42,
+          "0xFF14B8A6FF"
+        ]
+      ],
+      "zColor": 1090973080575
+    },
+    "forest": {
+      "color": "0xFF05110CFF",
+      "blobs": [
+        [
+          0.12,
+          0.1,
+          0.55,
+          "0xFF10B981FF"
+        ],
+        [
+          0.88,
+          0.2,
+          0.5,
+          "0xFF65A30DFF"
+        ],
+        [
+          0.5,
+          0.95,
+          0.42,
+          "0xFF047857FF"
+        ]
+      ],
+      "zColor": 1091006696703
+    },
+    "ember": {
+      "color": "0xFF180A06FF",
+      "blobs": [
+        [
+          0.12,
+          0.1,
+          0.55,
+          "0xFFEF4444FF"
+        ],
+        [
+          0.88,
+          0.2,
+          0.5,
+          "0xFFF59E0BFF"
+        ],
+        [
+          0.5,
+          0.95,
+          0.42,
+          "0xFFB45309FF"
+        ]
+      ],
+      "zColor": 1091325003519
+    },
+    "blossom": {
+      "color": "0xFF1A0A18FF",
+      "blobs": [
+        [
+          0.12,
+          0.12,
+          0.55,
+          "0xFFF472B6FF"
+        ],
+        [
+          0.86,
+          0.22,
+          0.5,
+          "0xFFC084FCFF"
+        ],
+        [
+          0.55,
+          1.0,
+          0.28,
+          "0xFFFBCFE8FF"
+        ]
+      ],
+      "zColor": 1091358562559
+    },
+    "frost": {
+      "color": "0xFF071019FF",
+      "blobs": [
+        [
+          0.14,
+          0.1,
+          0.5,
+          "0xFFBAE6FDFF"
+        ],
+        [
+          0.86,
+          0.2,
+          0.5,
+          "0xFF60A5FAFF"
+        ],
+        [
+          0.55,
+          1.0,
+          0.35,
+          "0xFF94A3B8FF"
+        ]
+      ],
+      "zColor": 1091040188927
+    }
+  }
+}

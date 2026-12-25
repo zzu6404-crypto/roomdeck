@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.3.0 – Glass start screen for Samsung TVs (Tizen).
+/* RoomDeck TV 3.4.0 – Glass start screen for Samsung TVs (Tizen) and Roku TVs (TCL etc., tv/config-roku.xml).
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -22,6 +22,12 @@
  *   ArchiveTune app hosts on the phone (WebSocket ws://host:port/together, ArchiveTune's own
  *   protocol) and shows the RoomDeck player + lyrics widgets for what ArchiveTune plays; lyrics
  *   come from LRCLIB. Back closes the ArchiveTune view
+ * - 3.4.0: same file also builds as a Roku TV channel (tv/config-roku.xml + roku/ host): on a Roku the
+ *   state lives in fixdata (no localStorage), OK on an app tile asks the Roku host to open the entry
+ *   in the Roku's own app list (a channel cannot start another channel), Back goes to the Roku home
+ * - 3.4.0: tiles kind "app" may carry an optional "app2" (Android/Tizen id) and "rid" (Roku channel
+ *   id, taken from the Roku's own installed-app snapshot at build time): "app" = Tizen, "app2" = Android,
+ *   "rid" = Roku. Old designs without app2/rid stay valid
  */
 (function () {
   'use strict';
@@ -117,6 +123,18 @@
       try { window.localStorage.setItem('rdtv.' + k, v); return true; } catch (e) { return false; }
     }
   };
+
+  /* 3.4.0: one source for both Roku TV packages (tv/config.xml and tv/config-roku.xml). A Roku has no
+     localStorage (roSGNode has no JS bridge) and no touch/mouse; state then lives in fixdata, which the
+     Roku host (roku/components/Main.brs) loads with loadFixData and saves with the saveFixData call in
+     the pathFilter field. Tile-only Roku: OK starts the entry in the Roku's own app list (launchApp),
+     because a Roku channel cannot start other channels. */
+  var FIX = (typeof window.fixdata === 'object' && window.fixdata) ? window.fixdata : null;
+  var ROKU = !!FIX;
+  if (FIX) {
+    LS.get = function (k, d) { var v = FIX['rdtv.' + k]; return (v === undefined || v === null) ? d : String(v); };
+    LS.set = function (k, v) { FIX['rdtv.' + k] = String(v); var f = $('pathFilter'); if (f && f.subtype && f.subtype() === 'saveFixData') f.fixData = FIX; return true; };
+  }
 
   function trim(s) { return String(s == null ? '' : s).replace(/^\s+|\s+$/g, ''); }
 
@@ -1593,6 +1611,7 @@
       : 'Keine Kacheln – sende ein Design aus RoomDeck Studio.';
     if (hasLyr) t2 += '  ·  Songtext: OK = Vergrößern';
     if (atOn) t2 += '  ·  Zurück = ArchiveTune schließen';
+    if (ROKU) t2 = 'OK = App öffnen (die Roku-App muss installiert sein)  ·  Pfeile = Navigieren  ·  Zurück = Roku-Startseite';
     el.textContent = t2;
   }
 
@@ -1603,6 +1622,14 @@
   }
 
   function exitApp() {
+    if (ROKU) {
+      var node = $('pathFilter');
+      if (node && node.subtype && node.subtype() === 'exitToHome' && node.exitToHome) {
+        try { node.exitToHome(); return; } catch (e) { /* fall through */ }
+      }
+      showToast('Zurück zur Roku-Startseite', 1200);
+      return;
+    }
     try {
       if (window.tizen && tizen.application && tizen.application.getCurrentApplication) {
         tizen.application.getCurrentApplication().exit();
@@ -1615,8 +1642,32 @@
     var t = (d.tiles || [])[i];
     if (!t) return;
     if (t.kind === 'hdmi') openHdmi(t.hdmi, t.label);
-    else if (t.kind === 'at') openArchiveTune(i);
+    else if (t.kind === 'at') openArchiveTuneOn(i);
     else launchApp(t);
+  }
+
+  function openArchiveTuneOn(i) {
+    if (!ROKU) { openArchiveTune(i); return; }
+    showToast('ArchiveTune ist auf einem Roku nicht verfügbar – das ist eine Android-App.', 3500);
+  }
+
+  /* Roku 3.4.0: a channel cannot start another channel. OK asks the Roku host to open the entry in the
+     Roku's own app list (launchApp, a roSGNode in the host); if there is no host (plain browser test),
+     the demo toast is shown. */
+  function launchRokuTile(t) {
+    var name = t.label || 'App';
+    var id = String(t.app || '');
+    var node = $('pathFilter');
+    var hostOk = !!(node && node.subtype && node.subtype() === 'launchApp' && node.launchApp);
+    if (!hostOk) { launchApp(t); return; }
+    showToast(name + ' wird geöffnet …', 2000);
+    try {
+      var ok = node.launchApp(id, name, t.kind);
+      if (ok) hideToast();
+      else showToast(name + ' nicht gefunden. In Roku: Start → Apps – dort steht die App.', 4000);
+    } catch (e) {
+      showToast(name + ' konnte nicht geöffnet werden: ' + errText(e), 4000);
+    }
   }
 
   function activateFocused() {
@@ -1635,6 +1686,7 @@
   }
 
   function launchApp(t) {
+    if (ROKU) { launchRokuTile(t); return; }
     var id = String(t.app || '');
     var name = t.label || 'App';
     if (!APP_RE.test(id)) { showToast('Für „' + name + '“ fehlt die App-ID'); return; }
@@ -1656,6 +1708,7 @@
     port = parseInt(port, 10);
     if (!(port >= 1 && port <= 4)) port = 1;
     name = name || ('HDMI ' + port);
+    if (ROKU) { showToast(name + ' öffnet sich auf einem Roku über die Eingabe-Taste der Fernbedienung (Start → Eingänge).'); return; }
     if (!window.tizen || !tizen.tvwindow || !tizen.systeminfo) {
       showToast('Demo: ' + name + ' (HDMI ' + port + ') würde jetzt Vollbild öffnen');
       return;
@@ -1992,6 +2045,12 @@
     state.musicKey = LS.get('musicKey', '') || '';
     if (!musicPaired()) { state.musicBase = ''; state.musicKey = ''; }
 
+    if (ROKU) {
+      /* 3.4.0: a Roku keeps no localStorage: the host (roku/components/Main.brs) reads the registry, a
+         state file or the design code from the build, then calls init(data) through this field. */
+      var rf = $('pathFilter');
+      if (rf && rf.subtype && rf.subtype() === 'rokuInit' && rf.rokuInit) { try { rf.rokuInit(); } catch (e) { /* ignore */ } }
+    }
     fit();
     render();
     clockKick();

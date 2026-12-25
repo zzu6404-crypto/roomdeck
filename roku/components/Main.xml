@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- RoomDeck TV 3.4.0 for Roku: the home (room "Lounge"). Main.brs fills the labels and the tiles from
+     pkg:/room/room.json (from the design "Lounge" of RoomDeck Studio 5.2.0 for RoomDeck TV 3.4.0). -->
+<component name="Main" extends="Scene">
+  <script type="text/brightscript" uri="pkg:/components/Main.brs"/>
+  <children>
+    <Background id="bg" translation="[0,0]" />
+    <Label id="clock" text="--:--" color="0xFFFFFFFF" font="font:HugeBoldSystemFont" horizAlign="left" vertAlign="center" width="1100" height="200" translation="[82,62]"/>
+    <Label id="date" text="" color="0xFFFFFFFF" font="font:LargeSystemFont" horizAlign="left" vertAlign="center" width="1100" height="90" translation="[86,262]"/>
+    <Group id="tiles" translation="[96,560]" />
+    <Label id="hint" text="" color="0xB8C2D9FF" font="font:MediumSystemFont" horizAlign="left" vertAlign="center" width="1700" height="60" translation="[96,980]"/>
+    <Poster id="tag" uri="pkg:/images/rd-logo.png" width="76" height="76" translation="[1748,52]" />
+    <Label id="tagName" text="RoomDeck" color="0xD9FFFFFF" font="font:BoldSystemFont" horizAlign="right" vertAlign="center" width="400" height="76" translation="[1440,52]"/>
+  </children>
+</component>

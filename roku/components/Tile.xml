@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- RoomDeck TV 3.4.0 for Roku: one tile as a glass card with a coloured icon and the label
+     (like the tiles of RoomDeck TV for Samsung; the Roku has no CSS: flat rounded shapes instead).
+     One Poster per icon (pkg:/images/icons/<name>.png, made by scripts/build-roku.sh); Tile.brs shows
+     the one named by iconName. -->
+<component name="Tile" extends="Group">
+  <script type="text/brightscript" uri="pkg:/components/Tile.brs"/>
+  <interface>
+    <field id="tileLabel" type="string" value="" />
+    <field id="tileKind" type="string" value="app" />
+    <field id="iconColor" type="color" value="0xFF3B82F6" />
+    <field id="iconLetter" type="string" value="" />
+    <field id="iconName" type="string" value="rd" />
+    <field id="focusRing" type="boolean" value="false" />
+  </interface>
+  <children>
+    <Rectangle id="card" color="0x33FFFFFF" width="236" height="250" translation="[0,0]" blurRadius="36" />
+    <Poster id="ic-rd" uri="pkg:/images/icons/rd.png" width="112" height="112" translation="[62,30]" visible="true" />
+    <Poster id="ic-youtube" uri="pkg:/images/icons/youtube.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-netflix" uri="pkg:/images/icons/netflix.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-prime" uri="pkg:/images/icons/prime.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-disney" uri="pkg:/images/icons/disney.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-appletv" uri="pkg:/images/icons/appletv.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-browser" uri="pkg:/images/icons/browser.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-music" uri="pkg:/images/icons/music.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-game" uri="pkg:/images/icons/game.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-settings" uri="pkg:/images/icons/settings.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-archivetune" uri="pkg:/images/icons/archivetune.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Poster id="ic-default" uri="pkg:/images/icons/default.png" width="112" height="112" translation="[62,30]" visible="false" />
+    <Label id="letter" text="" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" horizAlign="center" vertAlign="center" width="112" height="112" translation="[62,30]" />
+    <Label id="lbl" text="" color="0xFFFFFFFF" font="font:BoldSystemFont" horizAlign="center" vertAlign="center" width="220" height="60" translation="[8,170]" />
+  </children>
+</component>
