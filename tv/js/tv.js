@@ -23,6 +23,11 @@
   var PRESETS = ['aurora', 'midnight', 'sunset', 'ocean', 'forest', 'ember', 'blossom', 'frost'];
   var INKS = ['white', 'warm', 'ice', 'mint', 'rose', 'gold'];
   var MUSIC_ACCENTS = ['mint', 'blue', 'pink', 'amber', 'violet', 'red', 'cyan', 'lime', 'orange', 'white'];
+  // 3.2.0: extra look settings from RoomDeck Studio 5.1 (clock face, tile tint/shape/labels, background blur/tone).
+  var CLOCK_FACES = ['sans', 'serif', 'mono', 'light', 'heavy'];
+  var TILE_TINTS = ['glass', 'dark', 'light', 'accent'];
+  var TILE_SHAPES = ['soft', 'round', 'sharp'];
+  var BG_TONES = ['normal', 'warm', 'cool', 'bw'];
   var INK_HEX = { white: '#ffffff', warm: '#ffe6c7', ice: '#bfe6ff', mint: '#b8ffe0', rose: '#ffc9de', gold: '#ffe39a' };
   var ACCENT = {
     mint: ['#9cffd6', '156,255,214'], blue: ['#8fb8ff', '143,184,255'], pink: ['#ff9ecb', '255,158,203'],
@@ -64,6 +69,9 @@
     time: '24', seconds: 'off', ink: 'white',
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
     tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
+    clockFace: 'sans', clockShadow: 'on',
+    tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on',
+    bgBlur: 0, bgTone: 'normal',
     music: defaultMusic(),
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
@@ -296,6 +304,9 @@
       time: '24', seconds: 'off', ink: 'white',
       date: 'short', dateX: 96, dateY: 240, dateScale: 1,
       tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
+      clockFace: 'sans', clockShadow: 'on',
+      tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on',
+      bgBlur: 0, bgTone: 'normal',
       music: normalizeMusic(raw.music),
       tiles: []
     };
@@ -325,6 +336,14 @@
     d.tileX = Math.round(clampNum(raw.tileX, -200, 300, 0));
     d.tileY = Math.round(clampNum(raw.tileY, -100, 400, 0));
     if (raw.hideCode === true || raw.hideCode === 'on' || raw.hideCode === 1) d.hideCode = true;
+    if (CLOCK_FACES.indexOf(String(raw.clockFace || '')) >= 0) d.clockFace = String(raw.clockFace);
+    if (raw.clockShadow === 'off') d.clockShadow = 'off';
+    if (TILE_TINTS.indexOf(String(raw.tileTint || '')) >= 0) d.tileTint = String(raw.tileTint);
+    if (MUSIC_ACCENTS.indexOf(String(raw.tileAccent || '')) >= 0) d.tileAccent = String(raw.tileAccent);
+    if (TILE_SHAPES.indexOf(String(raw.tileShape || '')) >= 0) d.tileShape = String(raw.tileShape);
+    if (raw.tileLabels === 'off') d.tileLabels = 'off';
+    d.bgBlur = Math.round(clampNum(raw.bgBlur, 0, 24, 0));
+    if (BG_TONES.indexOf(String(raw.bgTone || '')) >= 0) d.bgTone = String(raw.bgTone);
     var tiles = raw.tiles;
     for (var i = 0; i < tiles.length && d.tiles.length < 9; i++) {
       var t = tiles[i] || {};
@@ -1053,23 +1072,32 @@
       bg.className = 'bg preset-' + pn;
     }
 
+    var tone = d.bgTone === 'bw' ? 'grayscale(1)' : (d.bgTone === 'warm' ? 'sepia(.35) saturate(1.15)' : (d.bgTone === 'cool' ? 'saturate(1.1) hue-rotate(-14deg)' : ''));
+    var bgFilter = (d.bgBlur > 0 ? 'blur(' + d.bgBlur + 'px) ' : '') + tone;
+    bg.style.filter = bgFilter; bg.style.webkitFilter = bgFilter;
+    bg.style.transform = d.bgBlur > 0 ? 'scale(1.08)' : ''; bg.style.webkitTransform = bg.style.transform;
     $('dim').className = 'bg-dim' + (d.dim === 'soft' ? ' soft' : (d.dim === 'strong' ? ' strong' : ''));
 
     var cw = $('clock');
-    cw.className = 'w-clock ink-' + d.ink + (d.clock === 'off' ? ' off' : '');
+    var cface = (d.clockFace !== 'sans' ? ' cf-' + d.clockFace : '') + (d.clockShadow === 'off' ? ' noshade' : '');
+    cw.className = 'w-clock ink-' + d.ink + cface + (d.clock === 'off' ? ' off' : '');
     var dw = $('date');
-    dw.className = 'w-date ink-' + d.ink + (d.date === 'off' ? ' off' : '');
+    dw.className = 'w-date ink-' + d.ink + cface + (d.date === 'off' ? ' off' : '');
     layoutClockDate();
     $('brandMini').className = 'brand-mini' + (d.clock === 'off' ? ' on' : '');
     $('pairChip').className = 'pair-chip' + (d.hideCode ? ' off' : '');
-    $('tiles').className = 'tiles ts-' + d.tileSize + ' align-' + d.tileAlign;
+    $('tiles').className = 'tiles ts-' + d.tileSize + ' align-' + d.tileAlign
+      + (d.tileTint !== 'glass' ? ' tint-' + d.tileTint : '') + (d.tileShape !== 'soft' ? ' shape-' + d.tileShape : '')
+      + (d.tileLabels === 'off' ? ' nolabels' : '');
     $('tiles').style.left = (96 + d.tileX) + 'px';
     $('tiles').style.bottom = (126 + d.tileY) + 'px';
 
     var tiles = d.tiles || [];
     var html = '';
+    var ahex = (ACCENT[d.tileAccent] || ACCENT.mint)[0];
+    var tintStyle = d.tileTint === 'accent' ? ' style="background:linear-gradient(150deg,' + ahex + 'e6,' + ahex + '80);border-color:' + ahex + 'b3"' : '';
     for (var i = 0; i < tiles.length; i++) {
-      html += '<div class="tile" data-i="' + i + '" data-fid="tile:' + i + '" role="button">'
+      html += '<div class="tile"' + tintStyle + ' data-i="' + i + '" data-fid="tile:' + i + '" role="button">'
         + iconHtml(tiles[i]) + '<div class="label">' + escHtml(tiles[i].label) + '</div></div>';
     }
     $('tiles').innerHTML = html;

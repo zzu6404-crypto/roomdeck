@@ -1,4 +1,4 @@
-/* RoomDeck Studio 5.0.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+/* RoomDeck Studio 5.1.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
  * Three tabs: Start (connect + remote), TV-App (pair, read-only preview, fullscreen editor with
  * element rail + flat inspector, tiles, TV menus, TV apps, send), Chat (assistant code).
  * On every scrollable surface there are no range inputs and no draggable preview elements;
@@ -22,6 +22,11 @@
   var ACCENTS = ['mint', 'blue', 'pink', 'amber', 'violet', 'red', 'cyan', 'lime', 'orange', 'white'];
   var M_STYLES = ['glass', 'dark', 'none'];
   var M_RADII = ['soft', 'round', 'sharp'];
+  // 5.1.0: extra TV-wide settings (clock look, tile look, background tone) – shared with RoomDeck TV 3.2.
+  var CLOCK_FACES = ['sans', 'serif', 'mono', 'light', 'heavy'];
+  var TILE_TINTS = ['glass', 'dark', 'light', 'accent'];
+  var TILE_SHAPES = ['soft', 'round', 'sharp'];
+  var BG_TONES = ['normal', 'warm', 'cool', 'bw'];
   var M_HEX = {
     mint: '#9cffd6', blue: '#8fb8ff', pink: '#ff9ecb', amber: '#ffd58a', violet: '#c7adff',
     red: '#ff9b8f', cyan: '#7fe7f5', lime: '#c8f57a', orange: '#ffb37a', white: '#ffffff'
@@ -39,6 +44,9 @@
     time: '24', seconds: 'off', ink: 'white',
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
     tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
+    clockFace: 'sans', clockShadow: 'on',
+    tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on',
+    bgBlur: 0, bgTone: 'normal',
     music: DEFAULT_MUSIC,
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
@@ -84,6 +92,24 @@
     { v: 'preset:appletv', name: 'Apple TV' }, { v: 'preset:browser', name: 'Browser' }, { v: 'preset:letter', name: 'Buchstabe' },
     { v: 'own', name: 'Eigenes Bild' }
   ];
+  // Darkify-Color-Icon-Bibliothek (js/icons-darkify.js): 97 TV-Apps, PNG als Data-URL eingebettet.
+  var LIB_ICONS = (window.RD_DARKIFY_ICONS || []).slice();
+  var LIB_BY_ID = {}, LIB_BY_APP = {};
+  (function () {
+    for (var i = 0; i < LIB_ICONS.length; i++) {
+      var e = LIB_ICONS[i];
+      LIB_BY_ID[e.id] = e;
+      for (var j = 0; j < (e.pkgs || []).length; j++) LIB_BY_APP[String(e.pkgs[j]).toLowerCase()] = e;
+      for (var t = 0; t < (e.tizen || []).length; t++) LIB_BY_APP[String(e.tizen[t]).toLowerCase()] = e;
+    }
+  })();
+  var LIB_CATS = ['Alle', 'Streaming', 'TV & Mediatheken', 'Musik', 'Medien & Player', 'Gaming', 'Google & Alltag'];
+  function libRef(e) { return 'img/darkify-' + e.id + '.png'; }
+  function libMatchApp(app) { return LIB_BY_APP[String(app || '').trim().toLowerCase()] || null; }
+  function libFold(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+  }
   var CHIPS = [
     { cls: 'idle', text: 'Nicht verbunden' },
     { cls: 'wait', text: 'Verbinde …' },
@@ -100,7 +126,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.0.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.1.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {},
@@ -215,6 +241,7 @@
   var studioInit = false;
   var pairEditing = false;
   var editing = null;        // { index, tile }
+  var edLibCat = 'Alle', edLibQuery = '';
   var activeTab = 'start';
   var lastFound = '', lastLog = '', lastCode = '', copiedTimer = 0;
   var lastBgSig = '', lastTileSig = '', lastAppsSig = '';
@@ -269,6 +296,14 @@
     d.tileX = Math.round(clampNum(raw.tileX, -200, 300, 0));
     d.tileY = Math.round(clampNum(raw.tileY, -100, 400, 0));
     d.hideCode = (raw.hideCode === true || raw.hideCode === 'on' || raw.hideCode === 1);
+    if (CLOCK_FACES.indexOf(String(raw.clockFace || '')) >= 0) d.clockFace = String(raw.clockFace);
+    if (raw.clockShadow === 'off') d.clockShadow = 'off';
+    if (TILE_TINTS.indexOf(String(raw.tileTint || '')) >= 0) d.tileTint = String(raw.tileTint);
+    if (ACCENTS.indexOf(String(raw.tileAccent || '')) >= 0) d.tileAccent = String(raw.tileAccent);
+    if (TILE_SHAPES.indexOf(String(raw.tileShape || '')) >= 0) d.tileShape = String(raw.tileShape);
+    if (raw.tileLabels === 'off') d.tileLabels = 'off';
+    d.bgBlur = Math.round(clampNum(raw.bgBlur, 0, 24, 0));
+    if (BG_TONES.indexOf(String(raw.bgTone || '')) >= 0) d.bgTone = String(raw.bgTone);
     for (var i = 0; i < raw.tiles.length && d.tiles.length < 9; i++) {
       var t = raw.tiles[i] || {};
       var kind = t.kind === 'hdmi' ? 'hdmi' : 'app';
@@ -701,10 +736,15 @@
       var pn = (pm && PRESETS.indexOf(pm[1]) >= 0) ? pm[1] : 'aurora';
       bg.className = 'pv-bg pvp-' + pn;
     }
+    var tone = design.bgTone === 'bw' ? 'grayscale(1)' : (design.bgTone === 'warm' ? 'sepia(.35) saturate(1.15)' : (design.bgTone === 'cool' ? 'saturate(1.1) hue-rotate(-14deg)' : ''));
+    var bgFilter = (design.bgBlur > 0 ? 'blur(' + design.bgBlur + 'px) ' : '') + tone;
+    bg.style.filter = bgFilter; bg.style.webkitFilter = bgFilter;
+    bg.style.transform = design.bgBlur > 0 ? 'scale(1.08)' : ''; bg.style.webkitTransform = bg.style.transform;
     $('pvDim').className = 'pv-dim' + (design.dim === 'soft' ? ' soft' : (design.dim === 'strong' ? ' strong' : ''));
     var cw = $('pvClock'), dw = $('pvDate');
-    cw.className = 'pv-w pv-clock ink-' + design.ink + (design.clock === 'off' ? ' off' : '');
-    dw.className = 'pv-w pv-date ink-' + design.ink + (design.date === 'off' ? ' off' : '');
+    var cface = (design.clockFace !== 'sans' ? ' cf-' + design.clockFace : '') + (design.clockShadow === 'off' ? ' noshade' : '');
+    cw.className = 'pv-w pv-clock ink-' + design.ink + cface + (design.clock === 'off' ? ' off' : '');
+    dw.className = 'pv-w pv-date ink-' + design.ink + cface + (design.date === 'off' ? ' off' : '');
     $('pvStage').className = 'pv-stage' + (design.clockDate === 'joined' ? ' joined' : '') + (fullEdit ? ' sel-' + selEl : '');
     renderPreviewClock();
     layoutPreviewCD();
@@ -713,11 +753,15 @@
     renderPreviewMusic();
     var px = design.tileSize === 's' ? 100 : (design.tileSize === 'l' ? 149 : (design.tileSize === 'xl' ? 320 : 124));
     var html = '';
+    var ahex = M_HEX[design.tileAccent] || M_HEX.mint;
+    var tintStyle = design.tileTint === 'accent' ? ' style="background:linear-gradient(150deg,' + ahex + 'e6,' + ahex + '80);border-color:' + ahex + 'b3"' : '';
     for (var i = 0; i < design.tiles.length; i++) {
       var t = design.tiles[i];
-      html += '<div class="pv-tile">' + iconBoxHtml(t, px) + '<span class="pv-label">' + esc(t.label) + '</span></div>';
+      html += '<div class="pv-tile"' + tintStyle + '>' + iconBoxHtml(t, px) + '<span class="pv-label">' + esc(t.label) + '</span></div>';
     }
-    $('pvTiles').className = 'pv-tiles ts-' + design.tileSize + ' align-' + design.tileAlign;
+    $('pvTiles').className = 'pv-tiles ts-' + design.tileSize + ' align-' + design.tileAlign
+      + (design.tileTint !== 'glass' ? ' tint-' + design.tileTint : '') + (design.tileShape !== 'soft' ? ' shape-' + design.tileShape : '')
+      + (design.tileLabels === 'off' ? ' nolabels' : '');
     $('pvTiles').style.left = (96 + design.tileX) + 'px';
     $('pvTiles').style.bottom = (126 + design.tileY) + 'px';
     $('pvTiles').innerHTML = html;
@@ -912,7 +956,8 @@
     lW: { min: 300, max: 1920, step: 20, unit: 'px', music: true, get: function () { return design.music.lyrics.w; }, set: function (v) { design.music.lyrics.w = Math.round(clampNum(v, 300, 1920, 760)); } },
     lH: { min: 200, max: 1080, step: 10, unit: 'px', music: true, get: function () { return design.music.lyrics.h; }, set: function (v) { design.music.lyrics.h = Math.round(clampNum(v, 200, 1080, 430)); } },
     lSize: { min: 28, max: 72, step: 2, unit: 'px', music: true, get: function () { return design.music.lyrics.size; }, set: function (v) { design.music.lyrics.size = Math.round(clampNum(v, 28, 72, 44)); } },
-    lOpacity: { min: 40, max: 100, step: 5, unit: '%', music: true, get: function () { return design.music.lyrics.opacity; }, set: function (v) { design.music.lyrics.opacity = Math.round(clampNum(v, 40, 100, 100)); } }
+    lOpacity: { min: 40, max: 100, step: 5, unit: '%', music: true, get: function () { return design.music.lyrics.opacity; }, set: function (v) { design.music.lyrics.opacity = Math.round(clampNum(v, 40, 100, 100)); } },
+    bgBlur: { min: 0, max: 24, step: 2, unit: 'px', get: function () { return design.bgBlur; }, set: function (v) { design.bgBlur = Math.round(clampNum(v, 0, 24, 0)); } }
   };
   function stepBy(key, dir) {
     var s = STEPS[key];
@@ -944,6 +989,13 @@
   }
   function syncSegs() {
     markSeg('clockseg', 'data-clock', design.clock === 'off' ? 'off' : 'on');
+    markSeg('faceseg', 'data-face', design.clockFace);
+    markSeg('shseg', 'data-shadow', design.clockShadow);
+    markSeg('tintseg', 'data-tint', design.tileTint);
+    markSeg('taccentseg', 'data-taccent', design.tileAccent);
+    markSeg('shapeseg', 'data-shape', design.tileShape);
+    markSeg('tlabelseg', 'data-tlabels', design.tileLabels);
+    markSeg('toneseg', 'data-tone', design.bgTone);
     markSeg('timeseg', 'data-time', design.time);
     markSeg('secseg', 'data-seconds', design.seconds);
     markSeg('dateseg', 'data-date', design.date);
@@ -980,6 +1032,8 @@
       html += fgroup('Uhr anzeigen', segHtml('clockseg', 'data-clock', [['on', 'Uhr an'], ['off', 'Uhr aus']], design.clock === 'off' ? 'off' : 'on'));
       html += fgroup('Uhrzeit', segHtml('timeseg', 'data-time', [['24', '24 Stunden'], ['12', '12 Stunden']], design.time));
       html += fgroup('Sekunden', segHtml('secseg', 'data-seconds', [['off', 'Ohne Sekunden'], ['on', 'Mit Sekunden']], design.seconds));
+      html += fgroup('Schriftart', segHtml('faceseg', 'data-face', [['sans', 'Standard'], ['serif', 'Serif'], ['mono', 'Mono'], ['light', 'Dünn'], ['heavy', 'Fett']], design.clockFace, 'tight wrap'));
+      html += fgroup('Schatten', segHtml('shseg', 'data-shadow', [['on', 'An'], ['off', 'Aus']], design.clockShadow, 'tight'));
       html += fgroup('Uhr &amp; Datum', segHtml('joinseg', 'data-join', [['separate', 'Getrennt'], ['joined', 'Zusammen (ein Block)']], design.clockDate));
       html += fgroup('Größe', stepper('clockScale'));
       html += fgroup('Breite (länglich)', stepper('clockStretch'));
@@ -992,6 +1046,8 @@
     if (k === 'date') {
       html += fgroup('Datum', segHtml('dateseg', 'data-date', [['off', 'Aus'], ['short', 'Kurz'], ['long', 'Lang'], ['num', 'Zahlen']], design.date));
       html += fgroup('Größe', stepper('dateScale'));
+      html += fgroup('Schriftart', segHtml('faceseg', 'data-face', [['sans', 'Standard'], ['serif', 'Serif'], ['mono', 'Mono'], ['light', 'Dünn'], ['heavy', 'Fett']], design.clockFace, 'tight wrap'));
+      html += fgroup('Schatten', segHtml('shseg', 'data-shadow', [['on', 'An'], ['off', 'Aus']], design.clockShadow, 'tight'));
       html += fgroup('Textfarbe für Uhr &amp; Datum', segHtml('inkseg', 'data-ink', INK_OPTS, design.ink, 'tight'));
       html += '<p class="hint" id="clock-preview" aria-live="polite"></p>';
       html += '<p class="hint">Ziehe das Datum im Bild oben, um es zu verschieben. Die Ecke unten rechts ändert die Größe. Bei „Zusammen“ wandert das Datum mit der Uhr mit.</p>';
@@ -1001,6 +1057,10 @@
     if (k === 'tiles') {
       html += fgroup('Kachel-Größe', segHtml('tilesizeseg', 'data-size', [['s', 'Klein'], ['m', 'Mittel'], ['l', 'Groß'], ['xl', 'Riesig']], design.tileSize));
       html += fgroup('Ausrichtung', segHtml('tilealignseg', 'data-align', [['left', 'Links'], ['center', 'Mitte']], design.tileAlign));
+      html += fgroup('Kachel-Stil', segHtml('tintseg', 'data-tint', [['glass', 'Glas'], ['dark', 'Dunkel'], ['light', 'Hell'], ['accent', 'Farbig']], design.tileTint, 'tight wrap'));
+      if (design.tileTint === 'accent') html += fgroup('Kachel-Farbe', segHtml('taccentseg', 'data-taccent', ACCENT_OPTS, design.tileAccent, 'tight wrap'));
+      html += fgroup('Kachel-Form', segHtml('shapeseg', 'data-shape', [['soft', 'Weich'], ['round', 'Rund'], ['sharp', 'Kantig']], design.tileShape, 'tight'));
+      html += fgroup('Beschriftung', segHtml('tlabelseg', 'data-tlabels', [['on', 'Anzeigen'], ['off', 'Ausblenden']], design.tileLabels, 'tight'));
       html += fgroup('Seitlich', stepper('tileX'));
       html += fgroup('Höher / tiefer', stepper('tileY'));
       html += '<div class="fgroup"><div class="flabel"><span>Kacheln</span><span class="fcount" id="tilecount"></span></div><div class="tilelist" id="tilelist"></div>' +
@@ -1050,6 +1110,8 @@
       for (i = 0; i < PRESET_OPTS.length; i++) html += '<button class="bgsw" data-bg="preset:' + PRESET_OPTS[i][0] + '" type="button"><i class="sw sw-' + PRESET_OPTS[i][0] + '"></i><span>' + PRESET_OPTS[i][1] + '</span></button>';
       html += '<button class="bgsw" id="bg-own" type="button"><i class="sw sw-own" id="bg-own-sw"></i><span>Eigenes Foto</span></button><input type="file" id="file-bg" accept="image/*" hidden></div></div>';
       html += fgroup('Abdunkeln', segHtml('dimseg', 'data-dim', [['off', 'Aus'], ['soft', 'Leicht'], ['strong', 'Stark']], design.dim));
+      html += fgroup('Weichzeichnen', stepper('bgBlur'));
+      html += fgroup('Farbton', segHtml('toneseg', 'data-tone', [['normal', 'Original'], ['warm', 'Warm'], ['cool', 'Kühl'], ['bw', 'Schwarz-Weiß']], design.bgTone, 'tight wrap'));
       html += fgroup('Textfarbe für Uhr &amp; Datum', segHtml('inkseg', 'data-ink', INK_OPTS, design.ink, 'tight'));
       html += '<p class="hint">Abdunkeln macht den Hintergrund dunkler, damit Uhr und Kacheln auf hellen Fotos besser lesbar sind. Ein eigenes Foto wird auf 1920 × 1080 verkleinert.</p>';
       return html;
@@ -1235,7 +1297,7 @@
     if ((b = t.closest('#mReset')) || (b = t.closest('[data-act="reset-music"]'))) { resetMusic(); return; }
     if ((b = t.closest('#bg-own'))) { var f = $('file-bg'); if (f) f.click(); return; }
     if ((b = t.closest('[data-bg]'))) { setBg(b.getAttribute('data-bg')); return; }
-    b = t.closest('[data-clock],[data-time],[data-seconds],[data-date],[data-join],[data-dim],[data-ink],[data-size],[data-align],[data-code],[data-mp-on],[data-mp-main],[data-mp-style],[data-mp-ink],[data-mp-accent],[data-mp-radius],[data-mp-cover],[data-mp-progress],[data-mp-controls],[data-mp-align],[data-ml-on],[data-ml-look],[data-ml-style],[data-ml-ink],[data-ml-accent],[data-ml-radius],[data-ml-align],[data-ml-title]');
+    b = t.closest('[data-clock],[data-time],[data-seconds],[data-date],[data-join],[data-dim],[data-ink],[data-size],[data-align],[data-code],[data-face],[data-shadow],[data-tint],[data-taccent],[data-shape],[data-tlabels],[data-tone],[data-mp-on],[data-mp-main],[data-mp-style],[data-mp-ink],[data-mp-accent],[data-mp-radius],[data-mp-cover],[data-mp-progress],[data-mp-controls],[data-mp-align],[data-ml-on],[data-ml-look],[data-ml-style],[data-ml-ink],[data-ml-accent],[data-ml-radius],[data-ml-align],[data-ml-title]');
     if (!b) return;
     if (b.hasAttribute('data-clock')) { design.clock = b.getAttribute('data-clock'); saveChange(); return; }
     if (b.hasAttribute('data-time')) { design.time = b.getAttribute('data-time'); saveChange(); return; }
@@ -1243,6 +1305,13 @@
     if (b.hasAttribute('data-date')) { design.date = b.getAttribute('data-date'); saveChange(); return; }
     if (b.hasAttribute('data-join')) { design.clockDate = b.getAttribute('data-join'); saveChange(); return; }
     if (b.hasAttribute('data-dim')) { design.dim = b.getAttribute('data-dim'); saveChange(); return; }
+    if (b.hasAttribute('data-face')) { design.clockFace = b.getAttribute('data-face'); saveChange(); return; }
+    if (b.hasAttribute('data-shadow')) { design.clockShadow = b.getAttribute('data-shadow'); saveChange(); return; }
+    if (b.hasAttribute('data-tint')) { design.tileTint = b.getAttribute('data-tint'); persistDesign(); if (ST) renderStudio(ST); else renderPreview(); renderInspector(); return; }
+    if (b.hasAttribute('data-taccent')) { design.tileAccent = b.getAttribute('data-taccent'); saveChange(); return; }
+    if (b.hasAttribute('data-shape')) { design.tileShape = b.getAttribute('data-shape'); saveChange(); return; }
+    if (b.hasAttribute('data-tlabels')) { design.tileLabels = b.getAttribute('data-tlabels'); saveChange(); return; }
+    if (b.hasAttribute('data-tone')) { design.bgTone = b.getAttribute('data-tone'); saveChange(); return; }
     if (b.hasAttribute('data-ink')) { design.ink = b.getAttribute('data-ink'); saveChange(); return; }
     if (b.hasAttribute('data-size')) { design.tileSize = b.getAttribute('data-size'); saveChange(); return; }
     if (b.hasAttribute('data-align')) { design.tileAlign = b.getAttribute('data-align'); saveChange(); return; }
@@ -1716,6 +1785,8 @@
   function openEditor(i) {
     if (i < 0 || i >= design.tiles.length) return;
     editing = { index: i, tile: clone(design.tiles[i]) };
+    edLibCat = 'Alle'; edLibQuery = '';
+    if ($('ed-icon-q')) $('ed-icon-q').value = '';
     $('ed-label').value = editing.tile.label || '';
     $('ed-app').value = editing.tile.app || '';
     $('ed-hint').textContent = '';
@@ -1729,7 +1800,7 @@
     document.body.classList.remove('editing');
   }
 
-  function renderEditor() {
+  function renderEditor(skipLib) {
     if (!editing) return;
     var t = editing.tile;
     var isHdmi = t.kind === 'hdmi';
@@ -1757,17 +1828,93 @@
       html += '<button type="button" data-icon="' + c.v + '"' + (active ? ' class="on"' : '') + '>' + ic + '<span>' + esc(c.name) + '</span></button>';
     }
     $('ed-icons').innerHTML = html;
+    var sug = $('ed-suggest');
+    if (sug) {
+      var se = (t.kind === 'app' && t.app) ? libMatchApp(t.app) : null;
+      sug.innerHTML = (se && t.icon !== libRef(se)) ? '<button type="button" class="btn ghost sm" data-suggest-icon="' + esc(se.id) + '">Icon „' + esc(se.name) + '“ aus der Bibliothek nehmen</button>' : '';
+    }
+    if (!skipLib) renderIconLib();
+  }
+
+  // Darkify-Color-Icon-Bibliothek: Suche, Kategorien, Auswahl (PNG wird in den Studio-Speicher kopiert).
+  function libMatches(e, q) {
+    if (edLibCat !== 'Alle' && e.cat !== edLibCat) return false;
+    if (!q) return true;
+    var hay = libFold([e.name, e.id, e.pkg || '', (e.pkgs || []).join(' ')].join(' '));
+    var toks = q.split(/\s+/);
+    for (var i = 0; i < toks.length; i++) if (hay.indexOf(toks[i]) < 0) return false;
+    return true;
+  }
+  function chooseLibIcon(e) {
+    if (!editing || !e) return;
+    var name = 'darkify-' + e.id + '.png', ref = 'img/' + name;
+    if (!imgCache[ref]) {
+      var ok = false;
+      try { ok = A.saveImage(name, e.d); } catch (er) { ok = false; }
+      if (!ok) { toast('Icon konnte nicht gespeichert werden.'); return; }
+      imgCache[ref] = e.d;
+      imgVersion++;
+    }
+    editing.tile.icon = ref;
+    renderEditor();
+    if (ST) renderStudio(ST);
+    toast('Icon „' + e.name + '“ gesetzt. Tippe auf „Fertig“.');
+  }
+  function renderIconLib() {
+    var cats = $('ed-icon-cats'), grid = $('ed-icon-lib'), count = $('ed-lib-count');
+    if (!cats || !grid || !editing) return;
+    var ch = '';
+    for (var i = 0; i < LIB_CATS.length; i++) {
+      var c = LIB_CATS[i], n = 0;
+      for (var k = 0; k < LIB_ICONS.length; k++) if (c === 'Alle' || LIB_ICONS[k].cat === c) n++;
+      if (!n) continue;
+      ch += '<button type="button" data-libcat="' + esc(c) + '"' + (edLibCat === c ? ' class="on"' : '') + '>' + esc(c) + '</button>';
+    }
+    cats.innerHTML = ch;
+    var q = libFold(edLibQuery).replace(/^\s+|\s+$/g, '');
+    var cur = String(editing.tile.icon || '');
+    var html = '', shown = 0;
+    for (var j = 0; j < LIB_ICONS.length; j++) {
+      var e = LIB_ICONS[j];
+      if (!libMatches(e, q)) continue;
+      shown++;
+      var on = cur === libRef(e);
+      html += '<button type="button" class="libitem' + (on ? ' on' : '') + '" data-lib="' + esc(e.id) + '" title="' + esc(e.name + (e.pkg ? ' · ' + e.pkg : '')) + '"><img src="' + e.d + '" alt=""><span>' + esc(e.name) + '</span></button>';
+    }
+    if (!shown) html = '<div class="libempty">Keine App gefunden. Anderen Namen probieren oder „Eigenes Bild“ nehmen.</div>';
+    grid.innerHTML = html;
+    if (count) count.textContent = shown === LIB_ICONS.length ? (LIB_ICONS.length + ' Icons') : (shown + ' von ' + LIB_ICONS.length + ' Icons');
   }
 
   $('ed-label').addEventListener('input', function () {
     if (!editing) return;
     editing.tile.label = this.value;
-    renderEditor();
+    renderEditor(true);
   });
   $('ed-app').addEventListener('input', function () {
     if (!editing) return;
     editing.tile.app = this.value.replace(/\s+/g, '');
-    renderEditor();
+    renderEditor(true);
+  });
+  $('ed-icon-lib').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-lib]') : null;
+    if (!b || !editing) return;
+    chooseLibIcon(LIB_BY_ID[b.getAttribute('data-lib')]);
+  });
+  $('ed-icon-cats').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-libcat]') : null;
+    if (!b) return;
+    edLibCat = b.getAttribute('data-libcat');
+    renderIconLib();
+  });
+  $('ed-icon-q').addEventListener('input', function () {
+    edLibQuery = this.value || '';
+    renderIconLib();
+  });
+  $('ed-suggest').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-suggest-icon]') : null;
+    if (!b || !editing) return;
+    chooseLibIcon(LIB_BY_ID[b.getAttribute('data-suggest-icon')]);
   });
   $('ed-hdmi').addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('button[data-port]') : null;

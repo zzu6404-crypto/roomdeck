@@ -14,7 +14,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true">RD</span>
-      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">5.0.0</span></div>
+      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">5.1.0</span></div>
     </div>
     <span class="chip" id="chip" role="status" aria-live="polite"><i></i><span id="chipText">Startet …</span></span>
   </header>
@@ -236,6 +236,7 @@
     <div id="ed-approw">
       <label class="field"><span>App-ID (Tizen)</span><input id="ed-app" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="z. B. 111299001912"></label>
       <p class="hint">Bekannt: YouTube <b>111299001912</b> · Netflix <b>3201907018807</b> · Prime Video <b>3201910019365</b> · Disney+ <b>3201901017640</b> · Browser <b>org.tizen.browser</b>. Andere App? Die ID findest du im Samsung-Store-Link (Zahlen am Ende) – oder nimm sie als Kachel mit eigenem Bild und App-ID.</p>
+      <div id="ed-suggest"></div>
     </div>
     <div id="ed-hdmirow" hidden>
       <span class="fieldlabel">HDMI-Anschluss am TV</span>
@@ -250,6 +251,12 @@
       <span>Icon</span>
       <div class="iconpick" id="ed-icons"></div>
       <input type="file" id="file-icon" accept="image/*" hidden>
+    </div>
+    <div class="iconlib" id="iconlib">
+      <div class="libhead"><span class="fieldlabel">Icon-Bibliothek</span><span class="libcount" id="ed-lib-count"></span></div>
+      <input id="ed-icon-q" class="libsearch" type="search" autocomplete="off" spellcheck="false" placeholder="App suchen: Netflix, ARD, Spotify, Kodi …" aria-label="Icon-Bibliothek durchsuchen">
+      <div class="libcats" id="ed-icon-cats"></div>
+      <div class="libgrid" id="ed-icon-lib"></div>
     </div>
     <p class="hint" id="ed-hint" aria-live="polite"></p>
     <div class="row edrow">
@@ -277,6 +284,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="js/icons-darkify.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

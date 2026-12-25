@@ -1,8 +1,23 @@
-# RoomDeck Studio 5.0.0 & RoomDeck TV 3.1.2
+# RoomDeck Studio 5.1.0 & RoomDeck TV 3.2.0
 
 Stand: 25.12.2026. Release 4.0.0: RoomDeck Studio 5.0.0 (TV-App-Seite neu gebaut, Vollbild-Editor, scroll-sichere Bedienung).
 
 RoomDeck Studio ist die Handy-App für Samsung-TV (gleiches Paket `de.roomdeck.bridge` wie die frühere Bridge, gleicher Signaturschlüssel, Chat-Code und TV-Verknüpfung bleiben erhalten). RoomDeck TV ist die eigene App für den Samsung-TV (Tizen). Beide gehören zusammen, funktionieren aber auch einzeln.
+
+## Nachtrag 5.1.0 (Release 4.1.0) – mehr Einstellungen, Icon-Bibliothek, neue Songtext-Quellen
+
+Für 5.1.0 gilt zusätzlich zu 5.0.0:
+
+- **Mehr Einstellungen im Vollbild-Editor (Design-JSON v2, alte Designs bleiben gültig):**
+  - Uhr/Datum: `clockFace` (`sans` Standard, `serif`, `mono`, `light`, `heavy`), `clockShadow` (`on`/`off`, Schatten aus für ruhige Hintergründe).
+  - Kacheln: `tileTint` (`glass` Standard, `dark`, `light`, `accent`), `tileAccent` (eine der 10 Akzentfarben, nur bei `accent`), `tileShape` (`soft` Standard, `round`, `sharp`), `tileLabels` (`on`/`off`, Beschriftung aus).
+  - Hintergrund: `bgBlur` (0–24 px, Schritt 2; skaliert leicht auf 1,08 gegen weiche Ränder), `bgTone` (`normal`, `warm`, `cool`, `bw`).
+  - Alle neuen Felder werden in Studio (`normalizeDesign`) und RoomDeck TV 3.2.0 (`normalizeDesign`) gleich normalisiert (ungültige Werte fallen auf den Standard zurück). Fehlen sie (alte Designs), gelten die bisherigen Werte; die alten Klassennamen (`w-clock ink-white`, `tiles ts-m align-left`) bleiben bei Standardwerten unverändert.
+- **Icon-Bibliothek (Darkify Color):** 97 TV-/Medien-App-Icons aus der App „Darkify Color“ (Version 3.1.0, 144 × 144 PNG, Zuordnung über `assets/appfilter.xml`), eingebettet in `js/icons-darkify.js` (Data-URLs, ~572 KB; keine Internetverbindung nötig). Im Kachel-Editor unter **Icon**: Suchfeld (Name, ID, Paketname), Kategorie-Chips (Alle, Streaming, TV & Mediatheken, Musik, Medien & Player, Gaming, Google & Alltag), Icon-Raster. Ein Tipp kopiert das PNG per `Android.saveImage('darkify-<id>.png', …)` in den Studio-Bilderspeicher und setzt `tile.icon = "img/darkify-<id>.png"`; RoomDeck TV 3.2.0 lädt es wie jedes eigene Icon über `/img/darkify-<id>.png` vom Studio-LAN-Server. Passt die eingetragene App-ID zu einer bekannten Tizen-ID oder einem Paketnamen (z. B. `111299001912` → YouTube, `3201907018807` → Netflix, `de.zdf.android.mediathek` → ZDFmediathek), erscheint ein Vorschlag „Icon … aus der Bibliothek nehmen“.
+- **Grenzen der Bibliothek:** Die Namen sind von Hand kuratiert (Darkify liefert nur Paketnamen). Nicht jede TV-App ist dabei (u. a. fehlen Paramount+, KiKA, VOX, SPORT1 in der Darkify-Quelle); für diese bleibt „Eigenes Bild“.
+- **Versionen:** RoomDeck Studio 5.1.0 (versionCode 12), RoomDeck TV 3.2.0, RoomDeck 4.1.0 (versionCode 15).
+- **Geprüft:** `node scratch/test.js` → **ALL UI CHECKS OK (185)**; neuer Studio-Check `scratch/studio-check.js` → **18 passed, 0 failed** (neue Einstellungen, Vorschau, Icon-Suche, Kategorie, Vorschlag, PNG-Speicherung); Screenshots `docs/studio-5-1-einstellungen.png`, `docs/studio-5-1-iconbibliothek.png` angesehen.
+- **Grenzen:** Kein echtes Handy/TV; der Editor, die Icon-Auswahl und die LAN-Auslieferung sind nur in Headless-Chromium mit der Demo-Brücke geprüft.
 
 ## Nachtrag 5.0.0 (Release 4.0.0) – TV-App-Seite neu gebaut
 

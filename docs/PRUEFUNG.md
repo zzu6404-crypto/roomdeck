@@ -1,6 +1,24 @@
 # Prüfung & Testliste
 
-Stand: Version 3.1.2 (25.12.2026), RoomDeck Studio 5.0.0, RoomDeck TV 3.1.2, RoomDeck Music 1.5.0 (Music TV 1.5.0), RoomDeck 3.1.2. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 4.1.0 (25.12.2026), RoomDeck Studio 5.1.0, RoomDeck TV 3.2.0, RoomDeck Music 1.5.1 (Music TV 1.5.1), RoomDeck 4.1.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+
+### RoomDeck Music 1.5.1, Studio 5.1.0, RoomDeck TV 3.2.0 & RoomDeck 4.1.0 (Release 4.1.0)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Musik 1.5.1 Parser | `cd roomdeck/music && node tests/test-core.js` | 55 passed, 0 failed (FieldMask, 3 Clients, `EOM_VISITOR_DATA`, LRC-Parser, LRCLIB-Auswahl, Pipeline timed → Klartext → LRCLIB `/get` → `/search`, Fehlerfälle, `pickAudio.durationMs`) |
+| Musik 1.5.1 Oberfläche | `roomdeck/music/tests/test-ui.js` (Headless-Chromium, Mock mit 30-s-Testton und Player-Länge 20 s, LRCLIB-Mock) | 168 passed, 0 failed; kein JavaScript-Fehler. Neu geprüft: Handy und TV zeigen 0:20 statt der Player-Länge 0:30; ohne YouTube-Songtext erscheinen drei zeitgestempelte LRCLIB-Zeilen mit Quelle „Quelle: LRCLIB“; Songtext-Kopf nennt die Quelle |
+| Songtext live | `scratch/live-e2e.js` (lokaler Relay zu echtem YouTube Music, Handy- und TV-UI in Playwright, Titel „Hello“ / Adele) | Handy 49 zeitgestempelte Zeilen, TV 49 Zeilen, TV-Dauer 4:56; die maskierte timed-Antwort ist **7 734 Bytes** (vorher 637 KB ohne Maske); `session`-Zugriff auf `/youtubei/v1/next` liefert MPLYt |
+| LRCLIB live | `LIVE_LR=1 scratch/live-e2e.js` (YouTube-`next` wird auf `{}` gestubbt, alles andere echt) | Handy und TV zeigen **63 zeitgestempelte Zeilen**; Aufruf `GET https://lrclib.net/api/get?track_name=Hello&artist_name=Adele&album_name=25&duration=296` → 200, 34 414 Bytes |
+| Studio 5.1.0 + RoomDeck TV 3.2.0 | `node scratch/test.js` (Headless-Chromium, Demo-Brücke, 390 × 844; RoomDeck-TV-Teil 1920 × 1080) | **ALL UI CHECKS OK (185)**, 0 FAIL; alte Klassennamen und Defaults unverändert; CSS-Parität `node scratch/css-parity.js` → 16 824 Werte, 0 Unterschiede |
+| Studio: neue Einstellungen + Icon-Bibliothek | `node scratch/studio-check.js` (Headless-Chromium, Demo-Brücke) | **18 passed, 0 failed**: Uhr-Schriftart/Schatten, Kachel-Stil/-Farbe/-Form/-Beschriftung, Hintergrund-Unschärfe/Farbton in Design und Vorschau; 97 Icons, Suche („netflix“, „ard“), Kategorie „TV & Mediatheken“, Vorschlag für YouTube-App-ID, PNG-Kopie in den Bilderspeicher (`data:image/png`), Kachel speichert `img/darkify-netflix.png` |
+| Icon-Bibliothek | `js/icons-darkify.js` aus Darkify Color 3.1.0 (`assets/appfilter.xml`, 55 465 Pakete, 48 106 PNGs) | 97 Einträge, 7 Kategorien, 415 494 PNG-Bytes, 571 532 B JS; Kontaktbogen aller 97 Icons als Bild angesehen; Zuordnung nur über Paketnamen, Namen/Kategorien von Hand |
+| Builds | Studio `RoomDeck-Studio-5.1.0.apk` 702 180 B `ae27de7e7aedf374ea558d38aa5e9a1452e74ee18a35702c1526bdae8e1cd82f` (versionCode 12), Musik `RoomDeck-Music-1.5.1.apk` 382 542 B `efd367b15cb7d3bbb62a262a9d6bc9eece6a4cc1db969be7b823be66509167d2` (versionCode 11), Music-TV `RoomDeck-Music-TV-1.5.1.wgt` 139 596 B `76fb20cfe18f0878e65ed27a354c5b865524ff8d69fb8059ec11966acabb5964`, TV `RoomDeck-TV-3.2.0.wgt` 122 408 B `1e83b97a60a144867a0529ef0578c10b2cd3a45b33aafd88e1a2d08cbe8c5aa2`, RoomDeck `RoomDeck-4.1.0.apk` 497 552 B `4356762d7284701c3da4bd450f6171b5dd4a9ac3e25bf345e217e13fc6b8cf91` (versionCode 15) | `apksigner verify` v2/v3 OK, Signer `1ac986fe…f019b66`; Badging 5.1.0/12, 1.5.1/11, 4.1.0/15; Studio-APK enthält `icons-darkify.js` und byte-gleiches `app.js`; Musik-APK enthält byte-gleiches `core.js` und die WGT mit SHA-256 `76fb20cf…`; WGTs mit Version 1.5.1 bzw. 3.2.0 im `config.xml` |
+| Screenshots | `roomdeck/docs/studio-5-1-einstellungen.png`, `roomdeck/docs/studio-5-1-iconbibliothek.png` | angesehen: dunkler Editor mit Hintergrund-Panel (Weichzeichnen 6 px, Schwarz-Weiß, Kacheln ohne Beschriftung, violett gefärbt, eckig), Icon-Bibliothek mit Suche „netflix“, Kategorien, Netflix-Kachel und Vorschlag „Icon ‚YouTube‘ aus der Bibliothek nehmen“ |
+
+**Nicht geprüft (4.1.0):** kein echtes Android-Handy und kein echter Samsung-TV (UE55M6399, Tizen 3.0 / Chromium M47). Die genaue Geräteursache für den fehlenden Songtext und die 10-Sekunden-Anzeige ist nicht reproduziert; die Fixes decken die wahrscheinlichen Ursachen ab (zu große timed-Antwort → FieldMask + drei Clients + LRCLIB; falsche `audio.duration` → Länge aus Player-Antwort/Zeile) und sind in Headless-Chromium gegen Attrappen sowie live gegen YouTube Music/LRCLIB geprüft. Ob Tizen 3.0 `filter: blur()`, die neuen Icon-PNGs über `/img/` und die Icon-Bibliothek im echten WebView flüssig darstellt, zeigen erst die Geräte.
+
+
 
 ### RoomDeck Studio 5.0.0 & RoomDeck Music 1.5.0 (Release 4.0.0)
 

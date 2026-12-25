@@ -36,3 +36,7 @@ RoomDeck ist ein unabhängiges Projekt und steht in keiner Verbindung zu Couch T
 ## Android / Android SDK
 
 RoomDeck nutzt ausschließlich die Android-Standard-APIs. Das APK enthält keine Bibliotheken von Drittanbietern außer den genannten Schriftdateien und eigenen Bildern.
+
+## App-Icons aus „Darkify Color“ (RoomDeck Studio 5.1.0)
+
+Die Icon-Bibliothek in `bridge/src/main/assets/www/js/icons-darkify.js` enthält 97 App-Icons (144 × 144 PNG), die aus der Android-App **Darkify Color** (`com.mahmoudzadah.app.darkifycolor`, Version 3.1.0) übernommen wurden. Die Zuordnung Paketname → Icon stammt aus `assets/appfilter.xml` der App; Anzeigenamen und Kategorien wurden von Hand erstellt. Die Icons sind Markenzeichen der jeweiligen Anbieter und werden hier nur als App-Symbole für den privaten Gebrauch auf dem eigenen Fernseher angezeigt.
