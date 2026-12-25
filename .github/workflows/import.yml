@@ -1,0 +1,89 @@
+name: Import release payload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download payload and verify checksums
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          UA="Mozilla/5.0 (X11; Linux x86_64)"
+          dl() { curl -fsSL --retry 8 --retry-all-errors --retry-delay 6 -A "$UA" -o "$2" "$1"; }
+          dl "https://tmpfiles.org/dl/1798187984.01bdec11395cac90/wlAdPkBUXmbB/roomdeck-source-3.1.0.zip" src.zip
+          dl "https://tmpfiles.org/dl/1798187984.6316976213f887bc/wFAwPJBmXdad/roomdeck-studio-4.2.0.apk" RoomDeck-Studio-4.2.0.apk
+          dl "https://tmpfiles.org/dl/1798187985.f0dcd863c7e76fcf/wQAKPDBBXWYg/roomdeck-tv-3.1.0.wgt" RoomDeck-TV-3.1.0.wgt
+          dl "https://tmpfiles.org/dl/1798187986.041cb156014b9556/wNArP2BrX41l/roomdeck-3.1.0.apk" RoomDeck-3.1.0.apk
+          printf '%s  %s\n' \
+            'c3025eb4a830ce4fedfa1e842a0d4c7795e1019cde222a98c5ac168eb230b2d5' 'src.zip' \
+            '683769714e50e82851b7a16a659280aed48f1a5f459bbedf840d068057e508c2' 'RoomDeck-Studio-4.2.0.apk' \
+            '770c5f82642d1ae58da504130fd890f051f6b2e2fc057ce15c113af5289557dd' 'RoomDeck-TV-3.1.0.wgt' \
+            'ab4efe900a08b2ea4244c3ccb08734a7a6f319467620661d339b8029356691c8' 'RoomDeck-3.1.0.apk' > sums.txt
+          sha256sum -c sums.txt
+          mkdir -p src
+          unzip -q -o src.zip -d src
+          test -f src/tv/js/tv.js
+          test -f src/tv/config.xml
+          test -f src/bridge/src/main/assets/www/js/app.js
+          test -f src/app/src/main/assets/www/js/app.js
+          test -f src/README.md
+          test -f src/docs/PRUEFUNG.md
+          cp -r src/. "$GITHUB_WORKSPACE/"
+          cd "$GITHUB_WORKSPACE"
+          git checkout -- .github/workflows/release.yml
+
+      - name: Commit and push main
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Import"
+          git config user.email "roomdeck-import@users.noreply.github.com"
+          git add -A
+          git commit -m "Release 3.1.0: glass lyrics + widgets only with music, TV packages roomdecktv3/roomdeckmusictv3, Apps2Samsung 3.3.3-beta, RoomDeck 3.1.0"
+          git push origin HEAD:main
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          RoomDeck 3.1.0
+
+          Enthalten
+          - RoomDeck-TV-3.1.0.wgt (Paket roomdecktv3, App-ID roomdecktv3.home, Name RoomDeckTV)
+          - RoomDeck-Studio-4.2.0.apk (versionCode 10, Quellstand unveraendert, neu gebaut)
+          - RoomDeck-3.1.0.apk (Einrichtungs-App, laedt Apps2Samsung 3.3.3-beta)
+
+          Neu in dieser Version
+
+          - TV-Apps komplett neu verpackt gegen install failed[118]: RoomDeck TV 3.1.0 (roomdecktv3) und RoomDeck Music TV 1.4.0 (roomdeckmusictv3, Release v1.4.0 im Repo roomdeck-music) mit neuen kleingeschriebenen Paket-IDs, Namen ohne Leerzeichen und nur oeffentlichen Rechten. RoomDeck 3.1.0 laedt als Helfer Apps2Samsung v3.3.3-beta (ca. 42 MB, SHA-256 geprueft), weil v3.3.1 neue Paket-IDs mit SHA-512 signierte und Tizen 2.4 das ablehnt.
+          - Musik-Widgets nur bei Musik: Player und Songtext erscheinen nur, solange ein Titel geladen ist (auch pausiert); ohne Titel, nach Stopp, ohne Kopplung oder wenn das Handy nicht antwortet, sind beide ausgeblendet.
+          - Songtext vergroessern: Songtext-Widget mit den Pfeilen fokussieren und OK druecken (oder antippen) - Glas-Panel fast ueber den ganzen Bildschirm (40 px Rand, 64 px Ecken, 72-px-Zeilen, aktive Zeile mittig), Hintergrund und Kacheln verschwommen sichtbar. OK oder Zurueck verkleinert wieder.
+          - Songtext bleibt synchron: RoomDeck TV rechnet mit Wiedergabegeschwindigkeit und Empfangszeitpunkt; RoomDeck Music 1.4.0 meldet Position und Geschwindigkeit beim Abspielen, Pausieren, Spulen und Tempowechsel.
+          - RoomDeck Music 1.4.0 spielt im Hintergrund weiter (Vordergrunddienst mit Benachrichtigung und MediaSession); die Zurueck-Taste schiebt die App in den Hintergrund.
+
+          Wenn Apps2Samsung weiter install failed[118] meldet:
+          1. In RoomDeck 3.1.0 den Helfer Apps2Samsung v3.3.3-beta laden und installieren (im Helfer pruefen, dass 3.3.3-beta laeuft).
+          2. Die alte App am TV selbst loeschen: Apps-Liste > App halten > Entfernen.
+          3. In Apps2Samsung unter Einstellungen > Installieren die Option fuer eine neue Paket-ID ausschalten.
+          4. TV-Speicher pruefen (etwa 250 MB frei) oder ein Samsung-Zertifikat statt Tizen-Zertifikat waehlen.
+
+          Grenzen: 152 Browser-Pruefungen (Studio + RoomDeck TV) und 126 Musik-Oberflaechen-Pruefungen bestanden; alle Builds signiert (gleicher Signer-SHA-256); auf echtem Handy/TV nicht ausprobiert. Hintergrund-Wiedergabe und Tizen-2.4-Blur sind nur gebaut bzw. im Browser geprueft. Ob 118 verschwindet, ist ohne den TV nicht beweisbar.
+
+          SHA-256
+          - RoomDeck-Studio-4.2.0.apk: 683769714e50e82851b7a16a659280aed48f1a5f459bbedf840d068057e508c2
+          - RoomDeck-TV-3.1.0.wgt: 770c5f82642d1ae58da504130fd890f051f6b2e2fc057ce15c113af5289557dd
+          - RoomDeck-3.1.0.apk: ab4efe900a08b2ea4244c3ccb08734a7a6f319467620661d339b8029356691c8
+          EOF
+          gh release create v3.1.0 "$RUNNER_TEMP/RoomDeck-Studio-4.2.0.apk" "$RUNNER_TEMP/RoomDeck-TV-3.1.0.wgt" "$RUNNER_TEMP/RoomDeck-3.1.0.apk" --repo zzu6404-crypto/roomdeck --title "RoomDeck 3.1.0" --notes-file "$RUNNER_TEMP/notes.md" --latest
