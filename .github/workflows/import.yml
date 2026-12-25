@@ -1,0 +1,79 @@
+name: Import release payload
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Payload zip URL'
+        required: true
+      sha:
+        description: 'SHA-256 of the payload zip'
+        required: true
+      tag:
+        description: 'Release tag'
+        required: true
+      title:
+        description: 'Release title'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download and verify payload
+        env:
+          URL: ${{ inputs.url }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 --retry-delay 3 -o /tmp/payload.zip "$URL"
+          GOT="$(sha256sum /tmp/payload.zip | awk '{print $1}')"
+          echo "payload sha256: $GOT"
+          if [ "$GOT" != "$SHA" ]; then echo "SHA mismatch: $GOT != $SHA"; exit 1; fi
+          mkdir -p /tmp/payload
+          unzip -q -o /tmp/payload.zip -d /tmp/payload
+          find /tmp/payload -type f | sort
+
+      - name: Copy sources
+        run: |
+          set -euo pipefail
+          cp -a /tmp/payload/src/. .
+          git status --short
+
+      - name: Commit sources
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "RoomDeck Import"
+          git config user.email "import@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no source changes"
+          else
+            git commit -m "Release ${TAG}: sources"
+            git push
+          fi
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" /tmp/payload/dist/* --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file /tmp/payload/notes.md --latest
+          else
+            gh release create "$TAG" /tmp/payload/dist/* --title "$TITLE" --notes-file /tmp/payload/notes.md --latest
+          fi
+          gh release view "$TAG" --json tagName,name,isLatest,assets
