@@ -425,7 +425,7 @@ var SETUP_STEPS = [
       '<b>„Laden &amp; installieren“</b> antippen. Die APK ist etwa 42 MB groß.',
       '<b>Android fragt</b>, ob RoomDeck „unbekannte Apps installieren“ darf. Für die Installation erlauben.',
       '<b>Im Installer</b> „Installieren“ tippen. Warnt Google Play Protect: „Trotzdem installieren“ wählen.',
-      '<b>Wichtig:</b> In Apps2Samsung muss <b>3.3.3-beta</b> laufen (ältere Versionen wie 3.3.1 scheitern beim Installieren), und auf dem App-Blatt <b>„Unter neuer Paket-ID installieren“ aus</b> bleiben.'
+      '<b>Wichtig:</b> In Apps2Samsung muss <b>3.3.3-beta</b> laufen, auf dem App-Blatt <b>„Unter neuer Paket-ID installieren“ aus</b> bleiben und unter <b>Einstellungen → Installieren → Signierung</b> <b>„Tizen certificate“ (Tizen-Zertifikat)</b> gewählt sein – so nimmt dein 2017er-TV die Signatur an.'
     ],
     note: 'Apps2Samsung ist ein unabhängiges Community-Projekt (GPL-3.0), nicht von Samsung. RoomDeck prüft die Datei vor dem Öffnen gegen die bekannte SHA-256-Prüfsumme.'
   },
@@ -582,7 +582,7 @@ function helperMessage() {
   }
   if (helperState.message) return helperState.message;
   if (!isNativeApp()) return 'Browser-Vorschau: In der Android-App lädt RoomDeck die Helfer-APK hier herunter und prüft sie.';
-  if (installed && helperOutdated()) return 'Auf dem Handy ist Apps2Samsung ' + installedHelperVersion() + ' installiert. Bitte „Neu installieren“ antippen: 3.3.1 signiert umbenannte Pakete falsch und scheitert mit Fehler 118.';
+  if (installed && helperOutdated()) return 'Auf dem Handy ist Apps2Samsung ' + installedHelperVersion() + ' installiert. Bitte „Neu installieren“ antippen: Version 3.3.3-beta behebt Fehler beim Umbenennen und Signieren.';
   if (installed) return 'Apps2Samsung ist auf diesem Handy installiert.';
   return 'Noch nicht installiert. RoomDeck lädt die APK von GitHub und prüft die SHA-256-Prüfsumme.';
 }
@@ -847,10 +847,11 @@ function openHelpSheet() {
         'Die Datei wird vor dem Öffnen per SHA-256 geprüft. Schlägt der Download fehl: Internetverbindung prüfen und noch einmal tippen.'
       ]) +
       helpItem('Fehler 118 beim Installieren der TV-App', [
-        '<b>Zuerst die App-ID im Protokoll lesen:</b> Steht dort <span class="mono">app_id[ZO5f4f49b34C2ecR.home]</span> oder <span class="mono">app_id[PoKa1ridstO.home]</span> statt <span class="mono">roomdecktv3.home</span> bzw. <span class="mono">roomdeckmusictv3.home</span>, hat Apps2Samsung eine <b>Zufalls-Paket-ID</b> vergeben. Ursache: Auf dem App-Blatt war <b>„Unter neuer Paket-ID installieren“</b> an. Schalte den Schalter <b>aus</b> (erscheint „Eigene Paket-ID verwenden“, schalte den <b>ein</b>), lösche die alte Kopie am TV und installiere neu.',
-        '<b>Apps2Samsung muss 3.3.3-beta sein:</b> 3.3.1 signierte ein umbenanntes Paket mit der alten Signatur – der TV lehnt das sofort mit <span class="mono">install failed[118]</span> ab. In Schritt 2 auf „Auf 3.3.3-beta aktualisieren“ tippen. Welche Version läuft, steht in Apps2Samsung unter Einstellungen ganz unten.',
-        '<b>Alte Kopie löschen:</b> Am TV Apps öffnen, die alte App halten, Entfernen wählen. Danach in Apps2Samsung erneut installieren.',
-        '<b>Dein TV (UE55M6399, Tizen 3.0):</b> Er lehnt nur das Paket ab, nicht die Signaturart. Die TV-Apps 3.1.1 / 1.4.1 sind für Chromium M47 gebaut (keine CSS-Variablen, ES5) und behalten die IDs <span class="mono">roomdecktv3</span> / <span class="mono">roomdeckmusictv3</span>.'
+        '<b>Ursache (gefunden):</b> Tizen-TV-Pakete brauchen eine Paket-ID aus <b>genau 10 Buchstaben oder Ziffern</b>. Die alten IDs <span class="mono">roomdecktv3</span> (11 Zeichen) und <span class="mono">roomdeckmusictv3</span> (16 Zeichen) waren ungültig. Dein TV brach deshalb nach <span class="mono">install start</span> in etwa 0,4 s mit <span class="mono">install failed[118]</span> ab – ohne <span class="mono">installing[…]</span>-Zeilen.',
+        '<b>Behoben in RoomDeck TV 3.1.2 und RoomDeck Music TV 1.4.2:</b> Die Paket-IDs sind jetzt <span class="mono">roomdecktv</span> (App-ID <span class="mono">roomdecktv.home</span>) und <span class="mono">roomdeckmt</span> (App-ID <span class="mono">roomdeckmt.home</span>) – je 10 Zeichen. Im Protokoll muss genau das stehen. Zufalls-IDs wie <span class="mono">PoKa1ridstO</span> oder <span class="mono">ZO5f…</span> waren ebenfalls 11 bzw. 16 Zeichen lang und damit ungültig.',
+        '<b>Apps2Samsung:</b> Auf dem App-Blatt <b>„Unter neuer Paket-ID installieren“ ausschalten</b>. Unter <b>Einstellungen → Installieren → Signierung</b> <b>„Tizen certificate“ (Tizen-Zertifikat)</b> wählen: Dein 2017er-TV (Tizen 3.0) lehnt neu ausgestellte Samsung-Zertifikate ab, weil Samsung die Root-CA gewechselt hat; das Tizen-Zertifikat hängt an der alten CA, die der TV noch kennt.',
+        '<b>Wenn <span class="mono">installing[…]</span> erscheint und es trotzdem bei 118 bleibt:</b> Platz am TV schaffen (ca. 250 MB frei, nicht benötigte Apps entfernen), Datum und Uhrzeit am TV prüfen und die alte Kopie löschen (Apps → App halten → Entfernen).',
+        '<b>Dein TV (UE55M6399, Tizen 3.0):</b> Die TV-Apps sind für Chromium M47 gebaut (keine CSS-Variablen, ES5). Ob die Installation klappt, zeigt das Protokoll; ohne deinen Fernseher kann ich es hier nicht testen.'
       ]) +
       helpItem('Design kommt nicht auf den TV', [
         'Am TV: Couch TV öffnen → Zahnrad (Home settings) → <b>More</b> → <b>Designs</b> → <b>Get a design</b>. Bei neueren Versionen: Zahnrad → <b>couch-tv Studio</b> → <b>Get a design</b>.',

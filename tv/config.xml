@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-    id="https://github.com/zzu6404-crypto/roomdeck/tv3" version="3.1.1" viewmodes="maximized">
-  <tizen:application id="roomdecktv3.home" package="roomdecktv3" required_version="2.4"/>
+    id="https://github.com/zzu6404-crypto/roomdeck/tv3" version="3.1.2" viewmodes="maximized">
+  <tizen:application id="roomdecktv.home" package="roomdecktv" required_version="2.4"/>
   <content src="index.html"/>
   <name>RoomDeckTV</name>
   <description>Glas-Startbildschirm fuer Samsung-TVs: Uhr, Datum, Hintergrund, Kacheln fuer Apps und HDMI.</description>

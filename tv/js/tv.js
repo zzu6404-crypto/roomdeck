@@ -12,7 +12,9 @@
  *   with left/right), free tile position (tileX/tileY); fewer privileges, lowercase package id
  * - 3.1.0: music widgets only while RoomDeck Music has a track loaded (playing or paused); position
  *   follows the playback rate; OK on the lyrics widget enlarges it to a glass panel (Back shrinks);
- *   brand-new package id roomdecktv3 for clean installs on old Tizen 2.4 TVs
+ *   brand-new package id for clean installs on old Tizen 2.4 TVs
+ * - 3.1.2: package id shortened to exactly 10 alphanumeric characters (roomdecktv, app id
+ *   roomdecktv.home) - Tizen rejects other lengths with install failed[118]
  */
 (function () {
   'use strict';

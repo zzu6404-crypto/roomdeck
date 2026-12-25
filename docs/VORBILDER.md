@@ -34,11 +34,11 @@ Stand: 24.12.2026. Kurze Auswertung der fünf Projekte, die so ähnlich arbeiten
 - Installiert Tizen-Widgets (`.wgt`) ohne PC über SDB (Port 26101) und signiert sie dabei.
 - **Übernommen:** unverändert der Installationsweg für `RoomDeck-TV-2.0.0.wgt` („Install a file…“ in Apps2Samsung); RoomDeck selbst installiert keine Tizen-Apps.
 
-## 6. Eigener Fernseher UE55M6399 (T-KTS) und Apps2Samsung 118 (Release 3.1.1)
+## 6. Eigener Fernseher UE55M6399 (T-KTS) und Apps2Samsung 118 (Release 3.1.1, korrigiert in 3.1.2)
 
 - **Gerät:** UE55M6399, 55" Full HD Curved (1920 × 1080), Baujahr 2017, Firmware `T-KTSDEUC-1410.1`, Sub-Micom `T-KTSINTV-1003`, e-Manual `KTSDVBEUL-3.17.0`, Netflix ESN `SSTV-KTS1-…`. Die Firmware-Familie `T-KTSD` gehört zur T-KTS-Platine (KantS; Quellen: `elephantlover2/tizen-kts-research`, `bugficks/msddecrypt`-Schlüsseltabelle).
 - **Engine:** 2017er Samsung-TVs laufen laut Samsungs Web-Engine-Tabelle auf Tizen 3.0 mit Chromium M47 (2016: Tizen 2.4 / WebKit r152340; 2018: Tizen 4.0 / M56). M47 kann ES5, aber keine CSS-Variablen (ab Chrome 49), kein Flex-`gap` (ab Chrome 84), kein Grid (ab Chrome 57) und kein `backdrop-filter`.
-- **Apps2Samsung 118:** Der Rename-Pfad („Install under a new package id“, `PackageIdPolicy.NewId` → `PackageIdRewriter.RandomizeAsync`, Zeichensatz `AlphaNumeric`, Länge = alte Paket-ID) erzeugte `ZO5f4f49b34C2ecR` (aus `roomdeckmusictv3`) und `PoKa1ridstO` (aus `roomdecktv3`). In 3.3.1 wurde ein umbenanntes Paket mit der alten Signatur gesendet (Issue #1143; Release Notes v3.3.3-beta: „Sign a renamed or patched package again on Tizen 4.1 to 6.x“). Der TV lehnt das in unter einer Sekunde mit `failed[118]` ab.
+- **Apps2Samsung 118 (korrigiert in 3.1.2, siehe [FEHLER-118.md](FEHLER-118.md)):** Der Rename-Pfad (`PackageIdRewriter.RandomizeAsync`) erzeugte `ZO5f4f49b34C2ecR` (aus `roomdeckmusictv3`, 16 Zeichen) und `PoKa1ridstO` (aus `roomdecktv3`, 11 Zeichen) – mit **derselben Länge** wie die ungültige Ausgangs-ID. Tizen-TV-Paket-IDs brauchen genau 10 alphanumerische Zeichen; deshalb lehnte der TV jedes Paket nach `install start` in ~0,4 s mit nacktem `failed[118]` ab (ohne `installing[…]`).
 - **Folge für die Builds:** TV-JavaScript bleibt ES5; `music/scripts/tv-css.py` übersetzt die CSS-Variablen der Musik-App in statisches CSS; RoomDeck TV verzichtet weiterhin ganz darauf.
 
 ## Ergebnis für 2.0.0
@@ -85,4 +85,13 @@ Stand: 25.12.2026. Kein neues Vorbild; bekannte Muster:
 
 - **Musik-App im Hintergrund:** Wie bei Spotify/Apple Music läuft die Wiedergabe in einem Vordergrunddienst mit Benachrichtigung und MediaSession weiter, wenn die App verlassen wird oder der Bildschirm ausgeht.
 - **Songtext groß wie ein Video (YouTube):** Ein Tipp/OK auf das Widget vergrößert es fast auf den ganzen Bildschirm; der Inhalt dahinter bleibt unscharf sichtbar (Glas).
-- **Fehler 118 / Tizen 2.4:** Ältere Tizen-Fernseher (2.4) lehnen WGTs mit SHA-512-Signatur ab; Apps2Samsung v3.3.1 signierte bei neuer Paket-ID mit SHA-512, v3.3.3-beta wieder mit SHA-256. Zusätzlich: neue Paket-IDs, `<name>` ohne Leerzeichen, kein `application.info`.
+- **Fehler 118 / Tizen 2.4:** Ältere Tizen-Fernseher (2.4) lehnen WGTs mit SHA-512-Signatur ab; Apps2Samsung v3.3.1 signierte bei neuer Paket-ID mit SHA-512, v3.3.3-beta wieder mit SHA-256. Für den UE55M6399 (Tizen 3.0) war das nicht die Ursache – dort waren die Paket-IDs mit 11/16 Zeichen zu lang, und neu ausgestellte Samsung-Zertifikate scheitern an der neuen Root-CA (Tizen-Zertifikat nutzen).
+
+## Nachtrag 3.1.2: Fehler 118 – Ursache gefunden
+
+Stand: 25.12.2026. Details in [FEHLER-118.md](FEHLER-118.md).
+
+- **Paket-ID-Länge:** Tizen-TV-Paket-IDs bestehen aus genau 10 alphanumerischen Zeichen. `roomdecktv3` (11) und `roomdeckmusictv3` (16) waren ungültig; der UE55M6399 lehnte sie nach `install start` in ~0,4 s mit nacktem `install failed[118]` ab (keine `installing[…]`-Zeilen). Apps2Samsung vergab Zufalls-IDs mit derselben Länge (`PackageIdRewriter.RandomizeAsync` → `RandomId(oldPackageId.Length)`), deshalb blieb jede Wiederholung ungültig.
+- **Korrektur:** Die SHA-512-/Issue-#1143-Erklärung aus 3.1.0/3.1.1 ist für Tizen 3.0 nicht die Ursache; die SHA-512-Beobachtung aus `install-118.md` gilt für Tizen 2.3/2.4 (2015/16er-Sets).
+- **Zertifikate:** 2017er-Sets vertrauen der alten Root-CA; neue Samsung-Zertifikate (Root seit 2025) scheitern (Samsung/Tizen.Issues #92). Die alte Tizen-CA (Apps2Samsung „Tizen certificate“) gilt bis 01.01.2027 und funktioniert auf einem 2017er-Tizen-3.0-Set (free-my-tv #597).
+- **Neue IDs:** `roomdecktv` / `roomdecktv.home` (RoomDeck TV 3.1.2), `roomdeckmt` / `roomdeckmt.home` (RoomDeck Music TV 1.4.2).
