@@ -80,13 +80,14 @@ public class MainActivity extends Activity {
     private static final String APP_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + APP_HOST + "/assets/index.html";
 
-    // Official helper, pinned release and SHA-256 (from the Apps2Samsung v3.3.1 release API).
+    // Official helper, pinned release and SHA-256 (from the Apps2Samsung v3.3.3-beta release API, 25.12.2026).
+    // 3.3.3-beta fixes install failed[118] from the wrong signature when installing under a new package id.
     private static final String HELPER_PACKAGE = "nl.madebypatrick.apps2samsung";
     private static final String HELPER_URL =
-            "https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.1/Apps2Samsung-v3.3.1-android.apk";
+            "https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.3-beta/Apps2Samsung-v3.3.3-beta-android.apk";
     private static final String HELPER_SHA256 =
-            "aa2edcdb5272266da618bf1e361a391022b8dbf5f1fed54ccc482ca6a12178e7";
-    private static final String HELPER_FILE = "Apps2Samsung-3.3.1-android.apk";
+            "ea272ff10c842ab680af375f3a591665abac68b3723bd1908392e5cfccd7089a";
+    private static final String HELPER_FILE = "Apps2Samsung-3.3.3-beta-android.apk";
     private static final String COUCHTV_WGT_URL =
             "https://github.com/Seagey/couch-tv/releases/latest/download/couch-tv-samsung.wgt";
 

@@ -71,3 +71,11 @@ Stand: 25.12.2026. Kein neues Vorbild; bekannte Muster:
 - **Uhr streckbar und mit dem Datum als ein Block:** Wie bei Widgets auf Smartphones lässt sich die Uhr in der Breite ziehen (länglich) und mit dem Datum zu einer Einheit verbinden, bei der der Abstand proportional bleibt (iOS-Sperrbildschirm: Uhr oben, Datum direkt darunter, zusammen zentriert).
 - **Eine große App-Kachel pro Bild, mit Pfeilen weiterblättern:** Wie auf Apple TV (tvOS) und Android TV: Der Fokus wandert, die Reihe schiebt sich mit.
 - **Installationsfehler 118:** Apps2Samsung beschreibt `[118]` als Paket-ID-/Konfigurationskonflikt; Samsung nennt u. a. Speicher, Zertifikat, Manifest und eingeschränkte Rechte. Deshalb: kleingeschriebene Paket-ID und nur öffentliche Rechte.
+
+## Nachtrag 3.1.0: Hintergrund-Wiedergabe, Songtext als Glas-Panel
+
+Stand: 25.12.2026. Kein neues Vorbild; bekannte Muster:
+
+- **Musik-App im Hintergrund:** Wie bei Spotify/Apple Music läuft die Wiedergabe in einem Vordergrunddienst mit Benachrichtigung und MediaSession weiter, wenn die App verlassen wird oder der Bildschirm ausgeht.
+- **Songtext groß wie ein Video (YouTube):** Ein Tipp/OK auf das Widget vergrößert es fast auf den ganzen Bildschirm; der Inhalt dahinter bleibt unscharf sichtbar (Glas).
+- **Fehler 118 / Tizen 2.4:** Ältere Tizen-Fernseher (2.4) lehnen WGTs mit SHA-512-Signatur ab; Apps2Samsung v3.3.1 signierte bei neuer Paket-ID mit SHA-512, v3.3.3-beta wieder mit SHA-256. Zusätzlich: neue Paket-IDs, `<name>` ohne Leerzeichen, kein `application.info`.

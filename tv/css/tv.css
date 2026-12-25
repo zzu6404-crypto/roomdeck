@@ -340,3 +340,43 @@ html, body {
 .tiles.ts-xl .ic { -webkit-transform: scale(2.5); transform: scale(2.5); margin: 0 auto; }
 .tiles.ts-xl .tile .label { font-size: 54px; margin-top: 100px; }
 .tiles.ts-xl.align-center { -webkit-justify-content: flex-start; justify-content: flex-start; }
+
+/* 3.1.0: lyrics widget focused + enlarged to a glass panel over the blurred home screen.
+   Tizen 2.4 WebKit has no backdrop-filter, so the layers behind (#bg, #ui children) are blurred
+   with -webkit-filter and the panel itself is translucent glass. */
+.w-lyrics {
+  -webkit-transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease, border-radius .3s ease, opacity .25s ease;
+  transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease, border-radius .3s ease, opacity .25s ease;
+}
+.w-lyrics.focused {
+  box-shadow: 0 0 0 5px rgba(255,255,255,.5), 0 26px 70px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.32);
+}
+.lp-exp {
+  position: absolute; right: 26px; bottom: 22px; display: none;
+  -webkit-align-items: center; align-items: center; padding: 10px 18px 10px 14px; border-radius: 999px;
+  background: rgba(10,14,30,.62); border: 2px solid rgba(255,255,255,.62); color: #fff;
+  font-size: 22px; font-weight: 700; line-height: 1; white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.lp-exp svg { display: inline-block; vertical-align: middle; margin-right: 8px; }
+.w-lyrics.focused .lp-exp { display: -webkit-box; display: -webkit-flex; display: flex; }
+#stage.lyr-open #bg {
+  -webkit-filter: blur(28px) brightness(.72) saturate(1.15); filter: blur(28px) brightness(.72) saturate(1.15);
+  -webkit-transform: scale(1.08); transform: scale(1.08);
+}
+#stage.lyr-open #ui > *:not(#wLyrics):not(#toast) { -webkit-filter: blur(18px); filter: blur(18px); opacity: .45; }
+.w-lyrics.expanded {
+  left: 40px !important; top: 40px !important; width: 1840px !important; height: 1000px !important;
+  border-radius: 64px !important; opacity: 1 !important; z-index: 30;
+  background: -webkit-linear-gradient(155deg, rgba(255,255,255,.22) 0%, rgba(22,28,52,.56) 52%, rgba(10,14,30,.68) 100%) !important;
+  background: linear-gradient(155deg, rgba(255,255,255,.22) 0%, rgba(22,28,52,.56) 52%, rgba(10,14,30,.68) 100%) !important;
+  border: 2px solid rgba(255,255,255,.30) !important;
+  box-shadow: 0 44px 130px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.34) !important;
+  -webkit-backdrop-filter: blur(26px); backdrop-filter: blur(26px);
+  -webkit-filter: none; filter: none;
+}
+.w-lyrics.expanded .lp-in { padding: 46px 72px 58px !important; }
+.w-lyrics.expanded .lp-head { font-size: 34px !important; margin-bottom: 18px; }
+.w-lyrics.expanded .lp-head .lp-dot { width: 14px; height: 14px; margin-right: 16px; top: -3px; }
+.w-lyrics.expanded .lp-line { font-size: 72px !important; line-height: 1.22; }
+.w-lyrics.expanded .lp-exp { right: 44px; bottom: 36px; font-size: 28px; padding: 14px 24px 14px 18px; }
+.w-lyrics.expanded .lp-exp svg { width: 34px; height: 34px; }

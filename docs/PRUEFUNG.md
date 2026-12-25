@@ -1,6 +1,6 @@
 # Prüfung & Testliste
 
-Stand: Version 3.0.2 (25.12.2026), RoomDeck Studio 4.2.0, RoomDeck TV 3.0.2, RoomDeck Music 1.3.2. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 3.1.0 (25.12.2026), RoomDeck Studio 4.2.0, RoomDeck TV 3.1.0, RoomDeck Music 1.4.0, RoomDeck 3.1.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
 
 ## Was automatisch geprüft wurde
 
@@ -18,6 +18,25 @@ Stand: Version 3.0.2 (25.12.2026), RoomDeck Studio 4.2.0, RoomDeck TV 3.0.2, Roo
 | Veröffentlichung | Release-APK heruntergeladen, SHA-256 mit lokalem Build verglichen | identisch |
 
 Jede Version 1.0.0–1.0.9 wurde vor der Veröffentlichung gebaut, in Chromium getestet (soweit die Änderung die Oberfläche betraf) und nach dem Upload erneut heruntergeladen und per SHA-256 verglichen. 1.1.0 ändert an RoomDeck nur die Versionsnummer; der Inhalt der Oberfläche ist der von 1.0.9.
+
+### RoomDeck TV 3.1.0, RoomDeck Music 1.4.0 & RoomDeck 3.1.0 (Release 3.1.0)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Musik 1.4.0 Parser | `music/tests/test-core.js` | 43 passed, 0 failed |
+| Musik 1.4.0 Oberfläche | `music/tests/test-ui.js` (Headless-Chromium, Brücken-Attrappe `AndroidMusic`): Meldung beim Abspielen (aktiv, spielt, Position, Geschwindigkeit, Titel), bei Pause, nach Schließen des Players (Hintergrund) und beim Tempowechsel; Fernbedienbefehl „Stopp“ entlädt den Titel, Brücke meldet `active:false`, `item:null` | 126 passed, 0 failed |
+| RoomDeck TV 3.1.0 | `scratch/test.js` (Headless-Chromium, 1920 × 1080, Mock-Handy-Server): Widgets ausgeblendet ohne Kopplung, bei Offline, ohne Titel und nach Stopp; sichtbar bei pausiertem Titel; Fokus auf dem Songtext; „Vergrößern“ per Klick/OK → `#stage.lyr-open`, Panel 40/40/1840/1000 px, Ecken 64 px, Zeilen 72 px, aktive Zeile mittig (< 55 px Abweichung), Chip „Verkleinern“; `#bg` `blur(28px)`, Kacheln `blur(18px)` mit Deckkraft 0,45; OK verkleinert auf 760 × 470 px, 44 px, mittig, Chip „Vergrößern“; Zurück verkleinert statt die App zu beenden; Screenshots `shots/tv-5-lyrics-expanded.png` und `shots/tv-5-music-idle.png` angesehen | 152/152 PASS (erster Lauf mit Studio-Alt-Flake „PS5 ohne TV-Code“, zweiter Lauf 152/152) |
+| Builds | `RoomDeck-Music-1.4.0.apk` 386 638 B `65cc1911…`, `RoomDeck-Music-TV-1.4.0.wgt` 155 013 B `65ea2133…`, `RoomDeck-TV-3.1.0.wgt` 121 325 B `770c5f82…`, `RoomDeck-Studio-4.2.0.apk` 284 312 B `68376971…` (neu gebaut, Quellstand 4.2.0 unverändert), `RoomDeck-3.1.0.apk` 493 456 B `ab4efe90…` | signiert (v2/v3, `1ac986fe…f019b66`); Badging: Musik 1.4.0 / versionCode 7, Studio 4.2.0 / versionCode 10, RoomDeck 3.1.0 / versionCode 11; WGTs: `config.xml` 3.1.0 mit `package="roomdecktv3"`, `id="roomdecktv3.home"`, `<name>RoomDeckTV</name>`; 1.4.0 mit `package="roomdeckmusictv3"`, `id="roomdeckmusictv3.home"`, `<name>RoomDeckMusicTV</name>`; `required_version="2.4"` |
+| Fehler 118 | Recherche: Tizen 2.4 lehnt SHA-512-signierte WGTs ab (nur `install failed[118]`); Apps2Samsung v3.3.1 signierte beim Weg „neue Paket-ID“ mit SHA-512 (Issue #1143, behoben laut Projekt in v3.3.3-beta); außerdem können Leerzeichen im `<name>` und `application.info` 118 auslösen. Umgesetzt: neue Paket-IDs/Namen ohne Leerzeichen, `<author>`, Helfer auf Apps2Samsung v3.3.3-beta (RoomDeck 3.1.0: Download mit SHA-256 `ea272ff1…`, 41 923 152 B; RoomDeck Music 1.4.0: Link auf dieselbe Version) | Code gebaut; **am TV nicht geprüft**, Ursache ohne Gerät nicht beweisbar |
+
+**Nicht geprüft (3.1.0):** echte Geräte. Die Hintergrund-Wiedergabe (Vordergrunddienst, Benachrichtigung, MediaSession, Aufweck-Sperre, Verhalten bei Bildschirm aus, Akku-Optimierung, Zurück-Taste) ist nur gebaut und statisch geprüft (Manifest, DEX-Klassen), nicht auf einem Android-Handy gelaufen. Das Vergrößern des Songtexts mit Blur ist in Chromium geprüft; ob Tizen 2.4 (Samsung 6 Series) die beiden `-webkit-filter: blur()` auf 1920 × 1080 flüssig zeichnet, ist offen (kein `backdrop-filter`, deshalb Hintergrund und Kacheln direkt geblurrt). Die Fernbedienungstasten sind mit Tastatur-Ereignissen im Browser geprüft.
+
+**Zusatz-Testliste 3.1.0 am echten Gerät:**
+
+1. `RoomDeck-TV-3.1.0.wgt` in Apps2Samsung **v3.3.3-beta** installieren (RoomDeck 3.1.0 lädt den Helfer). Klappt es weiter nicht: Schritte in der README unter „Wenn Apps2Samsung install failed[118] meldet“ testen und notieren, was passiert.
+2. In RoomDeck Music 1.4.0 einen Titel starten, App verlassen, Bildschirm ausschalten: Spielt der Ton weiter? Erscheint die Benachrichtigung mit Play/Pause/Weiter? Bleibt der TV-Songtext an der richtigen Zeile? Auch nach 10–15 Minuten Pause weiterdrücken.
+3. Am TV RoomDeck TV öffnen: Ohne Musik keine Widgets; Musik starten → Widgets erscheinen; pausieren → bleiben; in RoomDeck Music auf Stopp → Widgets verschwinden.
+4. Am TV den Songtext mit den Pfeilen fokussieren, OK drücken: Panel fast vollflächig, Hintergrund/Kacheln verschwommen sichtbar, Kante sichtbar; OK und Zurück verkleinern; prüfen, ob die Animation flüssig ist.
 
 ### RoomDeck Studio 4.2.0, RoomDeck TV 3.0.2 & RoomDeck Music 1.3.2 (Release 3.0.2)
 

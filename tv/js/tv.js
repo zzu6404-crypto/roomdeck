@@ -10,6 +10,9 @@
  *   TV clock is off (extrapolation starts at the local receive time), poll loop self-heals
  * - 3.0.2: clock stretch (scaleX) and joined clock+date block, tile size "xl" (one per screen, slides
  *   with left/right), free tile position (tileX/tileY); fewer privileges, lowercase package id
+ * - 3.1.0: music widgets only while RoomDeck Music has a track loaded (playing or paused); position
+ *   follows the playback rate; OK on the lyrics widget enlarges it to a glass panel (Back shrinks);
+ *   brand-new package id roomdecktv3 for clean installs on old Tizen 2.4 TVs
  */
 (function () {
   'use strict';
@@ -75,7 +78,7 @@
     musicBase: '', musicKey: '', music: null, musicFail: 0, musicPolling: false, musicTimer: 0,
     musicRx: 0, musicLastOk: 0, musicSkew: null, musicSkewAt: 0,
     psig: '', lsig: '', pcache: {}, pToggle: null, pIco: 24,
-    lpLines: null, lyrIdx: -2, lyrAccentRgb: '156,255,214'
+    lpLines: null, lyrIdx: -2, lyrAccentRgb: '156,255,214', lyrExpanded: false
   };
 
   function $(id) { return document.getElementById(id); }
@@ -422,7 +425,8 @@
       var lag = state.musicSkew - (m.ts - rx);
       if (lag > 0) age += lag;
     }
-    var pos = m.pos + (m.playing ? age / 1000 : 0);
+    var rate = clampNum(m.rate, 0.5, 2, 1);
+    var pos = m.pos + (m.playing ? (age / 1000) * rate : 0);
     if (pos < 0) pos = 0;
     if (m.dur > 0 && pos > m.dur) pos = m.dur;
     return pos;
@@ -430,11 +434,12 @@
 
   function normalizeMusicState(o) {
     var now = new Date().getTime();
-    var out = { playing: false, pos: 0, dur: 0, ts: now, item: null, lyricsState: 'idle', lyrics: null };
+    var out = { playing: false, pos: 0, dur: 0, rate: 1, ts: now, item: null, lyricsState: 'idle', lyrics: null };
     if (!o || typeof o !== 'object') return out;
     out.playing = o.playing === true || o.playing === 1 || o.playing === 'true';
     out.pos = clampNum(o.pos, 0, 86400, 0);
     out.dur = clampNum(o.dur, 0, 86400, 0);
+    out.rate = clampNum(o.rate, 0.5, 2, 1);
     out.ts = clampNum(o.ts, 0, 9007199254740991, 0) || now;
     if (o.item && typeof o.item === 'object') {
       var it = o.item;
@@ -483,11 +488,11 @@
   }
 
   // ------------------------------------------------------------------ music widgets
-  function applyPlayerRoot(m) {
+  function applyPlayerRoot(m, show) {
     var root = $('wPlayer');
     if (!root) return;
     root.className = 'w-music w-player sh-' + m.style + ' rd-' + m.radius + ' ink-' + m.ink
-      + (m.align === 'center' ? ' al-center' : '') + (m.on ? '' : ' off');
+      + (m.align === 'center' ? ' al-center' : '') + (m.on && show ? '' : ' off');
     root.style.left = m.x + 'px';
     root.style.top = m.y + 'px';
     root.style.width = m.w + 'px';
@@ -497,11 +502,13 @@
     root.style.textShadow = '0 4px 22px rgba(0,0,0,.35)';
   }
 
-  function applyLyricsRoot(m) {
+  function applyLyricsRoot(m, show) {
     var root = $('wLyrics');
     if (!root) return;
     root.className = 'w-music w-lyrics look-' + m.look + ' sh-' + m.style + ' rd-' + m.radius + ' ink-' + m.ink
-      + (m.align === 'center' ? ' al-center' : '') + (m.on ? '' : ' off');
+      + (m.align === 'center' ? ' al-center' : '') + (m.on && show ? '' : ' off')
+      + (state.lyrExpanded && m.on && show ? ' expanded' : '')
+      + (state.focus === 'lyr' && m.on && show ? ' focused' : '');
     root.style.left = m.x + 'px';
     root.style.top = m.y + 'px';
     root.style.width = m.w + 'px';
@@ -721,6 +728,13 @@
         + escHtml(placeholder) + '</div>';
     }
     html += '</div></div></div>';
+    if (lines) {
+      var expIco = state.lyrExpanded
+        ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+        : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+      html += '<div class="lp-exp"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">' + expIco + '</svg><span>'
+        + (state.lyrExpanded ? 'Verkleinern' : 'Vergrößern') + '</span></div>';
+    }
     root.innerHTML = html;
     state.lpLines = lines || null;
     state.lyrIdx = -2;
@@ -796,26 +810,86 @@
     if (!state.design) return false;
     var mu = state.design.music || defaultMusic();
     var view = musicView();
+    /* 3.1.0: the widgets belong to the music. Without a loaded track (idle, stopped, phone away,
+       not paired) both stay hidden and give the screen back to clock, date and tiles. */
+    var live = view.mode === 'track';
+    if (!live && state.lyrExpanded) {
+      state.lyrExpanded = false;
+      var st0 = $('stage');
+      if (st0) st0.className = trim(String(st0.className || '').replace(/\blyr-open\b/g, ''));
+    }
     var base = JSON.stringify([view.mode, view.item || null, view.lyricsState || '', view.lyrics || null, state.code]);
     var changed = false;
-    applyPlayerRoot(mu.player);
-    var psig = base + '|' + JSON.stringify([mu.player.on, mu.player.style, mu.player.ink, mu.player.accent, mu.player.radius,
+    applyPlayerRoot(mu.player, mu.player.on && live);
+    var psig = base + '|live:' + (live ? 1 : 0) + '|' + JSON.stringify([mu.player.on, mu.player.style, mu.player.ink, mu.player.accent, mu.player.radius,
       mu.player.cover, mu.player.progress, mu.player.controls, mu.player.align, mu.player.main, mu.player.w, mu.player.h]);
-    if (mu.player.on && psig !== state.psig) {
+    if (mu.player.on && live && psig !== state.psig) {
       buildPlayer(mu.player, view);
       state.psig = psig;
       changed = true;
     }
-    applyLyricsRoot(mu.lyrics);
-    var lsig = base + '|' + JSON.stringify([mu.lyrics.on, mu.lyrics.style, mu.lyrics.ink, mu.lyrics.accent, mu.lyrics.radius,
+    applyLyricsRoot(mu.lyrics, mu.lyrics.on && live);
+    var lsig = base + '|live:' + (live ? 1 : 0) + '|exp:' + (state.lyrExpanded ? 1 : 0) + '|' + JSON.stringify([mu.lyrics.on, mu.lyrics.style, mu.lyrics.ink, mu.lyrics.accent, mu.lyrics.radius,
       mu.lyrics.size, mu.lyrics.align, mu.lyrics.look, mu.lyrics.title, mu.lyrics.w, mu.lyrics.h]);
-    if (mu.lyrics.on && lsig !== state.lsig) {
+    if (mu.lyrics.on && live && lsig !== state.lsig) {
       buildLyrics(mu.lyrics, view);
       state.lsig = lsig;
       changed = true;
     }
     if (changed) ensureFocus();
+    updateHint();
     return changed;
+  }
+
+  /* 3.1.0: enlarge the lyrics widget to a glass panel over the blurred home screen (OK on the
+     widget enlarges, OK or Back shrinks). Only available while a track is loaded. */
+  function setLyricsExpanded(on) {
+    on = !!on && !!(state.design && state.design.music.lyrics.on) && musicView().mode === 'track';
+    if (state.lyrExpanded === on) return;
+    state.lyrExpanded = on;
+    var stage = $('stage');
+    if (stage) {
+      var sc = trim(String(stage.className || '').replace(/\blyr-open\b/g, ''));
+      stage.className = trim(sc + (on ? ' lyr-open' : ''));
+    }
+    renderMusic();
+    var root = $('wLyrics');
+    if (root && on && isShown(root)) setFocusEl(root);
+    updateHint();
+    /* The widget grows/shrinks with a .3 s size transition. Line padding and centering depend on
+       the view height, so they are recomputed for the final size (after the transition). */
+    if (state.lyrRecT) clearTimeout(state.lyrRecT);
+    state.lyrRecT = setTimeout(function () { recenterLyrics(false); }, 380);
+    if (state.lyrRecT2) clearTimeout(state.lyrRecT2);
+    state.lyrRecT2 = setTimeout(function () { recenterLyrics(false); }, 1100);
+    if (root && root.addEventListener) {
+      if (state.lyrRecEnd) {
+        root.removeEventListener('transitionend', state.lyrRecEnd);
+        root.removeEventListener('webkitTransitionEnd', state.lyrRecEnd);
+      }
+      state.lyrRecEnd = function (ev) {
+        if (ev && ev.target !== root) return;
+        recenterLyrics(false);
+      };
+      root.addEventListener('transitionend', state.lyrRecEnd);
+      root.addEventListener('webkitTransitionEnd', state.lyrRecEnd);
+    }
+  }
+  function toggleLyricsExpand() { setLyricsExpanded(!state.lyrExpanded); }
+
+  /* Recompute lyric padding and the scroll position of the active line for the current view size. */
+  function recenterLyrics(instant) {
+    var root = $('wLyrics');
+    if (!root || !state.lpLines || !state.lpLines.length) return;
+    var v = root.querySelector('.lp-view');
+    var track = root.querySelector('.lp-track');
+    if (!v || !track) return;
+    var vh = v.clientHeight;
+    if (!vh) return;
+    var padV = Math.round(vh * 0.42);
+    track.style.paddingTop = padV + 'px';
+    track.style.paddingBottom = padV + 'px';
+    centerLyrics(state.lyrIdx, !!instant);
   }
 
   function musicTick() {
@@ -841,10 +915,14 @@
 
   function focusables() {
     var out = [], i;
+    var lyr = $('wLyrics');
+    var lyrShown = !!(lyr && isShown(lyr) && (' ' + lyr.className + ' ').indexOf(' off ') < 0);
+    if (state.lyrExpanded) { if (lyrShown) out.push(lyr); return out; }
     var tiles = document.querySelectorAll('#tiles .tile');
     for (i = 0; i < tiles.length; i++) if (isShown(tiles[i])) out.push(tiles[i]);
     var btns = document.querySelectorAll('.w-music .wbtn');
     for (i = 0; i < btns.length; i++) if (isShown(btns[i])) out.push(btns[i]);
+    if (lyrShown) out.push(lyr);
     return out;
   }
 
@@ -951,6 +1029,7 @@
         var cn = ' ' + el.className + ' ';
         if (cn.indexOf(' wbtn ') >= 0) return el;
         if (cn.indexOf(' tile ') >= 0) return el;
+        if (cn.indexOf(' w-lyrics ') >= 0) return el;
       }
       el = el.parentNode;
     }
@@ -998,13 +1077,26 @@
     $('codeChip').textContent = up;
     $('bigCode').textContent = up;
     $('welcome').className = 'overlay' + (state.welcome ? ' on' : '');
-    var mu = d.music || defaultMusic();
-    var hasBtns = mu.player.on && mu.player.controls !== 'off';
-    $('hint').textContent = (tiles.length || hasBtns)
-      ? 'OK = Auswahl  ·  Pfeile = Navigieren  ·  Zurück = Beenden'
-      : 'Keine Kacheln – sende ein Design aus RoomDeck Studio.';
+    updateHint();
     updateClock();
     restoreFocus();
+  }
+
+  function updateHint() {
+    var el = $('hint');
+    if (!el) return;
+    if (state.lyrExpanded) { el.textContent = 'OK = Verkleinern  ·  Zurück = Verkleinern'; return; }
+    var d = state.design || DEFAULT_DESIGN;
+    var tiles = d.tiles || [];
+    var mu = d.music || defaultMusic();
+    var live = musicView().mode === 'track';
+    var hasBtns = mu.player.on && mu.player.controls !== 'off' && live;
+    var hasLyr = !!(mu.lyrics.on && live);
+    var t = (tiles.length || hasBtns || hasLyr)
+      ? 'OK = Auswahl  ·  Pfeile = Navigieren  ·  Zurück = Beenden'
+      : 'Keine Kacheln – sende ein Design aus RoomDeck Studio.';
+    if (hasLyr) t += '  ·  Songtext: OK = Vergrößern';
+    el.textContent = t;
   }
 
   // ------------------------------------------------------------------ actions
@@ -1037,6 +1129,7 @@
       el = list[0];
       setFocusEl(el);
     }
+    if (el === $('wLyrics')) { toggleLyricsExpand(); return; }
     var mact = el.getAttribute('data-mact');
     if (mact) { sendMusicCmd(mact); return; }
     var i = parseInt(el.getAttribute('data-i'), 10);
@@ -1138,7 +1231,11 @@
     }
     if (k === 37 || k === 38 || k === 39 || k === 40) { e.preventDefault(); navMove(k); }
     else if (k === 13) { e.preventDefault(); activateFocused(); }
-    else if (k === 10009) { e.preventDefault(); exitApp(); }
+    else if (k === 10009) {
+      e.preventDefault();
+      if (state.lyrExpanded) setLyricsExpanded(false);
+      else exitApp();
+    }
   }, true);
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -1148,6 +1245,7 @@
       var el = actionEl(e.target);
       if (!el) return;
       setFocusEl(el);
+      if (el === $('wLyrics')) { toggleLyricsExpand(); return; }
       var mact = el.getAttribute('data-mact');
       if (mact) sendMusicCmd(mact);
       else activateTile(parseInt(el.getAttribute('data-i'), 10));

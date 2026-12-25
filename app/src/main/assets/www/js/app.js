@@ -2,7 +2,7 @@
 'use strict';
 
 var STORAGE_KEY = 'roomdeck.state.v1';
-var HELPER_URL = 'https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.1/Apps2Samsung-v3.3.1-android.apk';
+var HELPER_URL = 'https://github.com/Apps2Samsung/Apps2Samsung/releases/download/v3.3.3-beta/Apps2Samsung-v3.3.3-beta-android.apk';
 var HELPER_RELEASES = 'https://github.com/Apps2Samsung/Apps2Samsung/releases';
 var COUCHTV_WGT_URL = 'https://github.com/Seagey/couch-tv/releases/latest/download/couch-tv-samsung.wgt';
 var STUDIO_URL = 'https://couchtv.joshuaseage.com/design/';
@@ -420,9 +420,9 @@ var SETUP_STEPS = [
   },
   {
     illo: 'helper', time: 'ca. 2 Min', title: 'Apps2Samsung installieren',
-    lead: 'RoomDeck bringt die offizielle Open-Source-App Apps2Samsung (v3.3.1) als Helfer mit. Sie installiert Couch TV später auf deinem Samsung-TV – RoomDeck lädt sie hier herunter und prüft sie.',
+    lead: 'RoomDeck bringt die offizielle Open-Source-App Apps2Samsung (v3.3.3-beta) als Helfer mit. Sie installiert Couch TV später auf deinem Samsung-TV – RoomDeck lädt sie hier herunter und prüft sie.',
     points: [
-      '<b>„Laden &amp; installieren“</b> antippen. Die APK ist etwa 41 MB groß.',
+      '<b>„Laden &amp; installieren“</b> antippen. Die APK ist etwa 42 MB groß.',
       '<b>Android fragt</b>, ob RoomDeck „unbekannte Apps installieren“ darf. Für die Installation erlauben.',
       '<b>Im Installer</b> „Installieren“ tippen. Warnt Google Play Protect: „Trotzdem installieren“ wählen.'
     ],
@@ -585,7 +585,7 @@ function helperBoxHTML() {
   var busy = helperState.phase === 'progress' || helperState.phase === 'ready' || helperState.phase === 'permission' || helperState.phase === 'installer';
   var dlLabel = installed ? 'Neu installieren' : (native ? 'Laden &amp; installieren' : 'APK herunterladen');
   return '<div class="helper-box" id="helperBox">' +
-    '<div class="helper-head"><span class="helper-ico">' + ic('download') + '</span><div><b>Apps2Samsung 3.3.1</b><span>Helfer-APK · ca. 41 MB · SHA-256 geprüft</span></div></div>' +
+    '<div class="helper-head"><span class="helper-ico">' + ic('download') + '</span><div><b>Apps2Samsung 3.3.3-beta</b><span>Helfer-APK · ca. 42 MB · SHA-256 geprüft</span></div></div>' +
     '<div class="helper-bar" role="progressbar" aria-label="Download-Fortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i id="helperBar" style="width:' + pct + '%"></i></div>' +
     '<div class="helper-msg' + cls + '" id="helperMsg" aria-live="polite">' + esc(msg) + '</div>' +
     '<div class="helper-actions">' +
