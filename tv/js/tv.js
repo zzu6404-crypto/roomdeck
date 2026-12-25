@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.0.2 – Glass start screen for Samsung TVs (Tizen).
+/* RoomDeck TV 3.2.1 – Glass start screen for Samsung TVs (Tizen).
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -15,6 +15,9 @@
  *   brand-new package id for clean installs on old Tizen 2.4 TVs
  * - 3.1.2: package id shortened to exactly 10 alphanumeric characters (roomdecktv, app id
  *   roomdecktv.home) - Tizen rejects other lengths with install failed[118]
+ * - 3.2.1: clock reads tizen.time (the TV's own local time; new Date() can be off or stall after
+ *   standby) and ticks from a self-restarting setTimeout chain with kicks on resume/focus/key
+ *   and a watchdog; a style is only written when it changes
  */
 (function () {
   'use strict';
@@ -88,7 +91,7 @@
     musicBase: '', musicKey: '', music: null, musicFail: 0, musicPolling: false, musicTimer: 0,
     musicRx: 0, musicLastOk: 0, musicSkew: null, musicSkewAt: 0,
     psig: '', lsig: '', pcache: {}, pToggle: null, pIco: 24,
-    lpLines: null, lyrIdx: -2, lyrAccentRgb: '156,255,214', lyrExpanded: false
+    lpLines: null, lyrIdx: -2, lyrAccentRgb: '156,255,214', lyrExpanded: false, clockAt: 0
   };
 
   function $(id) { return document.getElementById(id); }
@@ -152,9 +155,22 @@
       + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
   }
 
-  function updateClock() {
+  /* 3.2.1: On Tizen TVs new Date() can show another time than the TV (timezone) and can stall
+     after standby/resume, and long-running JS timers can stop when the app was hidden.
+     tizen.time is the TV's own local time (Tizen TV Time API, built in, no extra privilege). */
+  function nowCal() {
+    try {
+      if (window.tizen && tizen.time && typeof tizen.time.getCurrentDateTime === 'function') {
+        var tz = tizen.time.getCurrentDateTime();
+        if (tz && typeof tz.getHours === 'function' && typeof tz.getMinutes === 'function') return tz;
+      }
+    } catch (e) { /* fall back to Date */ }
+    return new Date();
+  }
+
+  function updateClock(force) {
     var d = state.design || DEFAULT_DESIGN;
-    var now = new Date();
+    var now = nowCal();
     var days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
     var daysShort = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
     var months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -171,45 +187,75 @@
       timeText = pad2(h) + ':' + pad2(now.getMinutes());
     }
     if (d.seconds === 'on') timeText += ':' + pad2(now.getSeconds());
-    $('timeText').textContent = timeText;
-    $('ampm').textContent = ampm;
-    $('ampm').style.display = ampm ? 'inline-block' : 'none';
+    var tt = $('timeText'), at = $('ampm'), dEl = $('date');
+    var changed = false;
+    if (tt && tt.textContent !== timeText) { tt.textContent = timeText; changed = true; }
+    if (at) {
+      if (at.textContent !== ampm) at.textContent = ampm;
+      var ad = ampm ? 'inline-block' : 'none';
+      if (at.style.display !== ad) at.style.display = ad;
+    }
     var dateText = '';
     if (d.date === 'long') dateText = days[now.getDay()] + ', ' + now.getDate() + '. ' + months[now.getMonth()];
     else if (d.date === 'short') dateText = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
     else if (d.date === 'num') dateText = pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
-    $('date').textContent = dateText;
-    layoutClockDate();
+    if (dEl && dEl.textContent !== dateText) { dEl.textContent = dateText; changed = true; }
+    if (changed || force) layoutClockDate();
   }
 
-  /* 3.0.2: clock stretch (scaleX) + joined clock/date block with fixed proportional spacing. */
+  /* 3.0.2: clock stretch (scaleX) + joined clock/date block with fixed proportional spacing.
+     3.2.1: only write a style when its value changes – rewriting the transform every second can
+     keep old Tizen WebViews from repainting the text inside. */
   function layoutClockDate() {
     var d = state.design || DEFAULT_DESIGN;
     var cw = $('clock'), dw = $('date');
     if (!cw || !dw) return;
     var st = (typeof d.clockStretch === 'number') ? d.clockStretch : 1;
-    cw.style.left = d.clockX + 'px';
-    cw.style.top = d.clockY + 'px';
+    var cl = d.clockX + 'px', ctop = d.clockY + 'px';
+    if (cw.style.left !== cl) cw.style.left = cl;
+    if (cw.style.top !== ctop) cw.style.top = ctop;
     var ct = 'scale(' + d.clockScale + ') scaleX(' + st + ')';
-    cw.style.webkitTransform = ct;
-    cw.style.transform = ct;
+    if (cw.style.transform !== ct) { cw.style.webkitTransform = ct; cw.style.transform = ct; }
+    var dt, dx, dy;
     if (d.clockDate === 'joined' && d.clock !== 'off' && d.date !== 'off') {
       var dsc = Math.round(d.dateScale * d.clockScale * 1000) / 1000;
-      var dt = 'scale(' + dsc + ')';
-      dw.style.webkitTransform = dt;
-      dw.style.transform = dt;
+      dt = 'scale(' + dsc + ')';
       var cww = cw.offsetWidth, cwh = cw.offsetHeight, dww = dw.offsetWidth;
-      var x = Math.round(d.clockX + (cww * d.clockScale * st - dww * dsc) / 2);
-      var y = Math.round(d.clockY + cwh * d.clockScale + 34 * d.clockScale);
-      dw.style.left = x + 'px';
-      dw.style.top = y + 'px';
+      dx = Math.round(d.clockX + (cww * d.clockScale * st - dww * dsc) / 2) + 'px';
+      dy = Math.round(d.clockY + cwh * d.clockScale + 34 * d.clockScale) + 'px';
     } else {
-      var dt2 = 'scale(' + d.dateScale + ')';
-      dw.style.webkitTransform = dt2;
-      dw.style.transform = dt2;
-      dw.style.left = d.dateX + 'px';
-      dw.style.top = d.dateY + 'px';
+      dt = 'scale(' + d.dateScale + ')';
+      dx = d.dateX + 'px';
+      dy = d.dateY + 'px';
     }
+    if (dw.style.transform !== dt) { dw.style.webkitTransform = dt; dw.style.transform = dt; }
+    if (dw.style.left !== dx) dw.style.left = dx;
+    if (dw.style.top !== dy) dw.style.top = dy;
+  }
+
+  /* 3.2.1: one fresh setTimeout per tick instead of a long-lived setInterval. A timer that was
+     dropped or stalled by the TV restarts on the next remote key, resume, focus, pageshow or
+     watchdog tick. An error in one frame never stops the chain. */
+  var clockTimer = null;
+  function clockSoon(ms) {
+    if (clockTimer) { clearTimeout(clockTimer); clockTimer = null; }
+    clockTimer = setTimeout(clockLoop, ms);
+  }
+  function clockLoop() {
+    clockTimer = null;
+    try { updateClock(false); } catch (e) { /* keep ticking */ }
+    state.clockAt = new Date().getTime();
+    var ms = 1000 - (new Date().getTime() % 1000);
+    if (!(ms >= 100)) ms = 1000;
+    clockTimer = setTimeout(clockLoop, ms + 25);
+  }
+  function clockKick() {
+    try { updateClock(true); } catch (e) { /* ignore one bad frame */ }
+    state.clockAt = new Date().getTime();
+    clockSoon(1000);
+  }
+  function clockWatch() {
+    if (new Date().getTime() - (state.clockAt || 0) > 4000) clockKick();
   }
 
   function showToast(msg, ms) {
@@ -914,6 +960,7 @@
   }
 
   function musicTick() {
+    clockWatch();
     if (!state.design || state.hdmiOn || document.hidden) return;
     /* Watchdog: if the poll loop ever stalls (dropped timer, one failed render), start it again. */
     if (musicPaired() && !state.musicPolling) {
@@ -1291,15 +1338,17 @@
     });
   });
 
-  document.addEventListener('visibilitychange', function () {
+  function onVisibility() {
     if (document.hidden) {
       if (state.hdmiOn) closeHdmi();
     } else {
-      updateClock();
+      clockKick();
       schedulePoll(200);
       if (musicPaired()) scheduleMusicPoll(150);
     }
-  });
+  }
+  document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('webkitvisibilitychange', onVisibility);
 
   // ------------------------------------------------------------------ ntfy + design sync
   function schedulePoll(delay) {
@@ -1512,10 +1561,19 @@
 
     fit();
     render();
-    updateClock();
-    setInterval(updateClock, 1000);
+    clockKick();
     setInterval(musicTick, 250);
     window.addEventListener('resize', fit);
+    window.addEventListener('focus', clockKick);
+    window.addEventListener('pageshow', clockKick);
+    document.addEventListener('keydown', clockKick, true);
+    setInterval(clockWatch, 3000);
+    try {
+      if (window.tizen && tizen.time) {
+        if (typeof tizen.time.setDateTimeChangeListener === 'function') tizen.time.setDateTimeChangeListener(function () { clockKick(); });
+        if (typeof tizen.time.setTimezoneChangeListener === 'function') tizen.time.setTimezoneChangeListener(function () { clockKick(); });
+      }
+    } catch (e) { /* Time API not available */ }
     schedulePoll(500);
     if (musicPaired()) scheduleMusicPoll(300);
   }

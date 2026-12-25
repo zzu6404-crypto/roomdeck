@@ -1,6 +1,16 @@
 # Prüfung & Testliste
 
-Stand: Version 4.1.0 (25.12.2026), RoomDeck Studio 5.1.0, RoomDeck TV 3.2.0, RoomDeck Music 1.5.1 (Music TV 1.5.1), RoomDeck 4.1.0. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+Stand: Version 4.1.1 (25.12.2026), RoomDeck Studio 5.1.0, RoomDeck TV 3.2.1, RoomDeck Music 1.5.2 (Music TV 1.5.2), RoomDeck 4.1.1. Diese Datei sagt ehrlich, was geprüft wurde – und was nicht.
+
+### Uhr-Fix: RoomDeck TV 3.2.1 & RoomDeck Music TV 1.5.2, RoomDeck 4.1.1 (Release 4.1.1 / Music 1.5.2)
+
+| Bereich | Prüfung | Ergebnis |
+|---|---|---|
+| Uhr (RoomDeck TV 3.2.1, Music TV 1.5.2) | `node scratch/clock-check.js` (Headless-Chromium, Tizen-Zeit nachgebildet, Tizen-Mock mit `tizen.time`; zweiter Durchlauf ohne `tizen.time`) | **18 passed, 0 failed**: RoomDeck TV zeigt die TV-Zeit (09:41:05 statt Browserzeit), Datum „Freitag, 25. Dezember“, tickt von 09:41:05 auf 09:41:09, aktualisiert sofort per Pfeiltaste (10:15:30), per `visibilitychange` (10:15:33), per `setDateTimeChangeListener` (11:22:44) und per `setTimezoneChangeListener` (08:05:06, Donnerstag, 1. Januar); Music TV: Kopf- und Startseiten-Uhr 09:41 → 09:42 (selbst), 09:43 per Taste, 09:44 per Rückkehr, 09:45 per Zeitzonen-Listener; ohne `tizen.time` nutzen beide `new Date()`, RoomDeck TV tickt weiter (Sekunden an), Music TV zeigt die Browserzeit; keine JS-Fehler |
+| Regression | `node scratch/test.js` (Studio 5.1.0 + RoomDeck TV), `roomdeck/music/tests/test-core.js`, `tests/test-ui.js` | **185 OK**, **55 passed**, **168 passed, 0 failed** |
+| Builds | RoomDeck TV 3.2.1 (`RoomDeck-TV-3.2.1.wgt`, 123 445 B, `7febde3c25b346ea85a22f84d2a608148fe58e78c96d013f7b2d0ef105fe0e80`), Music TV 1.5.2 (`RoomDeck-Music-TV-1.5.2.wgt`, 140 306 B, `0dc71ae68270a7474353d2fd3d33ac3e2ed923d5698ccef384908c4b47a81275`), Music 1.5.2 (`RoomDeck-Music-1.5.2.apk`, 382 542 B, `9e928bfed934ba9931eb0a41a5da7a8e78be9cef993f75bf3047f33d830409a8`, versionCode 12), RoomDeck 4.1.1 (`RoomDeck-4.1.1.apk`, 497 552 B, `3b8cf8ca11dc033c753d153d5c7ca23843596deffddbe8835490e675fec6b48f`, versionCode 16); Studio 5.1.0 unverändert (`ae27de7e…`) | `apksigner` v2/v3 OK, Signer `1ac986fe…f019b66`; WGT-`config.xml` 3.2.1 bzw. 1.5.2; `tv.js` in beiden WGTs byte-gleich mit der Quelle; Musik-APK enthält das neue WGT byte-gleich |
+
+**Nicht geprüft (4.1.1):** kein echter Samsung-TV. Die Ursache der hängenden Uhr auf dem Gerät ist nicht nachgestellt; behoben sind die dokumentierten Tizen-Fallstricke (falsches/stehendes `new Date()` nach Standby, pausierte Langzeit-Timer, fehlende Aktualisierung nach Rückkehr). Ob die Uhr auf dem Tizen-3.0-Gerät nach Standby und über Nacht durchläuft, zeigt erst das Gerät. `tizen.time` ist im Test nachgebildet, nicht auf dem TV aufgerufen.
 
 ### RoomDeck Music 1.5.1, Studio 5.1.0, RoomDeck TV 3.2.0 & RoomDeck 4.1.0 (Release 4.1.0)
 
