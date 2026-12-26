@@ -2,6 +2,15 @@
 
 Stand: 25.12.2026. Release 4.0.0: RoomDeck Studio 5.0.0 (TV-App-Seite neu gebaut, Vollbild-Editor, scroll-sichere Bedienung).
 
+## Nachtrag 5.9.0 / 3.10.0 – Foto-Widget & Info-Widget
+
+- **Foto-Widget (`design.photo`, Studio + TV):** Neuer Baustein „Foto“ in der Leiste des Vollbild-Editors (nach „Songtext“). Bedienfeld: An/Aus, 1–8 Fotos („Foto hinzufügen“, Liste mit Vorschau und Entfernen; gespeichert als `img/photo-….jpg` über `saveImage`, auf den TV übertragen wie Hintergrund und Icons), Rahmen (Ohne/Glas/Weiß), Darstellung (Füllen/Ganz zeigen), Diashow (Aus/5/15/60 s), Ecken (Weich/Rund/Kantig), Schatten, Deckkraft, Position/Größe (Ziehen im Bild, Ecke ziehen, Schritte für Breite/Höhe/Deckkraft). Standard: aus, x 740, y 360, 440×300. Auf dem TV: `#wPhoto`, Fotos werden über die LAN-Adresse `/img/` geladen.
+- **Info-Widget (`design.info`, Studio + TV):** Baustein „Infos“ (nach „Foto“). Zeigt Lautstärke, Temperatur, Wetter, Luftfeuchte und Wind (je an/aus, Standard: Lautstärke, Temperatur, Wetter). Ort wird im Studio über open-meteo Geocoding gesucht (`place`, `lat`, `lon`); der TV holt die Werte selbst von open-meteo (Takt 15 Minuten). Lautstärke kommt live aus `tizen.tvaudiocontrol` (neu: Berechtigung `http://tizen.org/privilege/tv.audio` in `tv/config.xml`), bei Stumm „Stumm“, ohne Schnittstelle „—“; ohne Ort keine Wetterwerte. Stil (Glas/Dunkel/Transparent), Textfarbe, Akzentfarbe, Ecken, Beschriftung (Mit Namen/Nur Werte), Deckkraft, Position/Größe. Standard: aus, x 760, y 70, 420×380. Auf dem TV: `#wInfo`.
+- **Vorschau (Studio):** `#pvPhoto` und `#pvInfo` mit denselben Klassen wie auf dem TV; alte Designs bleiben gültig (beide Widgets dann aus).
+- **Versionen:** Studio 5.9.0 (versionCode 19), RoomDeck TV 3.10.0, `tv/config.xml` 3.10.0.
+- **Geprüft:** `node scratch/widgets-check.js` → **68 passed, 0 failed** (Studio-Bedienung + Vorschau, TV-Widgets mit Attrappen für `tizen.tvaudiocontrol`, open-meteo und Geocoding in Chromium); Regression `test.js` 185/185 (drei Erwartungen an Version und Baustein-Leiste angepasst), `studio-check.js` 18/18, `apple-check.js` 27/27, `ambient-check.js` 24/24. APK `RoomDeck-Studio-5.9.0.apk` und WGT `RoomDeck-TV-3.10.0.wgt` gebaut.
+- **Grenzen:** Kein echtes Handy, kein echter TV. Lautstärke-Abfrage (`tizen.tvaudiocontrol`) und Wetter-Abruf auf dem TV sind nur mit Attrappen geprüft. Echtes Tippen in Felder war im Test-Chromium nicht möglich; das Ortsfeld wurde im Test per Wert gesetzt.
+
 ## Nachtrag 5.6.0 / 3.7.0 (Release 5.6.0) – Rückgängig, Vorlagen, Schnell-Stile, Fokus-Zoom
 
 - **Rückgängig / Wiederholen (Studio):** Knöpfe `#fsUndo` / `#fsRedo` im Kopf des Vollbild-Bedienfelds, dazu Strg+Z, Strg+Umschalt+Z und Strg+Y. Der Verlauf hält bis zu 40 Schritte (`HIST`); schnelle Wiederholungen desselben −/+ Knopfs (`persistDesign('step:<key>')`) werden zu einem Schritt zusammengefasst, alle anderen Änderungen (Uhr-Stil, Vorlagen, Kacheln, Ziehen) sind eigene Schritte. Rückgängig/Wiederholen stellt `design` wieder her, speichert über `A.setDesign` und zeichnet Vorschau, Bedienfeld und Leiste neu.

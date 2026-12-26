@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.9.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
+/* RoomDeck TV 3.10.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -33,6 +33,10 @@
  *   after an idle time the UI fades out and a huge clock sits over the slowly drifting background;
  *   any key or mouse movement wakes the normal screen (design field date may also be "weekday")
  * - 3.9.0: the ambient clock follows the clock face and looks (serif/mono/wide, neon glow, outline)
+ * - 3.10.0: photo widget (design field photo: 1-8 photos from Studio, cover/contain, frame none/glass/white,
+ *   corners, shadow, optional slideshow every 5/15/60 s) and info widget (design field info: TV volume and
+ *   mute via tizen.tvaudiocontrol, temperature/weather/humidity/wind from open-meteo for the place chosen
+ *   in Studio). Same keys and clamps as RoomDeck Studio 5.9.0
  */
 (function () {
   'use strict';
@@ -53,6 +57,9 @@
   var TILE_FOCUS = ['ring', 'zoom'];
   var AMBIENT_MIN = [1, 3, 5, 10];
   var BG_TONES = ['normal', 'warm', 'cool', 'bw'];
+  var PHOTO_FITS = ['cover', 'contain'];
+  var PHOTO_FRAMES = ['none', 'glass', 'white'];
+  var INFO_ITEMS = ['volume', 'temp', 'weather', 'humidity', 'wind'];
   var INK_HEX = { white: '#ffffff', warm: '#ffe6c7', ice: '#bfe6ff', mint: '#b8ffe0', rose: '#ffc9de', gold: '#ffe39a' };
   var ACCENT = {
     mint: ['#9cffd6', '156,255,214'], blue: ['#8fb8ff', '143,184,255'], pink: ['#ff9ecb', '255,158,203'],
@@ -103,6 +110,7 @@
     ambient: 'off', ambientMin: 5,
     bgBlur: 0, bgTone: 'normal',
     music: defaultMusic(),
+    photo: defaultPhoto(), info: defaultInfo(),
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
       { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' }
@@ -118,7 +126,8 @@
     musicBase: '', musicKey: '', music: null, musicFail: 0, musicPolling: false, musicTimer: 0,
     musicRx: 0, musicLastOk: 0, musicSkew: null, musicSkewAt: 0,
     psig: '', lsig: '', pcache: {}, pToggle: null, pIco: 24,
-    lpLines: null, lyrIdx: -2, lyrAccentRgb: '156,255,214', lyrExpanded: false, clockAt: 0
+    lpLines: null, lyrIdx: -2, lyrAccentRgb: '156,255,214', lyrExpanded: false, clockAt: 0,
+    photoIdx: -1, photoSig: '', infoSig: '', volume: null, weather: null, wKey: '', wAt: 0, wTry: 0, wBusy: false
   };
 
   function $(id) { return document.getElementById(id); }
@@ -490,6 +499,61 @@
     return out;
   }
 
+  // 3.10.0: photo and info widgets (missing/old designs -> both off; values clamped like Studio 5.9.0)
+  function defaultPhoto() {
+    return { on: false, x: 740, y: 360, w: 440, h: 300, fit: 'cover', frame: 'none', radius: 'soft', shadow: 'on', opacity: 100, slide: 0, items: [] };
+  }
+  function normalizePhoto(raw) {
+    var p = defaultPhoto();
+    if (!raw || typeof raw !== 'object') return p;
+    p.on = raw.on === true || raw.on === 'on' || raw.on === 1;
+    p.x = Math.round(clampNum(raw.x, -300, 2200, 740));
+    p.y = Math.round(clampNum(raw.y, -200, 1300, 360));
+    p.w = Math.round(clampNum(raw.w, 160, 1920, 440));
+    p.h = Math.round(clampNum(raw.h, 120, 1080, 300));
+    if (PHOTO_FITS.indexOf(String(raw.fit || '')) >= 0) p.fit = String(raw.fit);
+    if (PHOTO_FRAMES.indexOf(String(raw.frame || '')) >= 0) p.frame = String(raw.frame);
+    if (raw.radius === 'round' || raw.radius === 'sharp') p.radius = raw.radius;
+    if (raw.shadow === 'off') p.shadow = 'off';
+    p.opacity = Math.round(clampNum(raw.opacity, 40, 100, 100));
+    var sl = parseInt(raw.slide, 10);
+    if (sl === 5 || sl === 15 || sl === 60) p.slide = sl;
+    if (raw.items && typeof raw.items.length === 'number') {
+      for (var i = 0; i < raw.items.length && p.items.length < 8; i++) {
+        var it = String(raw.items[i] || '');
+        if (IMG_RE.test(it) && p.items.indexOf(it) < 0) p.items.push(it);
+      }
+    }
+    return p;
+  }
+  function defaultInfo() {
+    return { on: false, x: 760, y: 70, w: 420, h: 380, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, labels: 'on',
+      items: { volume: 'on', temp: 'on', weather: 'on', humidity: 'off', wind: 'off' }, place: '', lat: 0, lon: 0 };
+  }
+  function normalizeInfo(raw) {
+    var o = defaultInfo();
+    if (!raw || typeof raw !== 'object') return o;
+    o.on = raw.on === true || raw.on === 'on' || raw.on === 1;
+    o.x = Math.round(clampNum(raw.x, -300, 2200, 760));
+    o.y = Math.round(clampNum(raw.y, -200, 1300, 70));
+    o.w = Math.round(clampNum(raw.w, 280, 1920, 420));
+    o.h = Math.round(clampNum(raw.h, 120, 1080, 380));
+    if (raw.style === 'dark' || raw.style === 'none') o.style = raw.style;
+    if (INKS.indexOf(String(raw.ink || '')) >= 0) o.ink = String(raw.ink);
+    if (MUSIC_ACCENTS.indexOf(String(raw.accent || '')) >= 0) o.accent = String(raw.accent);
+    if (raw.radius === 'round' || raw.radius === 'sharp') o.radius = raw.radius;
+    o.opacity = Math.round(clampNum(raw.opacity, 40, 100, 100));
+    if (raw.labels === 'off') o.labels = 'off';
+    var it = (raw.items && typeof raw.items === 'object') ? raw.items : null;
+    if (it) for (var i = 0; i < INFO_ITEMS.length; i++) { var k = INFO_ITEMS[i]; o.items[k] = (it[k] === 'on' || it[k] === true || it[k] === 1) ? 'on' : 'off'; }
+    o.place = trim(String(raw.place || '').replace(/[\u0000-\u001f]/g, ' ')).slice(0, 40);
+    var la = Number(raw.lat), lo = Number(raw.lon);
+    if (isFinite(la) && isFinite(lo) && la >= -90 && la <= 90 && lo >= -180 && lo <= 180 && !(la === 0 && lo === 0)) {
+      o.lat = Math.round(la * 10000) / 10000; o.lon = Math.round(lo * 10000) / 10000;
+    }
+    return o;
+  }
+
   function normalizeLooks(raw) {
     var out = [];
     if (!raw || typeof raw.length !== 'number') return out;
@@ -516,6 +580,7 @@
       tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm',
       bgBlur: 0, bgTone: 'normal',
       music: normalizeMusic(raw.music),
+      photo: normalizePhoto(raw.photo), info: normalizeInfo(raw.info),
       tiles: []
     };
     var bg = String(raw.bg || '');
@@ -1077,6 +1142,211 @@
     }
     state.lyrIdx = idx;
     centerLyrics(idx, instant);
+  }
+
+  // ------------------------------------------------------------------ photo & info widgets (3.10.0)
+  function photoRefs(p) {
+    var out = [], items = (p && p.items) || [];
+    for (var i = 0; i < items.length; i++) if (state.images[items[i]]) out.push(items[i]);
+    return out;
+  }
+  function photoIndex(p, n) {
+    if (n <= 1) return 0;
+    if (!(p.slide > 0)) return (state.photoIdx >= 0 && state.photoIdx < n) ? state.photoIdx : 0;
+    return Math.floor(new Date().getTime() / (p.slide * 1000)) % n;
+  }
+  function renderPhoto() {
+    var root = $('wPhoto');
+    if (!root) return;
+    var d = state.design || DEFAULT_DESIGN;
+    var p = d.photo || defaultPhoto();
+    var refs = photoRefs(p);
+    var show = !!p.on && refs.length > 0;
+    root.className = 'w-photo fr-' + p.frame + ' rd-' + p.radius + ' fit-' + p.fit + ' sh-' + p.shadow + (show ? '' : ' off');
+    root.style.left = p.x + 'px';
+    root.style.top = p.y + 'px';
+    root.style.width = p.w + 'px';
+    root.style.height = p.h + 'px';
+    root.style.opacity = String(p.opacity / 100);
+    if (!show) { root.innerHTML = ''; state.photoSig = ''; state.photoIdx = -1; return; }
+    var idx = photoIndex(p, refs.length);
+    var ref = refs[idx];
+    var sig = JSON.stringify([ref, p.frame, p.fit, p.radius, p.shadow, p.w, p.h, refs.length]);
+    if (sig === state.photoSig) return;
+    state.photoSig = sig;
+    state.photoIdx = idx;
+    var box = document.createElement('div');
+    box.className = 'ph-in';
+    var img = document.createElement('img');
+    img.alt = '';
+    img.src = state.images[ref];
+    box.appendChild(img);
+    root.innerHTML = '';
+    root.appendChild(box);
+  }
+  function photoTick() {
+    var d = state.design;
+    if (!d || !d.photo || !d.photo.on || state.ambientOn) return;
+    var p = d.photo;
+    var refs = photoRefs(p);
+    if (refs.length <= 1 || !(p.slide > 0)) return;
+    var idx = photoIndex(p, refs.length);
+    if (idx !== state.photoIdx) { state.photoIdx = idx; renderPhoto(); }
+  }
+
+  function infoHasWeather(items) {
+    items = items || {};
+    return items.temp === 'on' || items.weather === 'on' || items.humidity === 'on' || items.wind === 'on';
+  }
+  function weatherText(code) {
+    code = Number(code);
+    if (code === 0) return 'Klar';
+    if (code === 1) return 'Meist klar';
+    if (code === 2) return 'Teils bewölkt';
+    if (code === 3) return 'Bewölkt';
+    if (code === 45 || code === 48) return 'Nebel';
+    if (code >= 51 && code <= 57) return 'Niesel';
+    if (code >= 61 && code <= 67) return 'Regen';
+    if (code >= 71 && code <= 77) return 'Schnee';
+    if (code >= 80 && code <= 82) return 'Schauer';
+    if (code === 85 || code === 86) return 'Schneeschauer';
+    if (code >= 95) return 'Gewitter';
+    return '—';
+  }
+  function infoLabel(key) {
+    if (key === 'volume') return 'Lautstärke';
+    if (key === 'temp') return 'Temperatur';
+    if (key === 'weather') return 'Wetter';
+    if (key === 'humidity') return 'Luftfeuchte';
+    if (key === 'wind') return 'Wind';
+    return '';
+  }
+  function infoIcon(key) {
+    var open = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    if (key === 'volume') return open + '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+    if (key === 'temp') return open + '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/></svg>';
+    if (key === 'weather') return open + '<circle cx="8" cy="8" r="3"/><path d="M8 2.5v1.5M2.5 8H4M4.2 4.2l1.1 1.1M11.8 4.2l-1.1 1.1"/><path d="M9 19h9a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 9 11.5 4 4 0 0 0 9 19z"/></svg>';
+    if (key === 'humidity') return open + '<path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg>';
+    if (key === 'wind') return open + '<path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12h16a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3 16h8a2.5 2.5 0 1 1-2.5 2.5"/></svg>';
+    return '';
+  }
+  function readVolume() {
+    var v = state.volume || { ok: false, vol: 0, mute: false };
+    try {
+      if (window.tizen && tizen.tvaudiocontrol) {
+        if (typeof tizen.tvaudiocontrol.getVolume === 'function') { v.vol = Number(tizen.tvaudiocontrol.getVolume()) || 0; v.ok = true; }
+        if (typeof tizen.tvaudiocontrol.isMute === 'function') v.mute = !!tizen.tvaudiocontrol.isMute();
+      } else v.ok = false;
+    } catch (e) { v.ok = false; }
+    state.volume = v;
+    return v;
+  }
+  function initVolume() {
+    state.volume = { ok: false, vol: 0, mute: false };
+    readVolume();
+    try {
+      if (window.tizen && tizen.tvaudiocontrol && typeof tizen.tvaudiocontrol.setVolumeChangeListener === 'function') {
+        tizen.tvaudiocontrol.setVolumeChangeListener(function (vol) {
+          state.volume = { ok: true, vol: Number(vol) || 0, mute: state.volume ? !!state.volume.mute : false };
+          readVolume();
+          renderInfo();
+        });
+      }
+    } catch (e) { /* no TV audio API on this device */ }
+  }
+  function fetchWeather(force) {
+    var d = state.design;
+    if (!d || !d.info || !d.info.on || !infoHasWeather(d.info.items)) return;
+    var lat = d.info.lat, lon = d.info.lon;
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || (lat === 0 && lon === 0)) return;
+    var key = lat + ',' + lon;
+    var now = new Date().getTime();
+    if (!force && state.wKey === key) {
+      if (state.weather && now - state.wAt < 15 * 60 * 1000) return;
+      if (now - state.wTry < 60000) return;
+    }
+    if (state.wBusy) return;
+    state.wBusy = true;
+    state.wKey = key;
+    state.wTry = now;
+    var x = new XMLHttpRequest();
+    x.open('GET', 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat) + '&longitude=' + encodeURIComponent(lon)
+      + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto', true);
+    x.timeout = 12000;
+    x.onload = function () {
+      state.wBusy = false;
+      if (x.status !== 200) return;
+      var o = null;
+      try { o = JSON.parse(x.responseText); } catch (e) { o = null; }
+      var c = o && o.current;
+      if (!c || !isFinite(Number(c.temperature_2m))) return;
+      state.weather = {
+        temp: Number(c.temperature_2m), feels: Number(c.apparent_temperature), hum: Number(c.relative_humidity_2m),
+        code: Number(c.weather_code), wind: Number(c.wind_speed_10m), at: new Date().getTime()
+      };
+      state.wAt = new Date().getTime();
+      state.wKey = key;
+      renderInfo();
+    };
+    x.onerror = x.ontimeout = function () { state.wBusy = false; };
+    try { x.send(); } catch (e) { state.wBusy = false; }
+  }
+  function renderInfo() {
+    var root = $('wInfo');
+    if (!root) return;
+    var d = state.design || DEFAULT_DESIGN;
+    var f = d.info || defaultInfo();
+    var it = f.items || {};
+    var keys = [];
+    for (var i = 0; i < INFO_ITEMS.length; i++) if (it[INFO_ITEMS[i]] === 'on') keys.push(INFO_ITEMS[i]);
+    var show = !!f.on && keys.length > 0;
+    root.className = 'w-info sh-' + f.style + ' rd-' + f.radius + ' ink-' + f.ink + (f.labels === 'off' ? ' nolabels' : '') + (show ? '' : ' off');
+    root.style.left = f.x + 'px';
+    root.style.top = f.y + 'px';
+    root.style.width = f.w + 'px';
+    root.style.height = f.h + 'px';
+    root.style.opacity = String(f.opacity / 100);
+    root.style.color = INK_HEX[f.ink] || '#ffffff';
+    root.style.setProperty('--acc', (ACCENT[f.accent] || ACCENT.mint)[0]);
+    var scale = Math.max(0.6, Math.min(2.2, Math.min(f.w / 420, f.h / 380)));
+    root.style.setProperty('--s', String(Math.round(scale * 100) / 100));
+    if (!show) { root.innerHTML = ''; state.infoSig = ''; return; }
+    var vol = state.volume || readVolume();
+    var w = (state.weather && infoHasWeather(it)) ? state.weather : null;
+    var vals = [];
+    for (var k = 0; k < keys.length; k++) {
+      var key = keys[k], val = '—';
+      if (key === 'volume') val = vol.ok ? (vol.mute ? 'Stumm' : vol.vol + ' %') : '—';
+      else if (w) {
+        if (key === 'temp') val = Math.round(w.temp) + ' °C';
+        else if (key === 'weather') val = weatherText(w.code);
+        else if (key === 'humidity') val = Math.round(w.hum) + ' %';
+        else if (key === 'wind') val = Math.round(w.wind) + ' km/h';
+      }
+      vals.push(val);
+    }
+    var sig = JSON.stringify([keys, vals, f.place, f.labels, f.style, f.ink, f.accent, f.w, f.h]);
+    if (sig === state.infoSig) return;
+    state.infoSig = sig;
+    var html = '<div class="in-in">';
+    if (w && f.place) html += '<div class="in-head">' + escHtml(f.place) + '</div>';
+    html += '<div class="in-rows">';
+    for (var r = 0; r < keys.length; r++) {
+      html += '<div class="in-row"><span class="in-ico">' + infoIcon(keys[r]) + '</span>'
+        + '<span class="in-lab">' + escHtml(infoLabel(keys[r])) + '</span>'
+        + '<span class="in-val">' + escHtml(vals[r]) + '</span></div>';
+    }
+    html += '</div></div>';
+    root.innerHTML = html;
+  }
+  function infoTick() {
+    var d = state.design;
+    if (!d || !d.info || !d.info.on) return;
+    var before = state.volume ? (state.volume.ok ? '1' + state.volume.vol + (state.volume.mute ? 'm' : '') : '0') : '';
+    readVolume();
+    var after = state.volume.ok ? '1' + state.volume.vol + (state.volume.mute ? 'm' : '') : '0';
+    if (before !== after) renderInfo();
+    fetchWeather(false);
   }
 
   function renderMusic() {
@@ -1709,6 +1979,9 @@
         + iconHtml(tiles[i]) + '<div class="label">' + escHtml(tiles[i].label) + '</div></div>';
     }
     $('tiles').innerHTML = html;
+    renderPhoto();
+    renderInfo();
+    fetchWeather(false);
     renderMusic();
 
     var up = state.code.toUpperCase();
@@ -2202,6 +2475,10 @@
         var ic = d.tiles[i].icon;
         if (ic.indexOf('img/') === 0 && refs.indexOf(ic) < 0) refs.push(ic);
       }
+      var phRefs = (d.photo && d.photo.items) || [];
+      for (var pi = 0; pi < phRefs.length; pi++) {
+        if (phRefs[pi].indexOf('img/') === 0 && refs.indexOf(phRefs[pi]) < 0) refs.push(phRefs[pi]);
+      }
       var images = {};
       var left = refs.length;
       var finished = false;
@@ -2305,6 +2582,7 @@
     state.lastAct = new Date().getTime();
 
     if (state.lookActive >= 0 && state.looks[state.lookActive]) state.design = state.looks[state.lookActive].design;
+    initVolume();
     fit();
     render();
     if (state.lookActive >= 0 && state.looks[state.lookActive]) { state.focus = 'pair'; restoreFocus(); }
@@ -2316,6 +2594,8 @@
     document.addEventListener('keydown', clockKick, true);
     setInterval(clockWatch, 3000);
     setInterval(ambientTick, 1000);
+    setInterval(photoTick, 1000);
+    setInterval(infoTick, 2000);
     try {
       if (window.tizen && tizen.time) {
         if (typeof tizen.time.setDateTimeChangeListener === 'function') tizen.time.setDateTimeChangeListener(function () { clockKick(); });

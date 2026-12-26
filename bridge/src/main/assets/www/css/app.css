@@ -592,7 +592,9 @@ body.full-edit .pv-stage.sel-clock #pvClock:not(.off),
 body.full-edit .pv-stage.sel-date #pvDate:not(.off),
 body.full-edit .pv-stage.sel-tiles #pvTiles,
 body.full-edit .pv-stage.sel-player #pvPlayer:not(.off),
-body.full-edit .pv-stage.sel-lyrics #pvLyrics:not(.off) {
+body.full-edit .pv-stage.sel-lyrics #pvLyrics:not(.off),
+body.full-edit .pv-stage.sel-photo #pvPhoto:not(.off),
+body.full-edit .pv-stage.sel-info #pvInfo:not(.off) {
   outline: 20px solid rgba(156, 255, 143, .94); outline-offset: 12px;
   z-index: 6; cursor: grab; touch-action: none;
 }
@@ -601,7 +603,9 @@ body.full-edit .pv-stage .pv-w.drag { cursor: grabbing; }
 body.full-edit .pv-stage.sel-clock #pvClock .pv-rsz,
 body.full-edit .pv-stage.sel-date #pvDate .pv-rsz,
 body.full-edit .pv-stage.sel-player #pvPlayer .pv-rsz,
-body.full-edit .pv-stage.sel-lyrics #pvLyrics .pv-rsz { display: block; pointer-events: auto; }
+body.full-edit .pv-stage.sel-lyrics #pvLyrics .pv-rsz,
+body.full-edit .pv-stage.sel-photo #pvPhoto .pv-rsz,
+body.full-edit .pv-stage.sel-info #pvInfo .pv-rsz { display: block; pointer-events: auto; }
 body.full-edit .pv-stage .pv-w:not(.off) .pv-rsz::after { border-color: var(--accent); }
 body.full-edit .pv-stage { -webkit-user-select: none; user-select: none; }
 
@@ -730,3 +734,55 @@ body.full-edit .pv-stage { -webkit-user-select: none; user-select: none; }
 .pv-amb b { color: #9cff8f; font-weight: 600; }
 .pv-amb[hidden] { display: none; }
 .tplchips .chipbtn.on { border-style: solid; border-color: rgba(156,255,143,.55); background: rgba(156,255,143,.12); color: #d9ffd2; }
+
+/* ---------- 5.9.0: photo widget in the preview (same classes/values as RoomDeck TV 3.10.0) ---------- */
+.pv-photo { overflow: hidden; z-index: 1; }
+.pv-photo .ph-in { width: 100%; height: 100%; overflow: hidden; }
+.pv-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pv-photo.fit-cover img { object-fit: cover; }
+.pv-photo.rd-soft { border-radius: 42px; }
+.pv-photo.rd-round { border-radius: 62px; }
+.pv-photo.rd-sharp { border-radius: 18px; }
+.pv-photo.fr-none .ph-in, .pv-photo.fr-none .pv-ph-empty { border-radius: inherit; }
+.pv-photo.fr-glass { padding: 14px; background: linear-gradient(150deg, rgba(255,255,255,.24), rgba(255,255,255,.10) 48%, rgba(255,255,255,.05)); border: 2px solid rgba(255,255,255,.24); }
+.pv-photo.fr-glass .ph-in { border-radius: 26px; }
+.pv-photo.fr-white { padding: 16px 16px 46px; background: #f7f5f0; }
+.pv-photo.fr-white .ph-in { border-radius: 8px; }
+.pv-photo.sh-on.fr-glass, .pv-photo.sh-on.fr-white { box-shadow: 0 26px 60px rgba(0,0,0,.42); }
+.pv-photo .pv-ph-empty { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 34px; font-weight: 600; color: rgba(255,255,255,.82); background: rgba(255,255,255,.10); border: 2px dashed rgba(255,255,255,.35); }
+
+/* ---------- 5.9.0: info widget in the preview ---------- */
+.pv-info { overflow: hidden; z-index: 3; text-shadow: 0 4px 22px rgba(0,0,0,.35); }
+.pv-info.sh-glass { background: linear-gradient(150deg, rgba(255,255,255,.24), rgba(255,255,255,.10) 48%, rgba(255,255,255,.05)); border: 2px solid rgba(255,255,255,.22); box-shadow: 0 26px 60px rgba(0,0,0,.3); }
+.pv-info.sh-dark { background: rgba(8,11,24,.74); border: 2px solid rgba(255,255,255,.14); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+.pv-info.sh-none { background: transparent; border: 0; box-shadow: none; }
+.pv-info.rd-soft { border-radius: 42px; }
+.pv-info.rd-round { border-radius: 62px; }
+.pv-info.rd-sharp { border-radius: 18px; }
+.pv-info.ink-white { color: #ffffff; }
+.pv-info.ink-warm { color: #ffe6c7; }
+.pv-info.ink-ice { color: #bfe6ff; }
+.pv-info.ink-mint { color: #b8ffe0; }
+.pv-info.ink-rose { color: #ffc9de; }
+.pv-info.ink-gold { color: #ffe39a; }
+.pv-info .in-in { display: flex; flex-direction: column; justify-content: center; width: 100%; height: 100%; padding: calc(30px * var(--s, 1)) calc(36px * var(--s, 1)); }
+.pv-info .in-head { font-size: calc(22px * var(--s, 1)); font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: .72; margin-bottom: calc(14px * var(--s, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-info .in-rows { display: flex; flex-direction: column; }
+.pv-info .in-row { display: flex; align-items: center; margin-top: calc(10px * var(--s, 1)); }
+.pv-info .in-row:first-child { margin-top: 0; }
+.pv-info .in-ico { flex: none; width: calc(40px * var(--s, 1)); height: calc(40px * var(--s, 1)); margin-right: calc(14px * var(--s, 1)); color: var(--acc, #9cffd6); }
+.pv-info .in-ico svg { width: 100%; height: 100%; display: block; }
+.pv-info .in-lab { flex: 1; min-width: 0; font-size: calc(24px * var(--s, 1)); font-weight: 600; opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-info .in-val { flex: none; font-size: calc(30px * var(--s, 1)); font-weight: 800; white-space: nowrap; margin-left: calc(12px * var(--s, 1)); font-variant-numeric: tabular-nums; }
+.pv-info.nolabels .in-lab { display: none; }
+.pv-info.nolabels .in-val { flex: 1; text-align: right; }
+
+/* ---------- 5.9.0: photo list in the editor inspector ---------- */
+.phlist { display: flex; flex-direction: column; gap: 8px; }
+.phitem { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.phitem img { width: 72px; height: 54px; object-fit: cover; border-radius: 8px; flex: none; display: block; }
+.phitem span { width: 72px; height: 54px; border-radius: 8px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-3); background: var(--surface-3); }
+.phitem .btn { margin-left: auto; flex: none; }
+.phlist .hint { margin: 0; }
+.pactions #ph-add { flex: 0 0 auto; }
+

@@ -1,4 +1,4 @@
-/* RoomDeck Studio 5.8.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+/* RoomDeck Studio 5.9.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
  * Three tabs: Start (connect + remote), TV-App (pair, read-only preview, fullscreen editor with
  * element rail + flat inspector, tiles, TV menus, TV apps, send), Chat (assistant code).
  * On every scrollable surface there are no range inputs and no draggable preview elements;
@@ -47,6 +47,13 @@
     player: { on: false, x: 96, y: 330, w: 680, h: 250, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, cover: 'on', progress: 'on', controls: 'full', align: 'left', main: 'info' },
     lyrics: { on: false, x: 836, y: 330, w: 760, h: 430, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, size: 44, align: 'left', look: 'soft', title: 'on' }
   };
+  // 5.9.0: photo and info widgets – same keys and clamps as RoomDeck TV 3.10.0.
+  var PHOTO_FITS = ['cover', 'contain'];
+  var PHOTO_FRAMES = ['none', 'glass', 'white'];
+  var INFO_KEYS = ['volume', 'temp', 'weather', 'humidity', 'wind'];
+  var DEFAULT_PHOTO = { on: false, x: 740, y: 360, w: 440, h: 300, fit: 'cover', frame: 'none', radius: 'soft', shadow: 'on', opacity: 100, slide: 0, items: [] };
+  var DEFAULT_INFO = { on: false, x: 760, y: 70, w: 420, h: 380, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, labels: 'on',
+    items: { volume: 'on', temp: 'on', weather: 'on', humidity: 'off', wind: 'off' }, place: '', lat: 0, lon: 0 };
   var DEFAULT_QUICK_HINT = 'PS5 öffnet die RoomDeck-TV-App direkt im HDMI-Bild. Ohne TV-App geht die Quellenliste auf.';
 
   var DEFAULT_DESIGN = {
@@ -60,6 +67,7 @@
     ambient: 'off', ambientMin: 5,
     bgBlur: 0, bgTone: 'normal',
     music: DEFAULT_MUSIC,
+    photo: clone(DEFAULT_PHOTO), info: clone(DEFAULT_INFO),
     tiles: [
       { id: 'youtube', label: 'YouTube', kind: 'app', app: '111299001912', icon: '' },
       { id: 'ps5', label: 'PS5', kind: 'hdmi', hdmi: 1, icon: '' }
@@ -142,7 +150,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.8.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.9.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {}, looks: [], looksActive: -1, looksSent: null,
@@ -209,7 +217,7 @@
         setTimeout(function () {
           /* the browser demo only pretends an update exists when the test sets window.__demoUpdate */
           demo.update = window.__demoUpdate
-            ? { state: 'available', version: '5.8.0', url: 'https://github.com/zzu6404-crypto/roomdeck/releases/latest', msg: 'Version 5.8.0 ist da.', progress: -1 }
+            ? { state: 'available', version: '5.9.0', url: 'https://github.com/zzu6404-crypto/roomdeck/releases/latest', msg: 'Version 5.9.0 ist da.', progress: -1 }
             : { state: 'none', version: '', url: '', msg: '', progress: -1 };
         }, 250);
         return JSON.stringify(demo.update);
@@ -426,7 +434,59 @@
       d.tiles.push(tile);
     }
     d.music = normalizeMusic(raw.music);
+    d.photo = normalizePhoto(raw.photo);
+    d.info = normalizeInfo(raw.info);
     return d;
+  }
+
+  // 5.9.0: photo widget – 1 to 8 photos (img/... references), frame, fit, corners, shadow, optional slideshow.
+  function normalizePhoto(raw) {
+    var p = clone(DEFAULT_PHOTO);
+    if (!raw || typeof raw !== 'object') return p;
+    p.on = (raw.on === true || raw.on === 'on' || raw.on === 1);
+    p.x = Math.round(clampNum(raw.x, -300, 2200, 740));
+    p.y = Math.round(clampNum(raw.y, -200, 1300, 360));
+    p.w = Math.round(clampNum(raw.w, 160, 1920, 440));
+    p.h = Math.round(clampNum(raw.h, 120, 1080, 300));
+    if (PHOTO_FITS.indexOf(String(raw.fit || '')) >= 0) p.fit = String(raw.fit);
+    if (PHOTO_FRAMES.indexOf(String(raw.frame || '')) >= 0) p.frame = String(raw.frame);
+    if (raw.radius === 'round' || raw.radius === 'sharp') p.radius = raw.radius;
+    if (raw.shadow === 'off') p.shadow = 'off';
+    p.opacity = Math.round(clampNum(raw.opacity, 40, 100, 100));
+    var sl = parseInt(raw.slide, 10);
+    if (sl === 5 || sl === 15 || sl === 60) p.slide = sl;
+    if (raw.items && typeof raw.items.length === 'number') {
+      for (var i = 0; i < raw.items.length && p.items.length < 8; i++) {
+        var it = String(raw.items[i] || '');
+        if (IMG_RE.test(it) && p.items.indexOf(it) < 0) p.items.push(it);
+      }
+    }
+    return p;
+  }
+
+  // 5.9.0: info widget – TV volume/mute (read on the TV) and weather values (open-meteo for the place picked here).
+  function normalizeInfo(raw) {
+    var o = clone(DEFAULT_INFO);
+    if (!raw || typeof raw !== 'object') return o;
+    o.on = (raw.on === true || raw.on === 'on' || raw.on === 1);
+    o.x = Math.round(clampNum(raw.x, -300, 2200, 760));
+    o.y = Math.round(clampNum(raw.y, -200, 1300, 70));
+    o.w = Math.round(clampNum(raw.w, 280, 1920, 420));
+    o.h = Math.round(clampNum(raw.h, 120, 1080, 380));
+    if (M_STYLES.indexOf(raw.style) >= 0) o.style = raw.style;
+    if (INKS.indexOf(raw.ink) >= 0) o.ink = raw.ink;
+    if (ACCENTS.indexOf(raw.accent) >= 0) o.accent = raw.accent;
+    if (M_RADII.indexOf(raw.radius) >= 0) o.radius = raw.radius;
+    o.opacity = Math.round(clampNum(raw.opacity, 40, 100, 100));
+    if (raw.labels === 'off') o.labels = 'off';
+    var it = (raw.items && typeof raw.items === 'object') ? raw.items : null;
+    if (it) for (var i = 0; i < INFO_KEYS.length; i++) { var k = INFO_KEYS[i]; o.items[k] = (it[k] === 'on' || it[k] === true || it[k] === 1) ? 'on' : 'off'; }
+    o.place = String(raw.place == null ? '' : raw.place).replace(/^\s+|\s+$/g, '').slice(0, 40);
+    var la = Number(raw.lat), lo = Number(raw.lon);
+    if (isFinite(la) && isFinite(lo) && la >= -90 && la <= 90 && lo >= -180 && lo <= 180 && !(la === 0 && lo === 0)) {
+      o.lat = Math.round(la * 10000) / 10000; o.lon = Math.round(lo * 10000) / 10000;
+    }
+    return o;
   }
 
   // Music widgets: missing/old -> defaults (both off); values are clamped exactly like RoomDeck TV 3.0.
@@ -597,6 +657,8 @@
       var refs = [];
       if (String(d.bg).indexOf('img/') === 0) refs.push(d.bg);
       for (var t = 0; t < d.tiles.length; t++) if (String(d.tiles[t].icon || '').indexOf('img/') === 0) refs.push(d.tiles[t].icon);
+      var phs = (d.photo && d.photo.items) || [];
+      for (var p = 0; p < phs.length; p++) if (refs.indexOf(phs[p]) < 0) refs.push(phs[p]);
       for (var r = 0; r < refs.length; r++) {
         var data = imgCache[refs[r]] || '';
         if (!data) { try { data = A.getImage(refs[r].substring(4)) || ''; } catch (e) { data = ''; } }
@@ -687,6 +749,8 @@
       var ic = String(design.tiles[i].icon || '');
       if (ic.indexOf('img/') === 0 && refs.indexOf(ic) < 0) refs.push(ic);
     }
+    var phItems = (design.photo && design.photo.items) || [];
+    for (var pi = 0; pi < phItems.length; pi++) if (refs.indexOf(phItems[pi]) < 0) refs.push(phItems[pi]);
     var changed = false;
     for (var j = 0; j < refs.length; j++) {
       if (imgCache[refs[j]]) continue;
@@ -1010,6 +1074,88 @@
     centerPreviewLyrics();
   }
 
+  // 5.9.0: photo and info widgets in the preview (same classes/values as RoomDeck TV 3.10.0)
+  var lastPhotoSig = '', lastInfoSig = '';
+  function pvInfoLabel(key) {
+    if (key === 'volume') return 'Lautstärke';
+    if (key === 'temp') return 'Temperatur';
+    if (key === 'weather') return 'Wetter';
+    if (key === 'humidity') return 'Luftfeuchte';
+    if (key === 'wind') return 'Wind';
+    return '';
+  }
+  function pvInfoIcon(key) {
+    var open = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    if (key === 'volume') return open + '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+    if (key === 'temp') return open + '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/></svg>';
+    if (key === 'weather') return open + '<circle cx="8" cy="8" r="3"/><path d="M8 2.5v1.5M2.5 8H4M4.2 4.2l1.1 1.1M11.8 4.2l-1.1 1.1"/><path d="M9 19h9a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 9 11.5 4 4 0 0 0 9 19z"/></svg>';
+    if (key === 'humidity') return open + '<path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg>';
+    if (key === 'wind') return open + '<path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12h16a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3 16h8a2.5 2.5 0 1 1-2.5 2.5"/></svg>';
+    return '';
+  }
+  function photoPreviewHtml(p) {
+    var data = '';
+    for (var i = 0; i < p.items.length; i++) if (imgCache[p.items[i]]) { data = imgCache[p.items[i]]; break; }
+    var html = data ? '<div class="ph-in"><img src="' + data + '" alt=""></div>' : '<div class="pv-ph-empty">Foto hinzufügen</div>';
+    return html + '<span class="pv-rsz" data-rsz="photo" aria-hidden="true"></span>';
+  }
+  function renderPreviewPhoto() {
+    if (!design || !design.photo || !$('pvPhoto')) return;
+    var p = design.photo;
+    var el = $('pvPhoto');
+    el.className = 'pv-w pv-photo fr-' + p.frame + ' rd-' + p.radius + ' fit-' + p.fit + ' sh-' + p.shadow + (p.on ? '' : ' off');
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+    el.style.width = p.w + 'px';
+    el.style.height = p.h + 'px';
+    el.style.opacity = String(p.opacity / 100);
+    var sig = JSON.stringify([p.on, p.items, p.frame, p.fit, p.radius, p.shadow, imgVersion]);
+    if (sig !== lastPhotoSig) {
+      lastPhotoSig = sig;
+      el.innerHTML = p.on ? photoPreviewHtml(p) : '';
+    }
+  }
+  function infoPreviewHtml(f) {
+    var w = f.place ? { temp: 21, code: 2, hum: 54, wind: 12 } : null;
+    var html = '<div class="in-in">';
+    if (w) html += '<div class="in-head">' + esc(f.place) + '</div>';
+    html += '<div class="in-rows">';
+    for (var i = 0; i < INFO_KEYS.length; i++) {
+      var key = INFO_KEYS[i];
+      if (f.items[key] !== 'on') continue;
+      var val = '—';
+      if (key === 'volume') val = '14 %';
+      else if (w) {
+        if (key === 'temp') val = w.temp + ' °C';
+        else if (key === 'weather') val = 'Teils bewölkt';
+        else if (key === 'humidity') val = w.hum + ' %';
+        else if (key === 'wind') val = w.wind + ' km/h';
+      }
+      html += '<div class="in-row"><span class="in-ico">' + pvInfoIcon(key) + '</span><span class="in-lab">' + pvInfoLabel(key) + '</span><span class="in-val">' + esc(val) + '</span></div>';
+    }
+    html += '</div></div><span class="pv-rsz" data-rsz="info" aria-hidden="true"></span>';
+    return html;
+  }
+  function renderPreviewInfo() {
+    if (!design || !design.info || !$('pvInfo')) return;
+    var f = design.info;
+    var el = $('pvInfo');
+    el.className = 'pv-w pv-info sh-' + f.style + ' rd-' + f.radius + ' ink-' + f.ink + (f.labels === 'off' ? ' nolabels' : '') + (f.on ? '' : ' off');
+    el.style.left = f.x + 'px';
+    el.style.top = f.y + 'px';
+    el.style.width = f.w + 'px';
+    el.style.height = f.h + 'px';
+    el.style.opacity = String(f.opacity / 100);
+    el.style.setProperty('--acc', M_HEX[f.accent] || M_HEX.mint);
+    var scale = Math.max(0.6, Math.min(2.2, Math.min(f.w / 420, f.h / 380)));
+    el.style.setProperty('--s', String(Math.round(scale * 100) / 100));
+    var sig = JSON.stringify([f.on, f.items, f.labels, f.style, f.ink, f.accent, f.place, f.w, f.h]);
+    if (sig !== lastInfoSig) {
+      lastInfoSig = sig;
+      el.innerHTML = f.on ? infoPreviewHtml(f) : '';
+    }
+  }
+
   /* Clock/date layout – clock can be stretched (scaleX), date can join the clock as one block. */
   function layoutPreviewCD() {
     var cw = $('pvClock'), dw = $('pvDate');
@@ -1081,6 +1227,8 @@
     $('pvCode').className = 'pv-code' + (design.hideCode ? ' off' : '');
     $('pvCodeText').textContent = String((ST && ST.tvCode) || 'K7M2QX').toUpperCase();
     renderPreviewMusic();
+    renderPreviewPhoto();
+    renderPreviewInfo();
     var px = design.tileSize === 's' ? 100 : (design.tileSize === 'l' ? 149 : (design.tileSize === 'xl' ? 320 : 124));
     var html = '';
     var ahex = M_HEX[design.tileAccent] || M_HEX.mint;
@@ -1111,10 +1259,23 @@
     clock: 'Die Uhr ist aus – schalte sie oben ein.',
     date: 'Das Datum ist aus – schalte es oben ein.',
     player: 'Das Player-Widget ist aus – schalte es oben ein.',
-    lyrics: 'Das Songtext-Widget ist aus – schalte es oben ein.'
+    lyrics: 'Das Songtext-Widget ist aus – schalte es oben ein.',
+    photo: 'Das Foto-Widget ist aus – schalte es oben ein.',
+    info: 'Das Info-Widget ist aus – schalte es oben ein.'
   };
-  var PV_MUSIC_MIN = { player: { w: 300, h: 120 }, lyrics: { w: 300, h: 200 } };
-  var PV_MUSIC_MAX = { player: { w: 1920, h: 1080 }, lyrics: { w: 1920, h: 1080 } };
+  var PV_MUSIC_MIN = { player: { w: 300, h: 120 }, lyrics: { w: 300, h: 200 }, photo: { w: 160, h: 120 }, info: { w: 280, h: 120 } };
+  var PV_MUSIC_MAX = { player: { w: 1920, h: 1080 }, lyrics: { w: 1920, h: 1080 }, photo: { w: 1920, h: 1080 }, info: { w: 1920, h: 1080 } };
+  function pvWidget(kind) {
+    if (kind === 'player' || kind === 'lyrics') return design.music[kind];
+    if (kind === 'photo') return design.photo;
+    if (kind === 'info') return design.info;
+    return null;
+  }
+  function pvRenderWidget(kind) {
+    if (kind === 'photo') renderPreviewPhoto();
+    else if (kind === 'info') renderPreviewInfo();
+    else renderPreviewMusic();
+  }
   function pvStart(el, x, y) {
     if (!fullEdit) return;
     var kind = el.getAttribute('data-drag');
@@ -1123,9 +1284,9 @@
     if (kind === 'date' && design.clockDate === 'joined') { kind = 'clock'; el = $('pvClock'); }
     var s = pvScale();
     if (!(s > 0)) s = 1;
-    var music = (kind === 'player' || kind === 'lyrics');
-    var ox = music ? design.music[kind].x : (kind === 'tiles' ? design.tileX : design[kind + 'X']);
-    var oy = music ? design.music[kind].y : (kind === 'tiles' ? design.tileY : design[kind + 'Y']);
+    var wdg = pvWidget(kind);
+    var ox = wdg ? wdg.x : (kind === 'tiles' ? design.tileX : design[kind + 'X']);
+    var oy = wdg ? wdg.y : (kind === 'tiles' ? design.tileY : design[kind + 'Y']);
     pvDrag = { kind: kind, el: el, sx: x, sy: y, ox: ox, oy: oy, s: s, moved: false };
     el.classList.add('drag');
   }
@@ -1147,8 +1308,9 @@
         el.classList.add('drag');
         return;
       }
-      if (!design.music[kind]) return;
-      pvDrag = { size: true, kind: kind, el: el, sx: e.clientX, sy: e.clientY, ow: design.music[kind].w, oh: design.music[kind].h, s: s, moved: false };
+      var rg = pvWidget(kind);
+      if (!rg) return;
+      pvDrag = { size: true, kind: kind, el: el, sx: e.clientX, sy: e.clientY, ow: rg.w, oh: rg.h, s: s, moved: false };
       el.classList.add('drag');
       return;
     }
@@ -1174,12 +1336,14 @@
     }
     if (pvDrag.size) {
       var k = pvDrag.kind, lim = PV_MUSIC_MIN[k], mx = PV_MUSIC_MAX[k];
+      var rg = pvWidget(k);
+      if (!lim || !rg) return;
       var nw = Math.round(clampNum(pvDrag.ow + dx, lim.w, mx.w, pvDrag.ow));
       var nh = Math.round(clampNum(pvDrag.oh + dy, lim.h, mx.h, pvDrag.oh));
-      design.music[k].w = nw; design.music[k].h = nh;
+      rg.w = nw; rg.h = nh;
       pvDrag.el.style.width = nw + 'px';
       pvDrag.el.style.height = nh + 'px';
-      renderPreviewMusic();
+      pvRenderWidget(k);
       syncInspector();
       return;
     }
@@ -1194,9 +1358,10 @@
       syncInspector();
       return;
     }
-    if (pvDrag.kind === 'player' || pvDrag.kind === 'lyrics') {
-      design.music[pvDrag.kind].x = nx;
-      design.music[pvDrag.kind].y = ny;
+    var wdg = pvWidget(pvDrag.kind);
+    if (wdg) {
+      wdg.x = nx;
+      wdg.y = ny;
     } else {
       design[pvDrag.kind + 'X'] = nx;
       design[pvDrag.kind + 'Y'] = ny;
@@ -1223,8 +1388,8 @@
      The page preview is read-only. Only here (body.full-edit) can elements be moved/resized.
      All numeric settings use −/+ steppers (press and hold repeats) instead of range inputs, so
      scrolling over the page or the inspector never changes a value. */
-  var EL_NAMES = { clock: 'Uhr', date: 'Datum', tiles: 'Kacheln', player: 'Player', lyrics: 'Songtext', bg: 'Hintergrund', code: 'TV-Code' };
-  var EL_ORDER = ['clock', 'date', 'tiles', 'player', 'lyrics', 'bg', 'code'];
+  var EL_NAMES = { clock: 'Uhr', date: 'Datum', tiles: 'Kacheln', player: 'Player', lyrics: 'Songtext', photo: 'Foto', info: 'Infos', bg: 'Hintergrund', code: 'TV-Code' };
+  var EL_ORDER = ['clock', 'date', 'tiles', 'player', 'lyrics', 'photo', 'info', 'bg', 'code'];
   var INK_OPTS = [['white', 'Weiß'], ['warm', 'Warm'], ['ice', 'Eis'], ['mint', 'Mint'], ['rose', 'Rosé'], ['gold', 'Gold']];
   var ACCENT_OPTS = [['mint', 'Mint'], ['blue', 'Blau'], ['pink', 'Rosa'], ['amber', 'Bernstein'], ['violet', 'Violett'], ['red', 'Rot'], ['cyan', 'Cyan'], ['lime', 'Limette'], ['orange', 'Orange'], ['white', 'Weiß']];
   var PRESET_OPTS = [['aurora', 'Aurora'], ['midnight', 'Mitternacht'], ['sunset', 'Abendrot'], ['ocean', 'Ozean'], ['forest', 'Wald'], ['ember', 'Glut'], ['blossom', 'Blüte'], ['frost', 'Frost']];
@@ -1237,6 +1402,8 @@
     if (k === 'tiles') return design.tiles.length + (design.tiles.length === 1 ? ' Kachel' : ' Kacheln');
     if (k === 'player') return design.music.player.on ? 'An' : 'Aus';
     if (k === 'lyrics') return design.music.lyrics.on ? 'An' : 'Aus';
+    if (k === 'photo') return design.photo.on ? (design.photo.items.length + (design.photo.items.length === 1 ? ' Foto' : ' Fotos')) : 'Aus';
+    if (k === 'info') return design.info.on ? 'An' : 'Aus';
     if (k === 'bg') { var b = String(design.bg || ''); return b.indexOf('img/') === 0 ? 'Foto' : (b.split(':')[1] || 'Aurora'); }
     if (k === 'code') return design.hideCode ? 'Aus' : 'An';
     return '';
@@ -1246,6 +1413,8 @@
     if (k === 'date') return design.date !== 'off';
     if (k === 'player') return !!design.music.player.on;
     if (k === 'lyrics') return !!design.music.lyrics.on;
+    if (k === 'photo') return !!design.photo.on;
+    if (k === 'info') return !!design.info.on;
     if (k === 'code') return !design.hideCode;
     return true;
   }
@@ -1295,6 +1464,12 @@
     lH: { min: 200, max: 1080, step: 10, unit: 'px', music: true, get: function () { return design.music.lyrics.h; }, set: function (v) { design.music.lyrics.h = Math.round(clampNum(v, 200, 1080, 430)); } },
     lSize: { min: 28, max: 72, step: 2, unit: 'px', music: true, get: function () { return design.music.lyrics.size; }, set: function (v) { design.music.lyrics.size = Math.round(clampNum(v, 28, 72, 44)); } },
     lOpacity: { min: 40, max: 100, step: 5, unit: '%', music: true, get: function () { return design.music.lyrics.opacity; }, set: function (v) { design.music.lyrics.opacity = Math.round(clampNum(v, 40, 100, 100)); } },
+    phW: { min: 160, max: 1920, step: 20, unit: 'px', music: true, get: function () { return design.photo.w; }, set: function (v) { design.photo.w = Math.round(clampNum(v, 160, 1920, 440)); } },
+    phH: { min: 120, max: 1080, step: 10, unit: 'px', music: true, get: function () { return design.photo.h; }, set: function (v) { design.photo.h = Math.round(clampNum(v, 120, 1080, 300)); } },
+    phOpacity: { min: 40, max: 100, step: 5, unit: '%', music: true, get: function () { return design.photo.opacity; }, set: function (v) { design.photo.opacity = Math.round(clampNum(v, 40, 100, 100)); } },
+    inW: { min: 280, max: 1920, step: 20, unit: 'px', music: true, get: function () { return design.info.w; }, set: function (v) { design.info.w = Math.round(clampNum(v, 280, 1920, 420)); } },
+    inH: { min: 120, max: 1080, step: 10, unit: 'px', music: true, get: function () { return design.info.h; }, set: function (v) { design.info.h = Math.round(clampNum(v, 120, 1080, 380)); } },
+    inOpacity: { min: 40, max: 100, step: 5, unit: '%', music: true, get: function () { return design.info.opacity; }, set: function (v) { design.info.opacity = Math.round(clampNum(v, 40, 100, 100)); } },
     bgBlur: { min: 0, max: 24, step: 2, unit: 'px', get: function () { return design.bgBlur; }, set: function (v) { design.bgBlur = Math.round(clampNum(v, 0, 24, 0)); } }
   };
   function stepBy(key, dir) {
@@ -1370,6 +1545,19 @@
     markSeg('ml-radius', 'data-ml-radius', ml.radius);
     markSeg('ml-align', 'data-ml-align', ml.align);
     markSeg('ml-title', 'data-ml-title', ml.title);
+    var ph = design.photo, inf = design.info;
+    markSeg('ph-onseg', 'data-ph-on', ph.on ? 'on' : 'off');
+    markSeg('ph-slide', 'data-ph-slide', String(ph.slide));
+    markSeg('ph-fit', 'data-ph-fit', ph.fit);
+    markSeg('ph-frame', 'data-ph-frame', ph.frame);
+    markSeg('ph-radius', 'data-ph-radius', ph.radius);
+    markSeg('ph-shadow', 'data-ph-shadow', ph.shadow);
+    markSeg('in-onseg', 'data-in-on', inf.on ? 'on' : 'off');
+    markSeg('in-style', 'data-in-style', inf.style);
+    markSeg('in-ink', 'data-in-ink', inf.ink);
+    markSeg('in-accent', 'data-in-accent', inf.accent);
+    markSeg('in-radius', 'data-in-radius', inf.radius);
+    markSeg('in-labels', 'data-in-labels', inf.labels);
   }
 
   function inspectorHtml(k) {
@@ -1456,6 +1644,45 @@
       html += fgroup('Songtitel oben', segHtml('ml-title', 'data-ml-title', [['on', 'Anzeigen'], ['off', 'Ausblenden']], ml.title, 'tight'));
       html += '<p class="hint">Ziehe das Songtext-Widget im Bild oben, um es zu verschieben. Die Ecke unten rechts ändert die Größe.</p>';
       html += '<div class="pactions"><button type="button" class="btn ghost sm" data-act="reset-music">Musik-Widgets zurücksetzen</button></div>';
+      return html;
+    }
+    if (k === 'photo') {
+      var ph = design.photo;
+      html += fgroup('Foto-Widget anzeigen', segHtml('ph-onseg', 'data-ph-on', [['on', 'An'], ['off', 'Aus']], ph.on ? 'on' : 'off'));
+      html += '<div class="fgroup"><div class="flabel">Fotos (' + ph.items.length + ' von 8)</div><div class="phlist" id="phlist">';
+      for (i = 0; i < ph.items.length; i++) {
+        var pr = ph.items[i];
+        html += '<div class="phitem">' + (imgCache[pr] ? '<img src="' + imgCache[pr] + '" alt="">' : '<span>Foto</span>') + '<button type="button" class="btn ghost sm" data-ph-del="' + i + '">Entfernen</button></div>';
+      }
+      if (!ph.items.length) html += '<p class="hint">Noch keine Fotos. „Foto hinzufügen“ wählt ein Bild vom Handy.</p>';
+      html += '</div><div class="pactions"><button type="button" class="btn primary sm" id="ph-add">Foto hinzufügen</button><input type="file" id="file-photo" accept="image/*" hidden></div></div>';
+      html += fgroup('Wechseln', segHtml('ph-slide', 'data-ph-slide', [['0', 'Aus'], ['5', 'Alle 5 s'], ['15', 'Alle 15 s'], ['60', 'Alle 60 s']], String(ph.slide), 'tight wrap'));
+      html += fgroup('Bild füllt', segHtml('ph-fit', 'data-ph-fit', [['cover', 'Füllen'], ['contain', 'Ganz zeigen']], ph.fit, 'tight'));
+      html += fgroup('Rahmen', segHtml('ph-frame', 'data-ph-frame', [['none', 'Ohne'], ['glass', 'Glas'], ['white', 'Weiß']], ph.frame, 'tight'));
+      html += fgroup('Ecken', segHtml('ph-radius', 'data-ph-radius', [['soft', 'Weich'], ['round', 'Rund'], ['sharp', 'Kantig']], ph.radius, 'tight'));
+      html += fgroup('Schatten', segHtml('ph-shadow', 'data-ph-shadow', [['on', 'An'], ['off', 'Aus']], ph.shadow, 'tight'));
+      html += fgroup('Breite', stepper('phW'));
+      html += fgroup('Höhe', stepper('phH'));
+      html += fgroup('Deckkraft', stepper('phOpacity'));
+      html += '<p class="hint">Ziehe das Foto-Widget im Bild oben, um es zu verschieben. Die Ecke unten rechts ändert die Größe. Mit mehreren Fotos und „Wechseln“ zeigt der TV eine Diashow.</p>';
+      return html;
+    }
+    if (k === 'info') {
+      var inf = design.info;
+      html += fgroup('Info-Widget anzeigen', segHtml('in-onseg', 'data-in-on', [['on', 'An'], ['off', 'Aus']], inf.on ? 'on' : 'off'));
+      html += '<div class="fgroup"><div class="flabel">Was soll drauf?</div><div class="tplchips">';
+      for (i = 0; i < INFO_KEYS.length; i++) html += '<button type="button" class="chipbtn' + (inf.items[INFO_KEYS[i]] === 'on' ? ' on' : '') + '" data-in-item="' + INFO_KEYS[i] + '">' + esc(pvInfoLabel(INFO_KEYS[i])) + '</button>';
+      html += '</div></div>';
+      html += '<div class="fgroup"><div class="flabel">Ort für Wetter &amp; Temperatur</div><div class="row"><input id="in-place" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Ort, z. B. Berlin" value="' + esc(inf.place) + '"><button class="btn primary" id="in-place-go" type="button">Suchen</button></div><p class="hint" id="in-place-hint">' + (inf.place ? 'Ort gesetzt: ' + esc(inf.place) + '. Der TV holt die Werte selbst aus dem Internet.' : 'Ort eingeben, damit der TV Temperatur und Wetter anzeigen kann.') + '</p></div>';
+      html += fgroup('Hintergrund', segHtml('in-style', 'data-in-style', [['glass', 'Glas'], ['dark', 'Dunkel'], ['none', 'Transparent']], inf.style, 'tight'));
+      html += fgroup('Textfarbe', segHtml('in-ink', 'data-in-ink', INK_OPTS, inf.ink, 'tight'));
+      html += fgroup('Akzentfarbe (Symbole)', segHtml('in-accent', 'data-in-accent', ACCENT_OPTS, inf.accent, 'tight wrap'));
+      html += fgroup('Ecken', segHtml('in-radius', 'data-in-radius', [['soft', 'Weich'], ['round', 'Rund'], ['sharp', 'Kantig']], inf.radius, 'tight'));
+      html += fgroup('Beschriftung', segHtml('in-labels', 'data-in-labels', [['on', 'Mit Namen'], ['off', 'Nur Werte']], inf.labels, 'tight'));
+      html += fgroup('Breite', stepper('inW'));
+      html += fgroup('Höhe', stepper('inH'));
+      html += fgroup('Deckkraft', stepper('inOpacity'));
+      html += '<p class="hint">Ziehe das Info-Widget im Bild oben, um es zu verschieben. Die Ecke unten rechts ändert die Größe. Die Vorschau zeigt Beispielwerte, sobald ein Ort gesetzt ist. Die Lautstärke liest der TV direkt am Gerät.</p>';
       return html;
     }
     if (k === 'bg') {
@@ -1674,8 +1901,28 @@
     if ((b = t.closest('#pvReset'))) { resetClockDate(); return; }
     if ((b = t.closest('#mReset')) || (b = t.closest('[data-act="reset-music"]'))) { resetMusic(); return; }
     if ((b = t.closest('#bg-own'))) { var f = $('file-bg'); if (f) f.click(); return; }
+    if ((b = t.closest('#ph-add'))) { var pf = $('file-photo'); if (pf) pf.click(); return; }
+    if ((b = t.closest('[data-ph-del]'))) {
+      var pdel = parseInt(b.getAttribute('data-ph-del'), 10);
+      if (isNaN(pdel) || pdel < 0 || pdel >= design.photo.items.length) return;
+      design.photo.items.splice(pdel, 1);
+      persistDesign();
+      if (ST) renderStudio(ST); else renderPreview();
+      renderInspector();
+      return;
+    }
+    if ((b = t.closest('[data-in-item]'))) {
+      var ik = b.getAttribute('data-in-item');
+      if (INFO_KEYS.indexOf(ik) < 0) return;
+      design.info.items[ik] = (design.info.items[ik] === 'on') ? 'off' : 'on';
+      persistDesign();
+      if (ST) renderStudio(ST); else renderPreview();
+      renderInspector();
+      return;
+    }
+    if ((b = t.closest('#in-place-go'))) { geocodePlace(); return; }
     if ((b = t.closest('[data-bg]'))) { setBg(b.getAttribute('data-bg')); return; }
-    b = t.closest('[data-clock],[data-time],[data-seconds],[data-date],[data-join],[data-dim],[data-ink],[data-size],[data-align],[data-code],[data-face],[data-look],[data-cacc],[data-shadow],[data-tint],[data-taccent],[data-shape],[data-ishape],[data-isize],[data-focus],[data-amb],[data-ambmin],[data-tlabels],[data-tone],[data-mp-on],[data-mp-main],[data-mp-style],[data-mp-ink],[data-mp-accent],[data-mp-radius],[data-mp-cover],[data-mp-progress],[data-mp-controls],[data-mp-align],[data-ml-on],[data-ml-look],[data-ml-style],[data-ml-ink],[data-ml-accent],[data-ml-radius],[data-ml-align],[data-ml-title]');
+    b = t.closest('[data-clock],[data-time],[data-seconds],[data-date],[data-join],[data-dim],[data-ink],[data-size],[data-align],[data-code],[data-face],[data-look],[data-cacc],[data-shadow],[data-tint],[data-taccent],[data-shape],[data-ishape],[data-isize],[data-focus],[data-amb],[data-ambmin],[data-tlabels],[data-tone],[data-mp-on],[data-mp-main],[data-mp-style],[data-mp-ink],[data-mp-accent],[data-mp-radius],[data-mp-cover],[data-mp-progress],[data-mp-controls],[data-mp-align],[data-ml-on],[data-ml-look],[data-ml-style],[data-ml-ink],[data-ml-accent],[data-ml-radius],[data-ml-align],[data-ml-title],[data-ph-on],[data-ph-slide],[data-ph-fit],[data-ph-frame],[data-ph-radius],[data-ph-shadow],[data-in-on],[data-in-style],[data-in-ink],[data-in-accent],[data-in-radius],[data-in-labels]');
     if (!b) return;
     if (b.hasAttribute('data-clock')) { design.clock = b.getAttribute('data-clock'); saveChange(); return; }
     if (b.hasAttribute('data-time')) { design.time = b.getAttribute('data-time'); saveChange(); return; }
@@ -1721,6 +1968,94 @@
     if (b.hasAttribute('data-ml-radius')) { design.music.lyrics.radius = b.getAttribute('data-ml-radius'); applyMusicChange(); return; }
     if (b.hasAttribute('data-ml-align')) { design.music.lyrics.align = b.getAttribute('data-ml-align'); applyMusicChange(); return; }
     if (b.hasAttribute('data-ml-title')) { design.music.lyrics.title = b.getAttribute('data-ml-title'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ph-on')) { design.photo.on = b.getAttribute('data-ph-on') === 'on'; applyMusicChange(); return; }
+    if (b.hasAttribute('data-ph-slide')) { design.photo.slide = parseInt(b.getAttribute('data-ph-slide'), 10) || 0; applyMusicChange(); return; }
+    if (b.hasAttribute('data-ph-fit')) { design.photo.fit = b.getAttribute('data-ph-fit'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ph-frame')) { design.photo.frame = b.getAttribute('data-ph-frame'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ph-radius')) { design.photo.radius = b.getAttribute('data-ph-radius'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-ph-shadow')) { design.photo.shadow = b.getAttribute('data-ph-shadow'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-in-on')) { design.info.on = b.getAttribute('data-in-on') === 'on'; applyMusicChange(); return; }
+    if (b.hasAttribute('data-in-style')) { design.info.style = b.getAttribute('data-in-style'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-in-ink')) { design.info.ink = b.getAttribute('data-in-ink'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-in-accent')) { design.info.accent = b.getAttribute('data-in-accent'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-in-radius')) { design.info.radius = b.getAttribute('data-in-radius'); applyMusicChange(); return; }
+    if (b.hasAttribute('data-in-labels')) { design.info.labels = b.getAttribute('data-in-labels'); applyMusicChange(); return; }
+  }
+
+  /* 5.9.0: pick a photo for the photo widget – scale it down (long side 1280 px) and store it like the background. */
+  function renderPhotoJpeg(img, maxSide, q) {
+    var sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
+    if (!sw || !sh) return '';
+    var s = Math.min(1, maxSide / Math.max(sw, sh));
+    var w = Math.max(1, Math.round(sw * s)), h = Math.max(1, Math.round(sh * s));
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var g = c.getContext('2d');
+    g.fillStyle = '#0b1020';
+    g.fillRect(0, 0, w, h);
+    g.imageSmoothingEnabled = true;
+    try { g.imageSmoothingQuality = 'high'; } catch (e) {}
+    g.drawImage(img, 0, 0, w, h);
+    try { return c.toDataURL('image/jpeg', q); } catch (e) { return ''; }
+  }
+  function handlePhotoFile(input) {
+    var file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (design.photo.items.length >= 8) { toast('Mehr als 8 Fotos gehen nicht – erst eins entfernen.'); return; }
+    toast('Foto wird vorbereitet …');
+    fileToImage(file, function (img) {
+      if (!img) { toast('Bild konnte nicht gelesen werden.'); return; }
+      var data = renderPhotoJpeg(img, 1280, 0.78);
+      if (data.length > 800000) data = renderPhotoJpeg(img, 1280, 0.6);
+      if (data.length > 800000) data = renderPhotoJpeg(img, 960, 0.62);
+      if (!data || data.length > 1500000) { toast('Bild ist zu groß – bitte ein kleineres Foto wählen.'); return; }
+      var name = 'photo-' + stamp() + '.jpg';
+      var ok = false;
+      try { ok = A.saveImage(name, data); } catch (e) { ok = false; }
+      if (!ok) { toast('Foto konnte nicht gespeichert werden.'); return; }
+      imgCache['img/' + name] = data;
+      imgVersion++;
+      design.photo.items.push('img/' + name);
+      design.photo.on = true;
+      persistDesign();
+      if (ST) renderStudio(ST); else renderPreview();
+      renderInspector();
+      toast('Foto hinzugefügt (' + design.photo.items.length + '). Jetzt „An TV senden“.');
+    });
+  }
+
+  /* 5.9.0: look up the place for the info widget's weather/temperature via open-meteo geocoding (no key, no account). */
+  function geocodePlace() {
+    var inp = $('in-place');
+    if (!inp) return;
+    var q = String(inp.value || '').replace(/^\s+|\s+$/g, '').slice(0, 40);
+    var hint = $('in-place-hint');
+    if (!q) { if (hint) hint.textContent = 'Bitte einen Ort eingeben, z. B. Berlin.'; return; }
+    if (hint) hint.textContent = 'Suche „' + q + '“ …';
+    var x = new XMLHttpRequest();
+    x.open('GET', 'https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=1&language=de&format=json', true);
+    x.timeout = 10000;
+    x.onload = function () {
+      var o = null;
+      if (x.status === 200) { try { o = JSON.parse(x.responseText); } catch (e) { o = null; } }
+      var r = o && o.results && o.results[0];
+      if (!r || !isFinite(Number(r.latitude)) || !isFinite(Number(r.longitude))) {
+        if (hint) hint.textContent = 'Ort nicht gefunden. Andere Schreibweise versuchen (z. B. „München“).';
+        return;
+      }
+      design.info.place = String(r.name || q).slice(0, 40);
+      design.info.lat = Math.round(Number(r.latitude) * 10000) / 10000;
+      design.info.lon = Math.round(Number(r.longitude) * 10000) / 10000;
+      persistDesign();
+      if (ST) renderStudio(ST); else renderPreview();
+      renderInspector();
+      toast('Ort gesetzt: ' + design.info.place + '. Der TV holt Temperatur und Wetter selbst.');
+    };
+    x.onerror = x.ontimeout = function () {
+      if (hint) hint.textContent = 'Kein Internet – Ort konnte nicht gesucht werden.';
+    };
+    try { x.send(); } catch (e) { if (hint) hint.textContent = 'Kein Internet – Ort konnte nicht gesucht werden.'; }
   }
 
   function handleBgFile(input) {
@@ -1822,6 +2157,7 @@
   });
   document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'file-bg') handleBgFile(e.target);
+    else if (e.target && e.target.id === 'file-photo') handlePhotoFile(e.target);
   });
   document.addEventListener('keydown', function (e) {
     if (e.keyCode === 27 && fullEdit && !editing) closeFullEditor();
