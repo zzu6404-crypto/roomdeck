@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.7.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
+/* RoomDeck TV 3.8.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -29,6 +29,9 @@
  * - 3.7.0: Apple-TV focus zoom (design field tileFocus: "ring" default | "zoom": the focused tile
  *   grows and lifts with a soft shadow, the other tiles step back); saved looks always carry a
  *   signature computed from their normalized design
+ * - 3.8.0: ambient screensaver (design fields ambient: "on"|"off" and ambientMin: 1|3|5|10):
+ *   after an idle time the UI fades out and a huge clock sits over the slowly drifting background;
+ *   any key or mouse movement wakes the normal screen (design field date may also be "weekday")
  */
 (function () {
   'use strict';
@@ -47,6 +50,7 @@
   var TILE_ICON_SHAPES = ['soft', 'circle', 'square'];
   var TILE_ICON_SIZES = ['s', 'm', 'l'];
   var TILE_FOCUS = ['ring', 'zoom'];
+  var AMBIENT_MIN = [1, 3, 5, 10];
   var BG_TONES = ['normal', 'warm', 'cool', 'bw'];
   var INK_HEX = { white: '#ffffff', warm: '#ffe6c7', ice: '#bfe6ff', mint: '#b8ffe0', rose: '#ffc9de', gold: '#ffe39a' };
   var ACCENT = {
@@ -95,6 +99,7 @@
     clockFace: 'sans', clockShadow: 'on', clockLook: 'none', clockAccent: 'white',
     looks: [], lookActive: -1,
     tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm', tileFocus: 'ring',
+    ambient: 'off', ambientMin: 5,
     bgBlur: 0, bgTone: 'normal',
     music: defaultMusic(),
     tiles: [
@@ -107,7 +112,7 @@
 
   var state = {
     code: '', since: 'all', design: null, images: {}, paired: false, at: null, looks: [], lookActive: -1, saving: false, looksOn: false,
-    focus: 'tile:0', welcome: false, hdmiOn: false, applying: false,
+    focus: 'tile:0', welcome: false, hdmiOn: false, applying: false, ambientOn: false, lastAct: 0,
     mx: null, my: null, pollTimer: 0, polling: false, toastTimer: 0,
     musicBase: '', musicKey: '', music: null, musicFail: 0, musicPolling: false, musicTimer: 0,
     musicRx: 0, musicLastOk: 0, musicSkew: null, musicSkewAt: 0,
@@ -262,6 +267,7 @@
     if (d.date === 'long') dateText = days[now.getDay()] + ', ' + now.getDate() + '. ' + months[now.getMonth()];
     else if (d.date === 'short') dateText = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
     else if (d.date === 'num') dateText = pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
+    else if (d.date === 'weekday') dateText = days[now.getDay()];
     if (dEl && dEl.textContent !== dateText) { dEl.textContent = dateText; changed = true; }
     var cd = $('clockDate');
     if (cd) {
@@ -270,6 +276,7 @@
       if (cd.textContent !== cdt) cd.textContent = cdt;
     }
     if (changed || force) layoutClockDate();
+    if (state.ambientOn) updateAmbient(false);
   }
 
   /* 3.0.2: clock stretch (scaleX) + joined clock/date block with fixed proportional spacing.
@@ -280,6 +287,7 @@
     var wd = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][dt.getDay()];
     var mo = ['Januar', 'Februar', 'M\u00e4rz', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][dt.getMonth()];
     if (d.date === 'long') return wd + ', ' + dt.getDate() + '. ' + mo;
+    if (d.date === 'weekday') return wd[dt.getDay()];
     if (d.date === 'num') return pad2(dt.getDate()) + '.' + pad2(dt.getMonth() + 1) + '.' + dt.getFullYear();
     return pad2(dt.getDate()) + '.' + pad2(dt.getMonth() + 1) + '.';
   }
@@ -334,6 +342,55 @@
   }
   function clockWatch() {
     if (new Date().getTime() - (state.clockAt || 0) > 4000) clockKick();
+  }
+
+  /* 3.8.0: ambient screensaver – idle for ambientMin minutes, then a huge clock over the drifting background. */
+  function ambientDelayMs() {
+    var d = state.design || DEFAULT_DESIGN;
+    var ov = (typeof window.__rdAmbientMs === 'number') ? window.__rdAmbientMs : 0;
+    if (ov > 0) return ov;
+    var m = (typeof d.ambientMin === 'number') ? d.ambientMin : 5;
+    if (AMBIENT_MIN.indexOf(m) < 0) m = 5;
+    return m * 60000;
+  }
+  function ambientAllowed() {
+    var d = state.design || DEFAULT_DESIGN;
+    return d.ambient === 'on' && !state.welcome && !state.hdmiOn && !state.looksOn && !state.lyrExpanded && !atOpen();
+  }
+  function setAmbient(on) {
+    if (on === state.ambientOn) return;
+    state.ambientOn = on;
+    var st = $('stage');
+    if (st) st.className = on ? 'ambient' : '';
+    if (on) updateAmbient(true);
+  }
+  function ambientTick() {
+    var now = new Date().getTime();
+    if (state.ambientOn) return;
+    if (!ambientAllowed()) { state.lastAct = now; return; }
+    if (state.lastAct && now - state.lastAct >= ambientDelayMs()) setAmbient(true);
+  }
+  function updateAmbient(force) {
+    if (!state.ambientOn) return;
+    var d = state.design || DEFAULT_DESIGN;
+    var now = nowCal();
+    var days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+    var daysShort = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
+    var months = ['Januar', 'Februar', 'M\u00e4rz', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    var monthsShort = ['Jan.', 'Feb.', 'M\u00e4rz', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
+    var h = now.getHours(), ampm = '', t;
+    if (d.time === '12') { ampm = h < 12 ? 'AM' : 'PM'; h = h % 12; if (h === 0) h = 12; t = h + ':' + pad2(now.getMinutes()); }
+    else t = pad2(h) + ':' + pad2(now.getMinutes());
+    var txt = t + (ampm ? ' ' + ampm : '');
+    var at = $('ambTime');
+    if (at && (force || at.textContent !== txt)) at.textContent = txt;
+    var dtxt = '';
+    if (d.date === 'long') dtxt = days[now.getDay()] + ', ' + now.getDate() + '. ' + months[now.getMonth()];
+    else if (d.date === 'weekday') dtxt = days[now.getDay()];
+    else if (d.date === 'num') dtxt = pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
+    else if (d.date !== 'off') dtxt = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
+    var ad = $('ambDate');
+    if (ad && (force || ad.textContent !== dtxt)) ad.textContent = dtxt;
   }
 
   function showToast(msg, ms) {
@@ -464,7 +521,7 @@
     if (raw.time === '12') d.time = '12';
     if (raw.seconds === 'on') d.seconds = 'on';
     if (INKS.indexOf(String(raw.ink || '')) >= 0) d.ink = String(raw.ink);
-    if (raw.date === 'off' || raw.date === 'long' || raw.date === 'num') d.date = raw.date;
+    if (raw.date === 'off' || raw.date === 'long' || raw.date === 'num' || raw.date === 'weekday') d.date = raw.date;
     d.dateX = Math.round(clampNum(raw.dateX, -300, 2200, d.clockX));
     d.dateY = Math.round(clampNum(raw.dateY, -200, 1300, d.clockY + Math.round(178 * d.clockScale)));
     d.dateScale = Math.round(clampNum(raw.dateScale, 0.4, 2.5, 1) * 100) / 100;
@@ -484,6 +541,9 @@
     if (TILE_ICON_SIZES.indexOf(String(raw.tileIconSize || '')) >= 0) d.tileIconSize = String(raw.tileIconSize);
     if (raw.tileLabels === 'off') d.tileLabels = 'off';
     if (TILE_FOCUS.indexOf(String(raw.tileFocus || '')) >= 0) d.tileFocus = String(raw.tileFocus);
+    if (raw.ambient === 'on') d.ambient = 'on';
+    var amin = parseInt(raw.ambientMin, 10);
+    if (AMBIENT_MIN.indexOf(amin) >= 0) d.ambientMin = amin;
     d.bgBlur = Math.round(clampNum(raw.bgBlur, 0, 24, 0));
     if (BG_TONES.indexOf(String(raw.bgTone || '')) >= 0) d.bgTone = String(raw.bgTone);
     var tiles = raw.tiles;
@@ -1643,6 +1703,7 @@
     $('welcome').className = 'overlay' + (state.welcome ? ' on' : '');
     updateHint();
     updateClock();
+    if (state.ambientOn && d.ambient !== 'on') setAmbient(false);
     restoreFocus();
   }
 
@@ -1811,6 +1872,13 @@
   // ------------------------------------------------------------------ keys
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode;
+    state.lastAct = new Date().getTime();
+    if (state.ambientOn) {
+      e.preventDefault();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      setAmbient(false);
+      return;
+    }
     if (state.hdmiOn) {
       e.preventDefault();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -1837,6 +1905,15 @@
       else if (atOpen()) closeArchiveTune();
       else exitApp();
     }
+  }, true);
+
+  document.addEventListener('mousemove', function () {
+    state.lastAct = new Date().getTime();
+    if (state.ambientOn) setAmbient(false);
+  }, true);
+  document.addEventListener('click', function (e) {
+    state.lastAct = new Date().getTime();
+    if (state.ambientOn) { setAmbient(false); if (e.stopPropagation) e.stopPropagation(); }
   }, true);
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -2040,7 +2117,17 @@
       render();
     }
     saveLooks();
-    if (state.looksOn) { state.looksOn = false; openLooks(); }
+    if (state.looksOn) {
+      /* 3.8.0: a repeated LOOKS message (Studio sends the list again) keeps the highlighted chip */
+      var keepFocus = state.looksFocus;
+      state.looksOn = false;
+      openLooks();
+      if (keepFocus >= 0 && keepFocus < state.looks.length && keepFocus !== state.looksFocus) {
+        state.looksFocus = keepFocus;
+        state.focus = 'look:' + keepFocus;
+        renderLooks();
+      }
+    }
   }
   function looksMenuEl() {
     var el = $('looksMenu');
@@ -2201,6 +2288,7 @@
     state.musicBase = LS.get('musicBase', '') || '';
     state.musicKey = LS.get('musicKey', '') || '';
     if (!musicPaired()) { state.musicBase = ''; state.musicKey = ''; }
+    state.lastAct = new Date().getTime();
 
     if (state.lookActive >= 0 && state.looks[state.lookActive]) state.design = state.looks[state.lookActive].design;
     fit();
@@ -2213,6 +2301,7 @@
     window.addEventListener('pageshow', clockKick);
     document.addEventListener('keydown', clockKick, true);
     setInterval(clockWatch, 3000);
+    setInterval(ambientTick, 1000);
     try {
       if (window.tizen && tizen.time) {
         if (typeof tizen.time.setDateTimeChangeListener === 'function') tizen.time.setDateTimeChangeListener(function () { clockKick(); });

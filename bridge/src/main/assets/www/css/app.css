@@ -717,3 +717,7 @@ body.full-edit .pv-stage { -webkit-user-select: none; user-select: none; }
 .tplwrap { margin-top: 10px; }
 .tplwrap .fieldlabel { margin-bottom: 6px; }
 .tplchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+
+/* 5.7.0: five template chips stay on one row on a phone */
+.tplchips { gap: 5px; }
+.tplchips .chipbtn { flex: 0 0 auto; padding: 0 10px; font-size: 12px; }
