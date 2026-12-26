@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.10.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
+/* RoomDeck TV 3.11.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -37,6 +37,12 @@
  *   corners, shadow, optional slideshow every 5/15/60 s) and info widget (design field info: TV volume and
  *   mute via tizen.tvaudiocontrol, temperature/weather/humidity/wind from open-meteo for the place chosen
  *   in Studio). Same keys and clamps as RoomDeck Studio 5.9.0
+ * - 3.11.0: 20 new settings from Studio 5.10.0 – clock without leading zero (clockPad), stronger clock shadow
+ *   (clockShadow "strong"), date "wdshort", background vignette and tone "vivid", tile gap s/m/l, align
+ *   "right", tile shadow off, tile labels in capitals, photo frame "black", slideshow 30 s, photo focus
+ *   top/bottom, shuffled slideshow, info rows "feels" (apparent temperature) and "time", unit °C/°F,
+ *   info symbols off, info text scale 70-130 %, ambient date off, ambient background motion off.
+ *   Info widget sizing now uses em units set from JS (no CSS variables) so old Tizen WebKit shows it right
  */
 (function () {
   'use strict';
@@ -56,10 +62,12 @@
   var TILE_ICON_SIZES = ['s', 'm', 'l'];
   var TILE_FOCUS = ['ring', 'zoom'];
   var AMBIENT_MIN = [1, 3, 5, 10];
-  var BG_TONES = ['normal', 'warm', 'cool', 'bw'];
+  var BG_TONES = ['normal', 'warm', 'cool', 'vivid', 'bw'];
+  var TILE_GAPS = ['s', 'm', 'l'];
   var PHOTO_FITS = ['cover', 'contain'];
-  var PHOTO_FRAMES = ['none', 'glass', 'white'];
-  var INFO_ITEMS = ['volume', 'temp', 'weather', 'humidity', 'wind'];
+  var PHOTO_FRAMES = ['none', 'glass', 'white', 'black'];
+  var PHOTO_POS = ['center', 'top', 'bottom'];
+  var INFO_ITEMS = ['volume', 'temp', 'feels', 'weather', 'humidity', 'wind', 'time'];
   var INK_HEX = { white: '#ffffff', warm: '#ffe6c7', ice: '#bfe6ff', mint: '#b8ffe0', rose: '#ffc9de', gold: '#ffe39a' };
   var ACCENT = {
     mint: ['#9cffd6', '156,255,214'], blue: ['#8fb8ff', '143,184,255'], pink: ['#ff9ecb', '255,158,203'],
@@ -101,14 +109,15 @@
   var DEFAULT_DESIGN = {
     v: 2, bg: 'preset:aurora', dim: 'off',
     clock: 'on', clockX: 96, clockY: 62, clockScale: 1, clockStretch: 1, clockDate: 'separate',
-    time: '24', seconds: 'off', ink: 'white',
+    time: '24', seconds: 'off', ink: 'white', clockPad: 'on',
     date: 'short', dateX: 96, dateY: 240, dateScale: 1,
     tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
     clockFace: 'sans', clockShadow: 'on', clockLook: 'none', clockAccent: 'white',
     looks: [], lookActive: -1,
     tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm', tileFocus: 'ring',
-    ambient: 'off', ambientMin: 5,
-    bgBlur: 0, bgTone: 'normal',
+    tileGap: 'm', tileShadow: 'on', tileCaps: 'off',
+    ambient: 'off', ambientMin: 5, ambDate: 'on', ambMove: 'on',
+    bgBlur: 0, bgTone: 'normal', vignette: 'off',
     music: defaultMusic(),
     photo: defaultPhoto(), info: defaultInfo(),
     tiles: [
@@ -262,7 +271,7 @@
       if (h === 0) h = 12;
       timeText = h + ':' + pad2(now.getMinutes());
     } else {
-      timeText = pad2(h) + ':' + pad2(now.getMinutes());
+      timeText = (d.clockPad === 'off' ? String(h) : pad2(h)) + ':' + pad2(now.getMinutes());
     }
     if (d.seconds === 'on') timeText += ':' + pad2(now.getSeconds());
     var tt = $('timeText'), at = $('ampm'), dEl = $('date');
@@ -276,6 +285,7 @@
     var dateText = '';
     if (d.date === 'long') dateText = days[now.getDay()] + ', ' + now.getDate() + '. ' + months[now.getMonth()];
     else if (d.date === 'short') dateText = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
+    else if (d.date === 'wdshort') dateText = days[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
     else if (d.date === 'num') dateText = pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
     else if (d.date === 'weekday') dateText = days[now.getDay()];
     if (dEl && dEl.textContent !== dateText) { dEl.textContent = dateText; changed = true; }
@@ -286,6 +296,9 @@
       if (cd.textContent !== cdt) cd.textContent = cdt;
     }
     if (changed || force) layoutClockDate();
+    if (d.info && d.info.on && d.info.items && d.info.items.time === 'on') {
+      try { renderInfo(); } catch (e) { /* info widget has its own tick */ }
+    }
     if (state.ambientOn) updateAmbient(false);
   }
 
@@ -296,8 +309,10 @@
     var dt = new Date();
     var wd = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'][dt.getDay()];
     var mo = ['Januar', 'Februar', 'M\u00e4rz', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][dt.getMonth()];
+    var mos = ['Jan.', 'Feb.', 'M\u00e4rz', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
     if (d.date === 'long') return wd + ', ' + dt.getDate() + '. ' + mo;
-    if (d.date === 'weekday') return wd[dt.getDay()];
+    if (d.date === 'wdshort') return wd + ', ' + dt.getDate() + '. ' + mos[dt.getMonth()];
+    if (d.date === 'weekday') return wd;
     if (d.date === 'num') return pad2(dt.getDate()) + '.' + pad2(dt.getMonth() + 1) + '.' + dt.getFullYear();
     return pad2(dt.getDate()) + '.' + pad2(dt.getMonth() + 1) + '.';
   }
@@ -389,8 +404,14 @@
     else if (d.clockFace === 'mono') cls += ' cf-mono';
     else if (d.clockFace === 'wide') cls += ' cf-wide';
     if (d.clockLook === 'neon' || d.clockLook === 'outline') cls += ' look-' + d.clockLook + ' ac-' + (ACCENT[d.clockAccent] ? d.clockAccent : 'white');
+    if (d.ambMove === 'off') cls += ' amb-still';
     cls = cls.replace(/^ /, '');
     if (el.className !== cls) el.className = cls;
+    var st = $('stage');
+    if (st) {
+      var sc = 'ambient' + (d.ambMove === 'off' ? ' amb-still' : '');
+      if (st.className !== sc) st.className = sc;
+    }
   }
   function updateAmbient(force) {
     if (!state.ambientOn) return;
@@ -403,12 +424,14 @@
     var monthsShort = ['Jan.', 'Feb.', 'M\u00e4rz', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.'];
     var h = now.getHours(), ampm = '', t;
     if (d.time === '12') { ampm = h < 12 ? 'AM' : 'PM'; h = h % 12; if (h === 0) h = 12; t = h + ':' + pad2(now.getMinutes()); }
-    else t = pad2(h) + ':' + pad2(now.getMinutes());
+    else t = (d.clockPad === 'off' ? String(h) : pad2(h)) + ':' + pad2(now.getMinutes());
     var txt = t + (ampm ? ' ' + ampm : '');
     var at = $('ambTime');
     if (at && (force || at.textContent !== txt)) at.textContent = txt;
     var dtxt = '';
-    if (d.date === 'long') dtxt = days[now.getDay()] + ', ' + now.getDate() + '. ' + months[now.getMonth()];
+    if (d.ambDate === 'off') dtxt = '';
+    else if (d.date === 'long') dtxt = days[now.getDay()] + ', ' + now.getDate() + '. ' + months[now.getMonth()];
+    else if (d.date === 'wdshort') dtxt = days[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
     else if (d.date === 'weekday') dtxt = days[now.getDay()];
     else if (d.date === 'num') dtxt = pad2(now.getDate()) + '.' + pad2(now.getMonth() + 1) + '.' + now.getFullYear();
     else if (d.date !== 'off') dtxt = daysShort[now.getDay()] + ', ' + now.getDate() + '. ' + monthsShort[now.getMonth()];
@@ -501,7 +524,7 @@
 
   // 3.10.0: photo and info widgets (missing/old designs -> both off; values clamped like Studio 5.9.0)
   function defaultPhoto() {
-    return { on: false, x: 740, y: 360, w: 440, h: 300, fit: 'cover', frame: 'none', radius: 'soft', shadow: 'on', opacity: 100, slide: 0, items: [] };
+    return { on: false, x: 740, y: 360, w: 440, h: 300, fit: 'cover', frame: 'none', radius: 'soft', shadow: 'on', opacity: 100, slide: 0, focus: 'center', shuffle: 'off', items: [] };
   }
   function normalizePhoto(raw) {
     var p = defaultPhoto();
@@ -517,7 +540,9 @@
     if (raw.shadow === 'off') p.shadow = 'off';
     p.opacity = Math.round(clampNum(raw.opacity, 40, 100, 100));
     var sl = parseInt(raw.slide, 10);
-    if (sl === 5 || sl === 15 || sl === 60) p.slide = sl;
+    if (sl === 5 || sl === 15 || sl === 30 || sl === 60) p.slide = sl;
+    if (PHOTO_POS.indexOf(String(raw.focus || '')) >= 0) p.focus = String(raw.focus);
+    if (raw.shuffle === 'on') p.shuffle = 'on';
     if (raw.items && typeof raw.items.length === 'number') {
       for (var i = 0; i < raw.items.length && p.items.length < 8; i++) {
         var it = String(raw.items[i] || '');
@@ -528,7 +553,8 @@
   }
   function defaultInfo() {
     return { on: false, x: 760, y: 70, w: 420, h: 380, style: 'glass', ink: 'white', accent: 'mint', radius: 'soft', opacity: 100, labels: 'on',
-      items: { volume: 'on', temp: 'on', weather: 'on', humidity: 'off', wind: 'off' }, place: '', lat: 0, lon: 0 };
+      icons: 'on', unit: 'c', scale: 100,
+      items: { volume: 'on', temp: 'on', feels: 'off', weather: 'on', humidity: 'off', wind: 'off', time: 'off' }, place: '', lat: 0, lon: 0 };
   }
   function normalizeInfo(raw) {
     var o = defaultInfo();
@@ -544,6 +570,9 @@
     if (raw.radius === 'round' || raw.radius === 'sharp') o.radius = raw.radius;
     o.opacity = Math.round(clampNum(raw.opacity, 40, 100, 100));
     if (raw.labels === 'off') o.labels = 'off';
+    if (raw.icons === 'off') o.icons = 'off';
+    if (raw.unit === 'f') o.unit = 'f';
+    o.scale = Math.round(clampNum(raw.scale, 70, 130, 100));
     var it = (raw.items && typeof raw.items === 'object') ? raw.items : null;
     if (it) for (var i = 0; i < INFO_ITEMS.length; i++) { var k = INFO_ITEMS[i]; o.items[k] = (it[k] === 'on' || it[k] === true || it[k] === 1) ? 'on' : 'off'; }
     o.place = trim(String(raw.place || '').replace(/[\u0000-\u001f]/g, ' ')).slice(0, 40);
@@ -573,12 +602,14 @@
     var d = {
       v: 2, bg: 'preset:aurora', dim: 'off',
       clock: 'on', clockX: 96, clockY: 62, clockScale: 1, clockStretch: 1, clockDate: 'separate',
-      time: '24', seconds: 'off', ink: 'white',
+      time: '24', seconds: 'off', ink: 'white', clockPad: 'on',
       date: 'short', dateX: 96, dateY: 240, dateScale: 1,
       tileSize: 'm', tileAlign: 'left', tileX: 0, tileY: 0, hideCode: false,
       clockFace: 'sans', clockShadow: 'on',
       tileTint: 'glass', tileAccent: 'mint', tileShape: 'soft', tileLabels: 'on', tileIconShape: 'soft', tileIconSize: 'm',
-      bgBlur: 0, bgTone: 'normal',
+      tileGap: 'm', tileShadow: 'on', tileCaps: 'off',
+      ambient: 'off', ambientMin: 5, ambDate: 'on', ambMove: 'on',
+      bgBlur: 0, bgTone: 'normal', vignette: 'off',
       music: normalizeMusic(raw.music),
       photo: normalizePhoto(raw.photo), info: normalizeInfo(raw.info),
       tiles: []
@@ -599,18 +630,20 @@
     if (raw.clockDate === 'joined') d.clockDate = 'joined';
     if (raw.time === '12') d.time = '12';
     if (raw.seconds === 'on') d.seconds = 'on';
+    if (raw.clockPad === 'off') d.clockPad = 'off';
     if (INKS.indexOf(String(raw.ink || '')) >= 0) d.ink = String(raw.ink);
-    if (raw.date === 'off' || raw.date === 'long' || raw.date === 'num' || raw.date === 'weekday') d.date = raw.date;
+    if (raw.date === 'off' || raw.date === 'long' || raw.date === 'num' || raw.date === 'weekday' || raw.date === 'wdshort') d.date = raw.date;
     d.dateX = Math.round(clampNum(raw.dateX, -300, 2200, d.clockX));
     d.dateY = Math.round(clampNum(raw.dateY, -200, 1300, d.clockY + Math.round(178 * d.clockScale)));
     d.dateScale = Math.round(clampNum(raw.dateScale, 0.4, 2.5, 1) * 100) / 100;
     if (raw.tileSize === 's' || raw.tileSize === 'l' || raw.tileSize === 'xl') d.tileSize = raw.tileSize;
-    if (raw.tileAlign === 'center') d.tileAlign = 'center';
+    if (raw.tileAlign === 'center' || raw.tileAlign === 'right') d.tileAlign = raw.tileAlign;
     d.tileX = Math.round(clampNum(raw.tileX, -200, 300, 0));
     d.tileY = Math.round(clampNum(raw.tileY, -100, 400, 0));
     if (raw.hideCode === true || raw.hideCode === 'on' || raw.hideCode === 1) d.hideCode = true;
     if (CLOCK_FACES.indexOf(String(raw.clockFace || '')) >= 0) d.clockFace = String(raw.clockFace);
-    if (raw.clockShadow === 'off') d.clockShadow = 'off';
+    if (raw.clockShadow === 'strong') d.clockShadow = 'strong';
+    else if (raw.clockShadow === 'off') d.clockShadow = 'off';
     if (CLOCK_WEAR.indexOf(String(raw.clockLook || '')) >= 0) d.clockLook = String(raw.clockLook);
     if (MUSIC_ACCENTS.indexOf(String(raw.clockAccent || '')) >= 0) d.clockAccent = String(raw.clockAccent);
     if (TILE_TINTS.indexOf(String(raw.tileTint || '')) >= 0) d.tileTint = String(raw.tileTint);
@@ -620,9 +653,15 @@
     if (TILE_ICON_SIZES.indexOf(String(raw.tileIconSize || '')) >= 0) d.tileIconSize = String(raw.tileIconSize);
     if (raw.tileLabels === 'off') d.tileLabels = 'off';
     if (TILE_FOCUS.indexOf(String(raw.tileFocus || '')) >= 0) d.tileFocus = String(raw.tileFocus);
+    if (TILE_GAPS.indexOf(String(raw.tileGap || '')) >= 0) d.tileGap = String(raw.tileGap);
+    if (raw.tileShadow === 'off') d.tileShadow = 'off';
+    if (raw.tileCaps === 'on') d.tileCaps = 'on';
     if (raw.ambient === 'on') d.ambient = 'on';
     var amin = parseInt(raw.ambientMin, 10);
     if (AMBIENT_MIN.indexOf(amin) >= 0) d.ambientMin = amin;
+    if (raw.ambDate === 'off') d.ambDate = 'off';
+    if (raw.ambMove === 'off') d.ambMove = 'off';
+    if (raw.vignette === 'on') d.vignette = 'on';
     d.bgBlur = Math.round(clampNum(raw.bgBlur, 0, 24, 0));
     if (BG_TONES.indexOf(String(raw.bgTone || '')) >= 0) d.bgTone = String(raw.bgTone);
     var tiles = raw.tiles;
@@ -1153,7 +1192,9 @@
   function photoIndex(p, n) {
     if (n <= 1) return 0;
     if (!(p.slide > 0)) return (state.photoIdx >= 0 && state.photoIdx < n) ? state.photoIdx : 0;
-    return Math.floor(new Date().getTime() / (p.slide * 1000)) % n;
+    var slot = Math.floor(new Date().getTime() / (p.slide * 1000));
+    if (p.shuffle === 'on') return (((slot * 2654435761) + 40503) >>> 0) % n;
+    return slot % n;
   }
   function renderPhoto() {
     var root = $('wPhoto');
@@ -1162,7 +1203,7 @@
     var p = d.photo || defaultPhoto();
     var refs = photoRefs(p);
     var show = !!p.on && refs.length > 0;
-    root.className = 'w-photo fr-' + p.frame + ' rd-' + p.radius + ' fit-' + p.fit + ' sh-' + p.shadow + (show ? '' : ' off');
+    root.className = 'w-photo fr-' + p.frame + ' rd-' + p.radius + ' fit-' + p.fit + ' sh-' + p.shadow + ' pf-' + p.focus + (show ? '' : ' off');
     root.style.left = p.x + 'px';
     root.style.top = p.y + 'px';
     root.style.width = p.w + 'px';
@@ -1171,7 +1212,7 @@
     if (!show) { root.innerHTML = ''; state.photoSig = ''; state.photoIdx = -1; return; }
     var idx = photoIndex(p, refs.length);
     var ref = refs[idx];
-    var sig = JSON.stringify([ref, p.frame, p.fit, p.radius, p.shadow, p.w, p.h, refs.length]);
+    var sig = JSON.stringify([ref, p.frame, p.fit, p.radius, p.shadow, p.focus, p.w, p.h, refs.length]);
     if (sig === state.photoSig) return;
     state.photoSig = sig;
     state.photoIdx = idx;
@@ -1196,7 +1237,7 @@
 
   function infoHasWeather(items) {
     items = items || {};
-    return items.temp === 'on' || items.weather === 'on' || items.humidity === 'on' || items.wind === 'on';
+    return items.temp === 'on' || items.feels === 'on' || items.weather === 'on' || items.humidity === 'on' || items.wind === 'on';
   }
   function weatherText(code) {
     code = Number(code);
@@ -1216,15 +1257,19 @@
   function infoLabel(key) {
     if (key === 'volume') return 'Lautstärke';
     if (key === 'temp') return 'Temperatur';
+    if (key === 'feels') return 'Gefühlt';
     if (key === 'weather') return 'Wetter';
     if (key === 'humidity') return 'Luftfeuchte';
     if (key === 'wind') return 'Wind';
+    if (key === 'time') return 'Uhrzeit';
     return '';
   }
   function infoIcon(key) {
     var open = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
     if (key === 'volume') return open + '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
     if (key === 'temp') return open + '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v8"/></svg>';
+    if (key === 'feels') return open + '<path d="M12 3v1.5M4.8 5.8l1.1 1.1M19.2 5.8l-1.1 1.1"/><path d="M14 14.8V7a2 2 0 0 0-4 0v7.8a4 4 0 1 0 4 0z"/><path d="M12 10.5v6.5"/></svg>';
+    if (key === 'time') return open + '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>';
     if (key === 'weather') return open + '<circle cx="8" cy="8" r="3"/><path d="M8 2.5v1.5M2.5 8H4M4.2 4.2l1.1 1.1M11.8 4.2l-1.1 1.1"/><path d="M9 19h9a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 9 11.5 4 4 0 0 0 9 19z"/></svg>';
     if (key === 'humidity') return open + '<path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg>';
     if (key === 'wind') return open + '<path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12h16a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3 16h8a2.5 2.5 0 1 1-2.5 2.5"/></svg>';
@@ -1291,6 +1336,26 @@
     x.onerror = x.ontimeout = function () { state.wBusy = false; };
     try { x.send(); } catch (e) { state.wBusy = false; }
   }
+  /* 3.11.0: em-based sizing (base font size set from JS) instead of CSS variables – old Tizen WebKit (Chromium 47) does not know var() */
+  function infoTimeText(d) {
+    var now = nowCal();
+    var h = now.getHours(), ap = '', ts;
+    if (d.time === '12') {
+      ap = h < 12 ? ' AM' : ' PM';
+      h = h % 12;
+      if (h === 0) h = 12;
+      ts = h + ':' + pad2(now.getMinutes());
+    } else {
+      ts = (d.clockPad === 'off' ? String(h) : pad2(h)) + ':' + pad2(now.getMinutes());
+    }
+    if (d.seconds === 'on') ts += ':' + pad2(now.getSeconds());
+    return ts + ap;
+  }
+  function formatTemp(c, unit) {
+    if (!isFinite(Number(c))) return '—';
+    if (unit === 'f') return Math.round(Number(c) * 9 / 5 + 32) + ' °F';
+    return Math.round(Number(c)) + ' °C';
+  }
   function renderInfo() {
     var root = $('wInfo');
     if (!root) return;
@@ -1300,16 +1365,17 @@
     var keys = [];
     for (var i = 0; i < INFO_ITEMS.length; i++) if (it[INFO_ITEMS[i]] === 'on') keys.push(INFO_ITEMS[i]);
     var show = !!f.on && keys.length > 0;
-    root.className = 'w-info sh-' + f.style + ' rd-' + f.radius + ' ink-' + f.ink + (f.labels === 'off' ? ' nolabels' : '') + (show ? '' : ' off');
+    root.className = 'w-info sh-' + f.style + ' rd-' + f.radius + ' ink-' + f.ink + (f.labels === 'off' ? ' nolabels' : '') + (f.icons === 'off' ? ' noicons' : '') + (show ? '' : ' off');
     root.style.left = f.x + 'px';
     root.style.top = f.y + 'px';
     root.style.width = f.w + 'px';
     root.style.height = f.h + 'px';
     root.style.opacity = String(f.opacity / 100);
     root.style.color = INK_HEX[f.ink] || '#ffffff';
-    root.style.setProperty('--acc', (ACCENT[f.accent] || ACCENT.mint)[0]);
-    var scale = Math.max(0.6, Math.min(2.2, Math.min(f.w / 420, f.h / 380)));
-    root.style.setProperty('--s', String(Math.round(scale * 100) / 100));
+    var accHex = (ACCENT[f.accent] || ACCENT.mint)[0];
+    var unitScale = Math.max(0.6, Math.min(2.2, Math.min(f.w / 420, f.h / 380)));
+    var scale = Math.max(0.42, Math.min(2.6, unitScale * (f.scale || 100) / 100));
+    root.style.fontSize = Math.round(scale * 30) + 'px';
     if (!show) { root.innerHTML = ''; state.infoSig = ''; return; }
     var vol = state.volume || readVolume();
     var w = (state.weather && infoHasWeather(it)) ? state.weather : null;
@@ -1317,22 +1383,24 @@
     for (var k = 0; k < keys.length; k++) {
       var key = keys[k], val = '—';
       if (key === 'volume') val = vol.ok ? (vol.mute ? 'Stumm' : vol.vol + ' %') : '—';
+      else if (key === 'time') val = infoTimeText(d);
       else if (w) {
-        if (key === 'temp') val = Math.round(w.temp) + ' °C';
+        if (key === 'temp') val = formatTemp(w.temp, f.unit);
+        else if (key === 'feels') val = formatTemp(w.feels, f.unit);
         else if (key === 'weather') val = weatherText(w.code);
         else if (key === 'humidity') val = Math.round(w.hum) + ' %';
         else if (key === 'wind') val = Math.round(w.wind) + ' km/h';
       }
       vals.push(val);
     }
-    var sig = JSON.stringify([keys, vals, f.place, f.labels, f.style, f.ink, f.accent, f.w, f.h]);
+    var sig = JSON.stringify([keys, vals, f.place, f.labels, f.icons, f.style, f.ink, f.accent, f.w, f.h, f.scale]);
     if (sig === state.infoSig) return;
     state.infoSig = sig;
     var html = '<div class="in-in">';
     if (w && f.place) html += '<div class="in-head">' + escHtml(f.place) + '</div>';
     html += '<div class="in-rows">';
     for (var r = 0; r < keys.length; r++) {
-      html += '<div class="in-row"><span class="in-ico">' + infoIcon(keys[r]) + '</span>'
+      html += '<div class="in-row"><span class="in-ico" style="color:' + accHex + '">' + infoIcon(keys[r]) + '</span>'
         + '<span class="in-lab">' + escHtml(infoLabel(keys[r])) + '</span>'
         + '<span class="in-val">' + escHtml(vals[r]) + '</span></div>';
     }
@@ -1939,14 +2007,16 @@
       bg.className = 'bg preset-' + pn;
     }
 
-    var tone = d.bgTone === 'bw' ? 'grayscale(1)' : (d.bgTone === 'warm' ? 'sepia(.35) saturate(1.15)' : (d.bgTone === 'cool' ? 'saturate(1.1) hue-rotate(-14deg)' : ''));
+    var tone = d.bgTone === 'bw' ? 'grayscale(1)' : (d.bgTone === 'warm' ? 'sepia(.35) saturate(1.15)' : (d.bgTone === 'cool' ? 'saturate(1.1) hue-rotate(-14deg)' : (d.bgTone === 'vivid' ? 'saturate(1.35) contrast(1.06)' : '')));
     var bgFilter = (d.bgBlur > 0 ? 'blur(' + d.bgBlur + 'px) ' : '') + tone;
     bg.style.filter = bgFilter; bg.style.webkitFilter = bgFilter;
     bg.style.transform = d.bgBlur > 0 ? 'scale(1.08)' : ''; bg.style.webkitTransform = bg.style.transform;
     $('dim').className = 'bg-dim' + (d.dim === 'soft' ? ' soft' : (d.dim === 'strong' ? ' strong' : ''));
+    var vig = $('vignette');
+    if (vig) vig.className = 'bg-vignette' + (d.vignette === 'on' ? ' on' : '');
 
     var cw = $('clock');
-    var cface = (d.clockFace !== 'sans' ? ' cf-' + d.clockFace : '') + (d.clockShadow === 'off' ? ' noshade' : '');
+    var cface = (d.clockFace !== 'sans' ? ' cf-' + d.clockFace : '') + (d.clockShadow === 'off' ? ' noshade' : (d.clockShadow === 'strong' ? ' sh-strong' : ''));
     var acc = (ACCENT[d.clockAccent] || ACCENT.white)[0];
     var wear = (d.clockLook && d.clockLook !== 'none') ? ' look-' + d.clockLook + ' ac-' + (d.clockAccent || 'white') : '';
     if (d.clockLook === 'card' || d.clockLook === 'tv') wear += ' cardoff-' + (d.date === 'off' ? 'on' : 'off');
@@ -1963,6 +2033,7 @@
     $('brandMini').className = 'brand-mini' + (d.clock === 'off' ? ' on' : '');
     $('pairChip').className = 'pair-chip' + (d.hideCode ? ' off' : '') + (state.looks.length ? ' haslooks' : '');
     $('tiles').className = 'tiles ts-' + d.tileSize + ' align-' + d.tileAlign
+      + (d.tileGap !== 'm' ? ' gap-' + d.tileGap : '') + (d.tileShadow === 'off' ? ' noshadow' : '') + (d.tileCaps === 'on' ? ' caps' : '')
       + (d.tileTint !== 'glass' ? ' tint-' + d.tileTint : '') + (d.tileShape !== 'soft' ? ' shape-' + d.tileShape : '')
       + (d.tileLabels === 'off' ? ' nolabels' : '')
       + (d.tileIconShape !== 'soft' ? ' ics-' + d.tileIconShape : '') + (d.tileIconSize !== 'm' ? ' icsz-' + d.tileIconSize : '')

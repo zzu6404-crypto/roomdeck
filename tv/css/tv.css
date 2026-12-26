@@ -607,14 +607,37 @@ html, body {
 .w-info.rd-soft { border-radius: 42px; }
 .w-info.rd-round { border-radius: 62px; }
 .w-info.rd-sharp { border-radius: 18px; }
-.w-info .in-in { display: flex; flex-direction: column; justify-content: center; width: 100%; height: 100%; padding: calc(30px * var(--s, 1)) calc(36px * var(--s, 1)); }
-.w-info .in-head { font-size: calc(22px * var(--s, 1)); font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: .72; margin-bottom: calc(14px * var(--s, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.w-info .in-rows { display: flex; flex-direction: column; }
-.w-info .in-row { display: flex; align-items: center; margin-top: calc(10px * var(--s, 1)); }
+/* 3.11.0: sizes in em, base font-size set by renderInfo() (CSS variables are unknown to old Tizen WebKit) */
+.w-info .in-in { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; width: 100%; height: 100%; padding: 1em 1.2em; box-sizing: border-box; }
+.w-info .in-head { font-size: .733em; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: .72; margin-bottom: .467em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-info .in-rows { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; }
+.w-info .in-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: .333em; }
 .w-info .in-row:first-child { margin-top: 0; }
-.w-info .in-ico { flex: none; width: calc(40px * var(--s, 1)); height: calc(40px * var(--s, 1)); margin-right: calc(14px * var(--s, 1)); color: var(--acc, #9cffd6); }
+.w-info .in-ico { -webkit-flex: none; flex: none; width: 1.333em; height: 1.333em; margin-right: .467em; color: #9cffd6; }
 .w-info .in-ico svg { width: 100%; height: 100%; display: block; }
-.w-info .in-lab { flex: 1; min-width: 0; font-size: calc(24px * var(--s, 1)); font-weight: 600; opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.w-info .in-val { flex: none; font-size: calc(30px * var(--s, 1)); font-weight: 800; white-space: nowrap; margin-left: calc(12px * var(--s, 1)); font-variant-numeric: tabular-nums; }
+.w-info .in-lab { -webkit-flex: 1; flex: 1; min-width: 0; font-size: .8em; font-weight: 600; opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-info .in-val { -webkit-flex: none; flex: none; font-size: 1em; font-weight: 800; white-space: nowrap; margin-left: .4em; font-variant-numeric: tabular-nums; }
 .w-info.nolabels .in-lab { display: none; }
-.w-info.nolabels .in-val { flex: 1; text-align: right; }
+.w-info.nolabels .in-val { -webkit-flex: 1; flex: 1; text-align: right; }
+.w-info.noicons .in-ico { display: none; }
+
+/* ---------- 3.11.0: 20 new settings ---------- */
+.w-clock.sh-strong, .w-date.sh-strong { text-shadow: 0 8px 24px rgba(0,0,0,.62), 0 3px 8px rgba(0,0,0,.5); }
+.bg-vignette { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 48%, rgba(2,4,12,.66) 100%); }
+.bg-vignette.on { opacity: 1; }
+#stage.ambient.amb-still #bg { -webkit-animation: none; animation: none; }
+.tiles.gap-s .tile { margin-right: 16px; margin-bottom: 12px; }
+.tiles.gap-l .tile { margin-right: 52px; margin-bottom: 36px; }
+.tiles.gap-s.ts-s .tile { margin-right: 12px; margin-bottom: 10px; }
+.tiles.gap-l.ts-s .tile { margin-right: 40px; margin-bottom: 30px; }
+.tiles.gap-s.ts-xl .tile { margin-right: 24px; margin-bottom: 0; }
+.tiles.gap-l.ts-xl .tile { margin-right: 64px; margin-bottom: 0; }
+.tiles.align-right { -webkit-justify-content: flex-end; justify-content: flex-end; }
+.tiles.noshadow .tile { box-shadow: none; }
+.tiles.noshadow .tile.focused { box-shadow: 0 0 0 8px rgba(255,255,255,.16); }
+.tiles.caps .tile .label { text-transform: uppercase; letter-spacing: 2px; }
+.w-photo.fr-black { padding: 16px 16px 46px; background: #0e1116; }
+.w-photo.fr-black .ph-in { border-radius: 8px; }
+.w-photo.sh-on.fr-black { box-shadow: 0 26px 60px rgba(0,0,0,.42); }
+.w-photo.pf-top img { -o-object-position: 50% 0%; object-position: 50% 0%; }
+.w-photo.pf-bottom img { -o-object-position: 50% 100%; object-position: 50% 100%; }

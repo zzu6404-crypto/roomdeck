@@ -2,6 +2,20 @@
 
 Stand: 25.12.2026. Release 4.0.0: RoomDeck Studio 5.0.0 (TV-App-Seite neu gebaut, Vollbild-Editor, scroll-sichere Bedienung).
 
+## Nachtrag 5.10.0 / 3.11.0 – 20 neue Einstellungen
+
+- **Uhr:** `clockPad` („Führende Null“, 24 h: An „09:41“ / Aus „9:41“; `#clockpadseg`), `clockShadow: "strong"` (Schatten Weich/Stark/Aus, Klasse `sh-strong` an Uhr und Datum).
+- **Datum:** `date: "wdshort"` („Wochentag & kurz“, z. B. „Freitag, 25. Dez.“); behebt außerdem den TV-Fehler, bei dem `dateText()` den Wochentag als Index nutzte.
+- **Hintergrund:** `vignette` („Vignette“, Ränder abdunkeln; TV `#vignette.bg-vignette.on`, Studio `#pvVignette.pv-vignette.on`), `bgTone: "vivid"` (Farbton „Kräftig“, `saturate(1.35) contrast(1.06)`).
+- **Kacheln:** `tileGap: "s" | "m" | "l"` (Kompakt/Normal/Weit; Klassen `gap-s`/`gap-l`), `tileAlign: "right"` (Rechts), `tileShadow: "off"` (Kachel-Schatten aus, Klasse `noshadow`; Fokus-Ring bleibt), `tileCaps: "on"` (Beschriftung in Großbuchstaben, Klasse `caps`).
+- **Foto-Widget:** `photo.frame: "black"` (Rahmen Schwarz), `photo.slide: 30` (Diashow alle 30 s), `photo.focus: "center" | "top" | "bottom"` (Bildausschnitt, Klassen `pf-…`, `object-position`), `photo.shuffle: "on"` (zufällige Reihenfolge; TV: `(((slot*2654435761)+40503)>>>0)%n` je Zeitfenster).
+- **Info-Widget:** neue Zeile `feels` („Gefühlt“, `apparent_temperature`), neue Zeile `time` („Uhrzeit“, TV-Uhrzeit, wird mit der Uhr aktualisiert), `info.unit: "c" | "f"` (°C/°F für Temperatur und Gefühlt), `info.icons: "off"` (Symbole aus, Klasse `noicons`), `info.scale` 70–130 % (Schriftgröße, Schritt 5 %, `inScale`). Auf dem TV ist der Info-Block jetzt in `em` geschrieben, die Basis setzt `renderInfo()` inline (`Math.round(scale*30)+'px'`), die Akzentfarbe steht inline am Symbol – kein `var()` mehr (Tizen M47).
+- **Bildschirmschoner:** `ambDate: "off"` (Datum ausblenden), `ambMove: "off"` (Hintergrund steht still; Klassen `amb-still` an `#stage` und `#ambient`).
+- **Kompatibel:** Alle Felder haben Standardwerte, die das alte Aussehen erhalten; alte Designs bleiben gültig.
+- **Versionen:** Studio 5.10.0 (versionCode 20), RoomDeck TV 3.11.0, `tv/config.xml` 3.11.0.
+- **Geprüft:** `node scratch/settings-check.js` → **60 passed, 0 failed** (alle 20 Einstellungen in Studio-Bedienung/Vorschau und TV-App in Chromium); Regression `widgets-check.js` 68/68 (drei Erwartungen an 7 Info-Schalter und Inline-Akzentfarbe angepasst), `test.js` 185/185 (Version 5.10.0; Junk-Test nutzt `tileAlign: "diagonal"`, weil `right` jetzt gültig ist), `studio-check.js` 18/18, `apple-check.js` 27/27, `ambient-check.js` 24/24. APK `RoomDeck-Studio-5.10.0.apk` und WGT `RoomDeck-TV-3.11.0.wgt` gebaut.
+- **Grenzen:** Kein echtes Handy, kein echter TV. `var()`-Freiheit und M47-Tauglichkeit sind nur im Quelltext und in Chromium geprüft, nicht auf einem alten Tizen-Gerät.
+
 ## Nachtrag 5.9.0 / 3.10.0 – Foto-Widget & Info-Widget
 
 - **Foto-Widget (`design.photo`, Studio + TV):** Neuer Baustein „Foto“ in der Leiste des Vollbild-Editors (nach „Songtext“). Bedienfeld: An/Aus, 1–8 Fotos („Foto hinzufügen“, Liste mit Vorschau und Entfernen; gespeichert als `img/photo-….jpg` über `saveImage`, auf den TV übertragen wie Hintergrund und Icons), Rahmen (Ohne/Glas/Weiß), Darstellung (Füllen/Ganz zeigen), Diashow (Aus/5/15/60 s), Ecken (Weich/Rund/Kantig), Schatten, Deckkraft, Position/Größe (Ziehen im Bild, Ecke ziehen, Schritte für Breite/Höhe/Deckkraft). Standard: aus, x 740, y 360, 440×300. Auf dem TV: `#wPhoto`, Fotos werden über die LAN-Adresse `/img/` geladen.
