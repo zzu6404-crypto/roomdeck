@@ -1,4 +1,4 @@
-/* RoomDeck Studio 5.7.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
+/* RoomDeck Studio 5.8.0 – UI logic. Native side: window.Android (Bridge in MainActivity).
  * Three tabs: Start (connect + remote), TV-App (pair, read-only preview, fullscreen editor with
  * element rail + flat inspector, tiles, TV menus, TV apps, send), Chat (assistant code).
  * On every scrollable surface there are no range inputs and no draggable preview elements;
@@ -142,7 +142,7 @@
       power: 'on', ws: 3, wsDetail: 'Verbunden', discovering: false,
       found: [{ ip: '192.168.1.50', name: 'Wohnzimmer-TV', model: 'QE55Q60T' }],
       relay: 1, relayMode: 'live', relayDetail: 'Live verbunden', battery: 0, cameraOn: 0, cameraPerm: 0,
-      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.7.0',
+      cameraMsg: '', testing: 0, selftest: '', service: 1, version: '5.8.0',
       log: ['10:42:10  TV verbunden (192.168.1.50)'],
       tvCode: '', design: JSON.stringify(DEFAULT_DESIGN), lanIp: '192.168.1.23', lanPort: 8787, lanOn: 1,
       sending: 0, sendMsg: '', ps5Msg: '', images: {}, looks: [], looksActive: -1, looksSent: null,
@@ -209,7 +209,7 @@
         setTimeout(function () {
           /* the browser demo only pretends an update exists when the test sets window.__demoUpdate */
           demo.update = window.__demoUpdate
-            ? { state: 'available', version: '5.7.0', url: 'https://github.com/zzu6404-crypto/roomdeck/releases/latest', msg: 'Version 5.7.0 ist da.', progress: -1 }
+            ? { state: 'available', version: '5.8.0', url: 'https://github.com/zzu6404-crypto/roomdeck/releases/latest', msg: 'Version 5.8.0 ist da.', progress: -1 }
             : { state: 'none', version: '', url: '', msg: '', progress: -1 };
         }, 250);
         return JSON.stringify(demo.update);
@@ -521,6 +521,38 @@
     sendLooks();
     if (ST) renderStudio(ST); else renderPreview();
     toast('Vorlage „' + t.name + '“ geladen. Speichere sie als Look oder sende sie an den TV.');
+  }
+  /* 5.8.0: a template chip is marked while the design matches that template. */
+  function tplVal(v) {
+    if (v && typeof v === 'object') {
+      if (Object.prototype.toString.call(v) === '[object Array]') {
+        var a = [];
+        for (var i = 0; i < v.length; i++) a.push(tplVal(v[i]));
+        return a;
+      }
+      var o = {}, ks = Object.keys(v).sort();
+      for (var j = 0; j < ks.length; j++) o[ks[j]] = tplVal(v[ks[j]]);
+      return o;
+    }
+    return v;
+  }
+  function templateActive(t) {
+    var T = t.design;
+    for (var k in T) {
+      if (!Object.prototype.hasOwnProperty.call(T, k)) continue;
+      if (JSON.stringify(tplVal(T[k])) !== JSON.stringify(tplVal(design[k]))) return false;
+    }
+    return true;
+  }
+  function syncTemplates() {
+    var wrap = $('lookTpl');
+    if (!wrap) return;
+    var btns = wrap.querySelectorAll('[data-tpl]');
+    for (var i = 0; i < btns.length; i++) {
+      var id = btns[i].getAttribute('data-tpl'), on = false;
+      for (var j = 0; j < LOOK_TEMPLATES.length; j++) if (LOOK_TEMPLATES[j].id === id && templateActive(LOOK_TEMPLATES[j])) on = true;
+      if (on) btns[i].classList.add('on'); else btns[i].classList.remove('on');
+    }
   }
   function applyLook(i) {
     var it = looks[i];
@@ -1066,6 +1098,12 @@
     $('pvTiles').style.bottom = (126 + design.tileY) + 'px';
     $('pvTiles').innerHTML = html;
     layoutPreviewCD();
+    var pa = $('pvAmb');
+    if (pa) {
+      if (design.ambient === 'on') { pa.hidden = false; $('pvAmbMin').textContent = design.ambientMin + ' Min.'; }
+      else pa.hidden = true;
+    }
+    syncTemplates();
   }
 
   // Drag clock/date/music widgets in the preview (pointer events, with mouse/touch fallback for older WebViews)

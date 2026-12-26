@@ -554,3 +554,30 @@ html, body {
   0% { transform: scale(1.06) translate(-14px, -8px); }
   100% { transform: scale(1.18) translate(26px, 14px); }
 }
+
+/* 3.9.0: the ambient clock follows the clock face and the looks neon / outline */
+#ambient.cf-serif .amb-time { font-family: Georgia, 'Times New Roman', serif; }
+#ambient.cf-mono .amb-time { font-family: 'Courier New', Courier, monospace; letter-spacing: -2px; }
+#ambient.cf-wide .amb-time { font-weight: 600; letter-spacing: 8px; }
+#ambient.look-neon .amb-time { text-shadow: 0 0 40px currentColor, 0 0 120px currentColor; }
+#ambient.look-neon.ac-mint .amb-time { color: #9cffd6; }
+#ambient.look-neon.ac-blue .amb-time { color: #8fb8ff; }
+#ambient.look-neon.ac-pink .amb-time { color: #ff9ecb; }
+#ambient.look-neon.ac-amber .amb-time { color: #ffd58a; }
+#ambient.look-neon.ac-violet .amb-time { color: #c7adff; }
+#ambient.look-neon.ac-red .amb-time { color: #ff9b8f; }
+#ambient.look-neon.ac-cyan .amb-time { color: #7fe7f5; }
+#ambient.look-neon.ac-lime .amb-time { color: #c8f57a; }
+#ambient.look-neon.ac-orange .amb-time { color: #ffb37a; }
+#ambient.look-neon.ac-white .amb-time { color: #ffffff; }
+#ambient.look-outline .amb-time { color: transparent; -webkit-text-stroke: 4px #ffffff; text-shadow: none; }
+#ambient.look-outline.ac-mint .amb-time { -webkit-text-stroke-color: #9cffd6; }
+#ambient.look-outline.ac-blue .amb-time { -webkit-text-stroke-color: #8fb8ff; }
+#ambient.look-outline.ac-pink .amb-time { -webkit-text-stroke-color: #ff9ecb; }
+#ambient.look-outline.ac-amber .amb-time { -webkit-text-stroke-color: #ffd58a; }
+#ambient.look-outline.ac-violet .amb-time { -webkit-text-stroke-color: #c7adff; }
+#ambient.look-outline.ac-red .amb-time { -webkit-text-stroke-color: #ff9b8f; }
+#ambient.look-outline.ac-cyan .amb-time { -webkit-text-stroke-color: #7fe7f5; }
+#ambient.look-outline.ac-lime .amb-time { -webkit-text-stroke-color: #c8f57a; }
+#ambient.look-outline.ac-orange .amb-time { -webkit-text-stroke-color: #ffb37a; }
+#ambient.look-outline.ac-white .amb-time { -webkit-text-stroke-color: #ffffff; }

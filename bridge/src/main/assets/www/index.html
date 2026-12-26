@@ -14,7 +14,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true">RD</span>
-      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">5.7.0</span></div>
+      <div class="brandtext"><strong>RoomDeck Studio</strong><span class="ver" id="ver">5.8.0</span></div>
     </div>
     <span class="chip" id="chip" role="status" aria-live="polite"><i></i><span id="chipText">Startet …</span></span>
   </header>
@@ -103,7 +103,7 @@
       </section>
 
       <section class="card" id="updCard" aria-label="App-Update">
-        <div class="cardhead"><h2>App-Update</h2><span class="pill" id="updPill">5.7.0</span></div>
+        <div class="cardhead"><h2>App-Update</h2><span class="pill" id="updPill">5.8.0</span></div>
         <p class="hint" id="updCardStatus">Noch nicht gesucht.</p>
         <div class="row">
           <button class="btn ghost" id="updCheck" type="button">Nach Update suchen</button>
@@ -130,11 +130,11 @@
         <div class="tplwrap">
           <span class="fieldlabel">Vorlagen – ein Tipp setzt ein fertiges TV-Bild</span>
           <div class="tplchips" id="lookTpl">
-            <button class="chipbtn" type="button" data-tpl="apple">Apple-TV</button>
-            <button class="chipbtn" type="button" data-tpl="neon">Neon</button>
-            <button class="chipbtn" type="button" data-tpl="kino">Kino</button>
-            <button class="chipbtn" type="button" data-tpl="ruhig">Ruhig</button>
-            <button class="chipbtn" type="button" data-tpl="ambient">Ambient</button>
+            <button class="chipbtn" type="button" data-tpl="apple" title="Dunkle TV-Kachel mit Datum, freistehende Icons, Fokus-Zoom">Apple-TV</button>
+            <button class="chipbtn" type="button" data-tpl="neon" title="Leuchtende Uhr in Pink, runde Icons">Neon</button>
+            <button class="chipbtn" type="button" data-tpl="kino" title="Uhr als Karte in Bernstein, Serif-Schrift, dunkle Glaskacheln">Kino</button>
+            <button class="chipbtn" type="button" data-tpl="ruhig" title="Glas-Uhr, kleine runde Icons, Hintergrund Ozean">Ruhig</button>
+            <button class="chipbtn" type="button" data-tpl="ambient" title="Für den Bildschirmschoner: Wald, TV-Kachel in Mint, runde Icons, Ambient nach 3 Minuten">Ambient</button>
           </div>
         </div>
         <div class="row">
@@ -161,6 +161,7 @@
                 <div class="pv-tiles" id="pvTiles" data-drag="tiles"></div>
                 <div class="pv-foot-hint">OK = Öffnen · ◀ ▶ = Kachel wählen</div>
               </div>
+              <div class="pv-amb" id="pvAmb" hidden><span>Ambient</span><b id="pvAmbMin">5 Min.</b></div>
             </div>
           </div>
         </div>

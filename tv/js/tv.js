@@ -1,4 +1,4 @@
-/* RoomDeck TV 3.8.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
+/* RoomDeck TV 3.9.0 – Glass start screen for Samsung TVs (Tizen); the Roku TV has its own native channel in roomdeck/roku/.
  * Plain ES5 on purpose: old Tizen WebKit (2016+) lacks optional chaining, fetch and friends.
  * - shows a free clock (position, size, 24h/12h, seconds, colour) and free date (position, size, off/short/long/num)
  * - background presets or own photo with dimming, tiles in three sizes, centred or left, optional hidden TV code
@@ -32,6 +32,7 @@
  * - 3.8.0: ambient screensaver (design fields ambient: "on"|"off" and ambientMin: 1|3|5|10):
  *   after an idle time the UI fades out and a huge clock sits over the slowly drifting background;
  *   any key or mouse movement wakes the normal screen (design field date may also be "weekday")
+ * - 3.9.0: the ambient clock follows the clock face and looks (serif/mono/wide, neon glow, outline)
  */
 (function () {
   'use strict';
@@ -370,8 +371,21 @@
     if (!ambientAllowed()) { state.lastAct = now; return; }
     if (state.lastAct && now - state.lastAct >= ambientDelayMs()) setAmbient(true);
   }
+  function ambientStyle() {
+    var d = state.design || DEFAULT_DESIGN;
+    var el = $('ambient');
+    if (!el) return;
+    var cls = '';
+    if (d.clockFace === 'serif') cls += ' cf-serif';
+    else if (d.clockFace === 'mono') cls += ' cf-mono';
+    else if (d.clockFace === 'wide') cls += ' cf-wide';
+    if (d.clockLook === 'neon' || d.clockLook === 'outline') cls += ' look-' + d.clockLook + ' ac-' + (ACCENT[d.clockAccent] ? d.clockAccent : 'white');
+    cls = cls.replace(/^ /, '');
+    if (el.className !== cls) el.className = cls;
+  }
   function updateAmbient(force) {
     if (!state.ambientOn) return;
+    ambientStyle();
     var d = state.design || DEFAULT_DESIGN;
     var now = nowCal();
     var days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];

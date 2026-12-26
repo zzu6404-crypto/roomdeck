@@ -721,3 +721,12 @@ body.full-edit .pv-stage { -webkit-user-select: none; user-select: none; }
 /* 5.7.0: five template chips stay on one row on a phone */
 .tplchips { gap: 5px; }
 .tplchips .chipbtn { flex: 0 0 auto; padding: 0 10px; font-size: 12px; }
+
+/* 5.8.0: ambient badge on the preview, active template chip */
+.pv-amb { position: absolute; right: 8px; bottom: 8px; z-index: 4; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px; border-radius: 999px; background: rgba(8,10,8,.62); border: 1px solid rgba(255,255,255,.16);
+  color: #fff; font-size: 10.5px; font-weight: 500; letter-spacing: .2px; pointer-events: none;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.pv-amb b { color: #9cff8f; font-weight: 600; }
+.pv-amb[hidden] { display: none; }
+.tplchips .chipbtn.on { border-style: solid; border-color: rgba(156,255,143,.55); background: rgba(156,255,143,.12); color: #d9ffd2; }

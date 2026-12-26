@@ -21,6 +21,14 @@ Stand: 25.12.2026. Release 4.0.0: RoomDeck Studio 5.0.0 (TV-App-Seite neu gebaut
 - **Geprüft:** `node scratch/ambient-check.js` → **24 passed, 0 failed**; Regression `test.js` 185, `tvos-check.js` 21/21, `looks-check.js` 26/26, `studio-check.js` 18/18, `clock-check.js` 18/18, `update-check.js` 14/14, `at-check.js` 30/30, `apple-check.js` 27/27.
 - **Grenzen:** Kein echtes Handy, kein echter TV; die echte Wartezeit von 1–10 Minuten und die Animation liefen nur in Chromium/Tizen-Attrappe (Test beschleunigt die Pause).
 
+## Nachtrag 5.8.0 / 3.9.0 (Release 5.8.0) – Feinschliff: Ambient im Uhr-Stil, Vorschau-Hinweis, aktive Vorlage
+
+- **Studio 5.8.0 (versionCode 18):** `#pvAmb` in `pvBox` (Schild „Ambient · N Min.“, sichtbar bei `ambient === 'on'`, gesetzt in `renderPreview`). Vorlagen-Markierung: `tplVal()` (Sortierschlüssel für Objekte, damit die Tile-Reihenfolge der Normalisierung nicht stört), `templateActive()` (alle Felder der Vorlage müssen zum Design passen), `syncTemplates()` (Chip `.on`), aufgerufen am Ende von `renderPreview`. Tooltips (`title`) an allen fünf `#lookTpl`-Knöpfen. CSS: `.pv-amb`, `.tplchips .chipbtn.on`.
+- **TV 3.9.0:** `ambientStyle()` setzt die Klasse von `#ambient` aus `clockFace` (`cf-serif`, `cf-mono`, `cf-wide`) und `clockLook` (`look-neon`, `look-outline`) plus `ac-<clockAccent>` (nur bei Neon/Kontur); aufgerufen in `updateAmbient`. CSS am Ende von `tv.css`: Schoner-Uhr in Georgia/Courier New/fett mit weiterem Buchstabenabstand, Neon-Leuchten in allen zehn Akzentfarben, Kontur mit transparenter Füllung und `-webkit-text-stroke` in allen zehn Akzentfarben.
+- **Versionen:** Studio 5.8.0 (versionCode 18), RoomDeck TV 3.9.0, `tv/config.xml` 3.9.0.
+- **Geprüft:** `node scratch/polish-check.js` → **20 passed, 0 failed**; Regression `test.js` 185, `ambient-check.js` 24/24, `apple-check.js` 27/27, `tvos-check.js` 21/21, `looks-check.js` 26/26, `studio-check.js` 18/18, `clock-check.js` 18/18, `update-check.js` 14/14, `at-check.js` 30/30.
+- **Grenzen:** Kein echtes Handy, kein echter TV; die Schoner-Stile liefen nur in Chromium/Tizen-Attrappe.
+
 RoomDeck Studio ist die Handy-App für Samsung-TV (gleiches Paket `de.roomdeck.bridge` wie die frühere Bridge, gleicher Signaturschlüssel, Chat-Code und TV-Verknüpfung bleiben erhalten). RoomDeck TV ist die eigene App für den Samsung-TV (Tizen). Beide gehören zusammen, funktionieren aber auch einzeln.
 
 ## Nachtrag 5.2.0 / 3.3.0 (Release 4.2.0) – ArchiveTune-Verknüpfung
